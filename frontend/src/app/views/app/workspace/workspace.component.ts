@@ -25,12 +25,13 @@ import { PendingAttachment } from '../../../components/attachment-manager/pendin
 import { AttachmentService } from '../../../services/attachment.service';
 import { DEFAULT_WORKSPACE_PANEL_SETTINGS } from '../../../config/workspace-panels.config';
 import { MatButtonModule } from '@angular/material/button';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { SidenavService } from '../../../services/sidenav.service';
 import { ChangingService } from '../../../services/changing.service';
 import { NotificationService } from '../../../services/notification.service';
 import { KeyboardShortcutService } from '../../../services/keyboard-shortcut.service';
 import { DragStateService } from '../../../services/drag-state.service';
-import { Subscription } from 'rxjs';
+import { Observable, Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -48,6 +49,7 @@ import { PastePreviewDialogComponent } from '../../../components/paste-preview-d
     WorkspaceHeaderComponent,
     TimelinePanelComponent,
     MatButtonModule,
+    MatProgressSpinnerModule,
     SplitComponent,
     SplitAreaComponent,
     SplitGutterDirective,
@@ -72,6 +74,9 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   private deleteShortcut = 'Delete';
   private snackBar = inject(MatSnackBar);
 
+  // Drives the loading spinner / fade-in of the panels below
+  public loading$: Observable<boolean>;
+
   constructor(
     private route: ActivatedRoute,
     private router: Router,
@@ -87,7 +92,9 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     private keyboardShortcutService: KeyboardShortcutService,
     private dragStateService: DragStateService,
     private cardParserService: CardParserService
-  ) {}
+  ) {
+    this.loading$ = this.CardsService.loading$;
+  }
 
   /**
    * Determine which panel should currently be the flexible (*) panel.
@@ -221,6 +228,12 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
    * This replaces the separate loading of cards and storylines
    */
   private loadWorkspace(workspaceId: string): void {
+    // Clear the previous workspace's
+    if (this.CardsService.workspaceId && this.CardsService.workspaceId !== workspaceId) {
+      this.CardsService.destroy();
+      this.storylineService.clear();
+    }
+
     // Use the API service to fetch workspace with combined data
     const apiService = this.CardsService['apiService'];
     apiService

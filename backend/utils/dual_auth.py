@@ -72,6 +72,9 @@ async def verify_dual_auth(
             id=user_info.id,
             email=user_info.email,
             organization_id=user_organization_id,
+            is_admin=user_info.is_admin,
+            snooze_duration=user_info.snooze_duration,
+            preferred_workspace=user_info.preferred_workspace,
             auth_method="bearer",
         )
 

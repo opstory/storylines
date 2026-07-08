@@ -11,7 +11,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { SharedMaterialModule } from '../../shared/shared-material.module';
 import { Input } from '@angular/core';
-import { Subscription, Observable } from 'rxjs';
+import { Subscription, Observable, combineLatest } from 'rxjs';
 import { map, take } from 'rxjs/operators';
 import { CardsService } from '../../services/cards.service';
 import { DragStateService } from '../../services/drag-state.service';
@@ -74,6 +74,7 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit {
   public isSelected$: Observable<boolean>;
   public isGrouped$: Observable<boolean>;
   public groupedCardsCount$: Observable<number>;
+  public groupedCardsStorylines$: Observable<Storyline[]>;
   public isNewCard: boolean = true;
 
   // Reminder menu properties
@@ -154,6 +155,22 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit {
     this.isGrouped$ = new Observable<boolean>();
     this.groupedCardsCount$ = this.dragStateService.groupedCards$.pipe(
       map(groupedIds => groupedIds.size)
+    );
+    // Storylines that ALL currently grouped cards already belong to,
+    // so the bulk menu can toggle them off instead of no-op'ing an add
+    this.groupedCardsStorylines$ = combineLatest([
+      this.dragStateService.groupedCards$,
+      this.storylineService.storylines$,
+    ]).pipe(
+      map(([groupedCardIds, storylines]) =>
+        groupedCardIds.size === 0
+          ? []
+          : storylines.filter(storyline =>
+              Array.from(groupedCardIds).every(cardId =>
+                storyline.cards.some(c => c._id === cardId)
+              )
+            )
+      )
     );
   }
 
@@ -509,7 +526,24 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit {
     const groupedCardIds = this.dragStateService.getGroupedCardIds();
     if (groupedCardIds.length > 0) {
       this.CardsService.addCardsToStorylines(groupedCardIds, storylineIds, this.storylineService);
-      this.dragStateService.clearGroup();
+    }
+  }
+
+  removeGroupedCardsFromStorylines(storylineIds: string[]): void {
+    const groupedCardIds = this.dragStateService.getGroupedCardIds();
+    if (groupedCardIds.length > 0) {
+      this.CardsService.removeCardsFromStorylines(
+        groupedCardIds,
+        storylineIds,
+        this.storylineService
+      );
+    }
+  }
+
+  removeGroupedCardsFromAllStorylines(): void {
+    const groupedCardIds = this.dragStateService.getGroupedCardIds();
+    if (groupedCardIds.length > 0) {
+      this.storylineService.removeCardsFromAllStorylines(groupedCardIds);
     }
   }
 

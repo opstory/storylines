@@ -1,5 +1,7 @@
 from fastapi import APIRouter, Depends
 from utils.auth import UserInfo, verify_token
+from utils.dual_auth import verify_dual_auth, get_organization_id_for_user
+from models.user import DualAuthUserInfo
 from services.database_service import StorylineService
 from models.storyline import (
     StorylineCreation,
@@ -29,18 +31,19 @@ async def create_storyline(
 @router.put(
     "/organizations/{organization_id}/workspaces/{workspace_id}/storylines/{storyline_id}",  # noqa: E501
     response_model=StorylineResponse,
-    tags=["Storylines"],
+    tags=["Storylines", "API Key Access"],
 )
 async def update_storyline(
     organization_id: str,
     workspace_id: str,
     storyline_id: str,
     storyline_data: StorylineUpdate,
-    user_info: UserInfo = Depends(verify_token),
+    user_info: DualAuthUserInfo = Depends(verify_dual_auth),
 ):
     """Update a storyline."""
+    validated_org_id = await get_organization_id_for_user(user_info, organization_id)
     return await StorylineService.update_storyline(
-        storyline_id, storyline_data, workspace_id, organization_id
+        storyline_id, storyline_data, workspace_id, validated_org_id
     )
 
 

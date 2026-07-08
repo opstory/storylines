@@ -1,4 +1,4 @@
-import { Component, Input, Output, EventEmitter, ViewChild, inject } from '@angular/core';
+import { Component, Input, Output, EventEmitter, ViewChild, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { SharedMaterialModule } from '../../../shared/shared-material.module';
 import { Collection } from '../../../models/organizations';
@@ -133,7 +133,7 @@ export interface CardsMenuAction {
     <mat-menu #storylineMenu="matMenu">
       <button
         mat-menu-item
-        (click)="addToStorylines([]); $event.stopPropagation()"
+        (click)="deselectAllStorylines(); $event.stopPropagation()"
         *ngIf="(storylines$ | async)?.length"
       >
         <span>{{ 'cards.menu.noStoryline' | translate }}</span>
@@ -142,8 +142,10 @@ export interface CardsMenuAction {
       <button
         mat-menu-item
         *ngFor="let storyline of storylines$ | async"
-        (click)="addToStorylines([storyline.id]); $event.stopPropagation()"
+        (click)="toggleStoryline(storyline.id); $event.stopPropagation()"
       >
+        <mat-icon *ngIf="isStorylineSelected(storyline.id)">check_box</mat-icon>
+        <mat-icon *ngIf="!isStorylineSelected(storyline.id)">check_box_outline_blank</mat-icon>
         <app-storyline-badge [storyline]="storyline" /> - {{ storyline.name }}
       </button>
       <div *ngIf="!(storylines$ | async)?.length" class="empty-message">
@@ -178,17 +180,32 @@ export interface CardsMenuAction {
     `,
   ],
 })
-export class CardsMenuComponent {
+export class CardsMenuComponent implements OnInit {
   @Input() actions!: CardsMenuAction;
   @Input() isDeleting: boolean = false;
   @Input() collections$!: Observable<Collection[]>;
   @Input() storylines$!: Observable<Storyline[]>;
+  @Input() groupedCardsStorylines$!: Observable<Storyline[]>;
   @Input() cardCount: number = 0;
 
   @ViewChild('menu', { static: true }) menu!: MatMenu;
   @Output() collectionSelected = new EventEmitter<string | null>();
   @Output() storylinesSelected = new EventEmitter<string[]>();
+  @Output() storylinesRemoved = new EventEmitter<string[]>();
+  @Output() unselectAllStorylines = new EventEmitter<void>();
   private readonly translate = inject(TranslateService);
+
+  groupedCardsStorylineIds: Set<string> = new Set();
+
+  ngOnInit(): void {
+    // Track which storylines ALL currently grouped cards already belong to,
+    // so clicking one of them toggles into a removal instead of a no-op add
+    if (this.groupedCardsStorylines$) {
+      this.groupedCardsStorylines$.subscribe((storylines: Storyline[]) => {
+        this.groupedCardsStorylineIds = new Set(storylines.map(s => s.id));
+      });
+    }
+  }
 
   getSelectionCountLabel(): string {
     return this.cardCount === 1
@@ -202,5 +219,18 @@ export class CardsMenuComponent {
 
   addToStorylines(storylineIds: string[]): void {
     this.storylinesSelected.emit(storylineIds);
+  }
+
+  deselectAllStorylines(): void {
+    this.unselectAllStorylines.emit();
+  }
+
+  isStorylineSelected(storylineId: string): boolean {
+    return this.groupedCardsStorylineIds.has(storylineId);
+  }
+
+  toggleStoryline(storylineId: string): void {
+    if (this.isStorylineSelected(storylineId)) this.storylinesRemoved.emit([storylineId]);
+    else this.addToStorylines([storylineId]);
   }
 }

@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 from models.user import UserInfo as UserInfoModel
 from utils.auth import verify_token
+from utils.dual_auth import verify_dual_auth
 from utils.logging_config import get_logger
 from pydantic import BaseModel
 
@@ -14,8 +15,8 @@ class UserPreferencesUpdate(BaseModel):
     preferred_workspace: str | None = None
 
 
-@router.get("/auth/me", response_model=UserInfoModel, tags=["Auth"])
-async def get_current_user(current_user: UserInfoModel = Depends(verify_token)):
+@router.get("/auth/me", response_model=UserInfoModel, tags=["Auth", "API Key Access"])
+async def get_current_user(current_user: UserInfoModel = Depends(verify_dual_auth)):
     """Get current user information"""
     return current_user
 

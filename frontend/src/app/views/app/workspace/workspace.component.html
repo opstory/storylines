@@ -1,9 +1,15 @@
 <!-- Workspace header -->
 <app-workspace-header />
 
+<!-- Loading state while the workspace's cards/storylines are (re)fetched -->
+<div class="workspace-loading" *ngIf="loading$ | async">
+  <mat-spinner diameter="48" strokeWidth="3" color="primary"></mat-spinner>
+</div>
+
 <!-- Workspace with angular-split panels -->
 <as-split
-  class="content"
+  *ngIf="!(loading$ | async)"
+  class="content fadeIn"
   unit="pixel"
   direction="horizontal"
   [useTransition]="true"

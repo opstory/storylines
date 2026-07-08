@@ -42,12 +42,12 @@ async def api_get_organization_workspaces(
 @router.get(
     "/organizations/{organization_id}/workspaces/{workspace_id}",
     response_model=WorkspaceResponse,
-    tags=["Organizations"],
+    tags=["Organizations", "API Key Access"],
 )
 async def api_get_workspace_by_id(
     organization_id: str,
     workspace_id: str,
-    user_info: UserInfo = Depends(verify_token),
+    user_info: UserInfo = Depends(verify_dual_auth),
 ):
     """
     Get a specific workspace by ID within an organization.
@@ -101,13 +101,13 @@ async def api_get_workspace_by_id(
 @router.post(
     "/organizations/{organization_id}/workspaces/{workspace_id}/collections",
     response_model=Collection,
-    tags=["Collections"],
+    tags=["Collections", "API Key Access"],
 )
 async def api_create_workspace_collection(
     organization_id: str,
     workspace_id: str,
     collection_data: CollectionCreation,
-    user_info: UserInfo = Depends(verify_token),
+    user_info: UserInfo = Depends(verify_dual_auth),
 ):
     """
     Create a new collection in a workspace.
@@ -120,14 +120,14 @@ async def api_create_workspace_collection(
 @router.patch(
     "/organizations/{organization_id}/workspaces/{workspace_id}/collections/{collection_id}",  # noqa: E501
     response_model=Collection,
-    tags=["Collections"],
+    tags=["Collections", "API Key Access"],
 )
 async def api_update_workspace_collection(
     organization_id: str,
     workspace_id: str,
     collection_id: str,
     collection_data: CollectionUpdate,
-    user_info: UserInfo = Depends(verify_token),
+    user_info: UserInfo = Depends(verify_dual_auth),
 ):
     """
     Update a collection in a workspace.
@@ -144,13 +144,13 @@ async def api_update_workspace_collection(
 
 @router.delete(
     "/organizations/{organization_id}/workspaces/{workspace_id}/collections/{collection_id}",
-    tags=["Collections"],
+    tags=["Collections", "API Key Access"],
 )
 async def api_delete_workspace_collection(
     organization_id: str,
     workspace_id: str,
     collection_id: str,
-    user_info: UserInfo = Depends(verify_token),
+    user_info: UserInfo = Depends(verify_dual_auth),
 ):
     """
     Delete a collection from a workspace.
@@ -167,13 +167,13 @@ async def api_delete_workspace_collection(
 @router.post(
     "/organizations/{organization_id}/workspaces/{workspace_id}/completed-passings",
     response_model=CompletedPassingResponse,
-    tags=["Completed Passings"],
+    tags=["Completed Passings", "API Key Access"],
 )
 async def api_create_completed_passing(
     organization_id: str,
     workspace_id: str,
     passing_data: CompletedPassingCreation,
-    user_info: UserInfo = Depends(verify_token),
+    user_info: UserInfo = Depends(verify_dual_auth),
 ):
     """
     Record a completed passing with all steps status.

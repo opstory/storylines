@@ -1095,9 +1095,9 @@ class StorylineService:
 
                     # Send WebSocket update
                     updated_card_response = card.to_response(organization.name, workspace.name)
-                    await websocket_manager.send_update_card_event(updated_card_response, workspace_id)
+                    await websocket_manager.send_update_card_event(updated_card_response, organization_id)
 
-        return StorylineResponse(
+        storyline_response = StorylineResponse(
             _id=str(storyline.id),
             name=storyline.name,
             card_ids=storyline.card_ids,
@@ -1107,6 +1107,11 @@ class StorylineService:
             updated_at=storyline.updated_at,
             closed=storyline.closed,
         )
+
+        if update_data:
+            await websocket_manager.send_update_storyline_event(storyline_response, organization_id)
+
+        return storyline_response
 
     @staticmethod
     async def delete_storyline(storyline_id: str, workspace_id: str, organization_id: str) -> bool:
@@ -1119,6 +1124,7 @@ class StorylineService:
             raise HTTPException(status_code=404, detail="Storyline not found")
 
         await storyline.delete()
+        await websocket_manager.send_delete_storyline_event(workspace_id, storyline_id, organization_id)
         return True
 
 

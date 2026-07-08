@@ -7,4 +7,6 @@ export interface DynamicEnvironmentOverrides {
   authEnabled?: boolean;
 }
 
-export const runtimeEnvironment: DynamicEnvironmentOverrides = {};
+export const runtimeEnvironment: DynamicEnvironmentOverrides = {
+
+};

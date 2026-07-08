@@ -101,16 +101,9 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
       this.keyboardNavigationService.setCurrentCards(cards);
     });
 
-    // Subscribe to loading state
-    this.allCards$.subscribe({
-      next: () => {
-        // Only set loading to false if we have a workspaceId set
-        // This prevents the initial empty array emission from stopping the loading state
-        if (this.cardsService.workspaceId) this.loading = false;
-      },
-      error: () => {
-        this.loading = false;
-      },
+    // Subscribe to the cards service's authoritative loading state
+    this.cardsService.loading$.subscribe(loading => {
+      this.loading = loading;
     });
   }
 

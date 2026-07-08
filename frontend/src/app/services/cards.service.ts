@@ -22,6 +22,10 @@ export class CardsService implements OnDestroy {
   // This will be used by the backlog component to prevent unnecessary re-renders
   private backlogCardsSubject = new BehaviorSubject<Card[]>([]);
 
+  // Tracks whether a workspace fetch is in flight, so consumers can show a
+  // spinner instead of an empty state while cards/backlog data is (re)loading
+  private loadingSubject = new BehaviorSubject<boolean>(true);
+
   public workspaceId: string | null = null;
   public workspaceName: string | null = null;
 
@@ -30,6 +34,7 @@ export class CardsService implements OnDestroy {
   public backlogCards$ = this.backlogCardsSubject.asObservable();
   public deletedCards$ = this.deletedCardsSubject.asObservable();
   public completedPassings$ = this.completedPassingsSubject.asObservable();
+  public loading$ = this.loadingSubject.asObservable();
 
   constructor(
     private apiService: ApiService,
@@ -152,6 +157,8 @@ export class CardsService implements OnDestroy {
     // Create a new destroy$ for the new workspace
     this.destroy$ = new Subject<void>();
 
+    this.loadingSubject.next(true);
+
     // Reset all subjects with empty arrays
     this.cardsSubject.next([]);
     this.backlogCardsSubject.next([]);
@@ -187,6 +194,8 @@ export class CardsService implements OnDestroy {
 
     // Load completed passings from workspace
     this.completedPassingsSubject.next(workspace.completed_passings || []);
+
+    this.loadingSubject.next(false);
   }
 
   // Cards crud
@@ -510,6 +519,7 @@ export class CardsService implements OnDestroy {
     this.backlogCardsSubject.next([]);
     this.deletedCardsSubject.next([]);
     this.completedPassingsSubject.next([]);
+    this.loadingSubject.next(true);
     this.destroy$.next();
   }
 
@@ -590,14 +600,19 @@ export class CardsService implements OnDestroy {
     storylineIds: string[],
     storylineService: any
   ): void {
-    // For each card, add it to each storyline
-    cardIds.forEach(cardId => {
-      const card = this.cardsSubject.value.find(c => c._id === cardId);
-      if (card) {
-        storylineIds.forEach(storylineId => {
-          storylineService.addCardToStoryline(storylineId, card, this);
-        });
-      }
+    // For each storyline, add all selected cards in a single batched update
+    storylineIds.forEach(storylineId => {
+      storylineService.addCardsToStoryline(storylineId, cardIds, this);
+    });
+  }
+
+  public removeCardsFromStorylines(
+    cardIds: string[],
+    storylineIds: string[],
+    storylineService: any
+  ): void {
+    storylineIds.forEach(storylineId => {
+      storylineService.removeCardsFromStoryline(storylineId, cardIds);
     });
   }
 

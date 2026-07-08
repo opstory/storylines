@@ -110,9 +110,12 @@
   [actions]="groupedCardsMenuActions"
   [collections$]="collections$"
   [storylines$]="allStorylines$"
+  [groupedCardsStorylines$]="groupedCardsStorylines$"
   [cardCount]="(groupedCardsCount$ | async) || 0"
   (collectionSelected)="setGroupedCardsCollection($event)"
   (storylinesSelected)="addGroupedCardsToStorylines($event)"
+  (storylinesRemoved)="removeGroupedCardsFromStorylines($event)"
+  (unselectAllStorylines)="removeGroupedCardsFromAllStorylines()"
 ></app-cards-menu>
 
 <!-- Reminder Menu -->

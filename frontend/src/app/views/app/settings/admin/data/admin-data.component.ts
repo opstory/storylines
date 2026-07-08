@@ -47,7 +47,7 @@ import { AdminService } from '../../../../../services/admin.service';
             <input
               #fileInput
               type="file"
-              accept=".json"
+              accept=".zip"
               (change)="onFileSelected($event)"
               style="display: none"
             />
@@ -153,12 +153,10 @@ export class AdminDataComponent {
     this.isExporting = true;
     this.adminService.exportData().subscribe({
       next: data => {
-        const dataStr = JSON.stringify(data, null, 2);
-        const dataBlob = new Blob([dataStr], { type: 'application/json' });
-        const url = URL.createObjectURL(dataBlob);
+        const url = URL.createObjectURL(data);
         const link = document.createElement('a');
         link.href = url;
-        link.download = `storylines-export-${new Date().toISOString().split('T')[0]}.json`;
+        link.download = `storylines-export-${new Date().toISOString().split('T')[0]}.zip`;
         link.click();
         URL.revokeObjectURL(url);
         this.snackBar.open('Data exported', 'Close', { duration: 3000 });
@@ -187,28 +185,17 @@ export class AdminDataComponent {
 
   importData(file: File) {
     this.isImporting = true;
-    const reader = new FileReader();
-    reader.onload = e => {
-      try {
-        const jsonData = JSON.parse(e.target?.result as string);
-        this.adminService.importData(jsonData).subscribe({
-          next: result => {
-            this.importMessage = JSON.stringify(result, null, 2);
-            this.snackBar.open('Data imported', 'Close', { duration: 3000 });
-            this.isImporting = false;
-          },
-          error: error => {
-            console.error('Error during import', error);
-            this.snackBar.open('Import failed', 'Close', { duration: 3000 });
-            this.isImporting = false;
-          },
-        });
-      } catch (error) {
-        console.error('Error reading file', error);
-        this.snackBar.open('Invalid JSON file', 'Close', { duration: 3000 });
+    this.adminService.importData(file).subscribe({
+      next: result => {
+        this.importMessage = JSON.stringify(result, null, 2);
+        this.snackBar.open('Data imported', 'Close', { duration: 3000 });
         this.isImporting = false;
-      }
-    };
-    reader.readAsText(file);
+      },
+      error: error => {
+        console.error('Error during import', error);
+        this.snackBar.open('Import failed', 'Close', { duration: 3000 });
+        this.isImporting = false;
+      },
+    });
   }
 }

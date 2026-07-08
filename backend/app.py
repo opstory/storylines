@@ -41,7 +41,7 @@ if __name__ == "__main__":
             serve_dist=args.serve_dist,
             openapi_url=args.openapi_url,
         )
-        uvicorn.run(app, host="0.0.0.0", port=args.port)
+        uvicorn.run(app, host="0.0.0.0", port=int(args.port))
 
     else:
         parser.print_help()

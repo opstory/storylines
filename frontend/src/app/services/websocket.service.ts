@@ -13,7 +13,9 @@ type MessageType =
   | 'reminderUpdated'
   | 'reminderDeleted'
   | 'passingCreated'
-  | 'userOrganizationUpdated';
+  | 'userOrganizationUpdated'
+  | 'storylineUpdated'
+  | 'storylineDeleted';
 
 interface WebSocketMessage {
   type: MessageType;

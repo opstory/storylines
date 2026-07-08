@@ -1,3 +1,16 @@
+1.34.0:
+  date: '2026-07-08'
+  improvements:
+    - title: "Retrait de cartes groupées d'une storyline"
+      description: "Le menu d'actions groupées permet maintenant de retirer les cartes sélectionnées d'une ou plusieurs storylines, une case à cocher indique les storylines déjà associées au groupe."
+    - title: "Extension de l'authentification par clé API"
+      description: "Les clés API permettent désormais d'accéder aux storylines, espaces de travail, collections, passations de service et connexions WebSocket, facilitant l'intégration d'applications tierces comme Companion."
+    - title: 'Synchronisation temps réel des storylines'
+      description: "Les créations, modifications et suppressions de storylines sont désormais propagées en temps réel à tous les utilisateurs de l'organisation."
+    - title: "Fluidification du chargement de l'espace de travail avec des animations"
+  bugFixes:
+    - title: 'Export et import des données au format ZIP'
+      description: "Correction de l'export et l'import de données depuis le panneau d'administration pour utiliser un ZIP plutôt qu'un JSON."
 1.33.0:
   date: '2026-05-07'
   features:
