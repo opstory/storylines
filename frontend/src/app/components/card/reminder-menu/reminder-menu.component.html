@@ -1,0 +1,102 @@
+<mat-menu #menu="matMenu" [hasBackdrop]="true" xPosition="before" yPosition="below">
+  <!-- Clear reminder option if card has active reminder -->
+  <button mat-menu-item *ngIf="card.hasActiveReminder()" (click)="onClearReminder()">
+    <mat-icon>task_alt</mat-icon>
+    <span>{{ 'reminders.acknowledge' | translate }}</span>
+  </button>
+
+  <mat-divider *ngIf="card.hasActiveReminder()"></mat-divider>
+
+  <!-- Current reminder info -->
+  <div class="current-reminder-info" *ngIf="card.hasActiveReminder()" mat-menu-item disabled>
+    <mat-icon>schedule</mat-icon>
+    <span>{{
+      'reminders.scheduledFor' | translate: { date: formatReminderDate(card.reminder_date!) }
+    }}</span>
+  </div>
+
+  <mat-divider *ngIf="card.hasActiveReminder()"></mat-divider>
+
+  <!-- Set reminder section -->
+  <div class="menu-section-header" mat-menu-item disabled *ngIf="!card.hasActiveReminder()">
+    <span>{{ 'reminders.remindLater' | translate }}</span>
+  </div>
+
+  <div class="menu-section-header" mat-menu-item disabled *ngIf="card.hasActiveReminder()">
+    <span>{{ 'reminders.editReminder' | translate }}</span>
+  </div>
+
+  <button
+    mat-menu-item
+    *ngFor="let option of reminderOptions"
+    (click)="onSetReminder(option)"
+    class="reminder-option"
+  >
+    <mat-icon>schedule</mat-icon>
+    <span class="reminder-label">{{ option.label }}</span>
+    <span class="reminder-time">(à {{ option.time | date: "HH'h'mm" }})</span>
+  </button>
+
+  <!-- Custom time input form -->
+  <div class="custom-time-form" (click)="$event.stopPropagation()">
+    <div class="custom-time-header">
+      <mat-icon>edit_calendar</mat-icon>
+      <span>{{ 'reminders.customTime' | translate }}</span>
+    </div>
+
+    <div class="time-inputs">
+      <mat-form-field appearance="outline" class="time-input">
+        <mat-label>{{ 'reminders.hours' | translate }}</mat-label>
+        <input
+          matInput
+          type="number"
+          min="0"
+          max="23"
+          [(ngModel)]="customHours"
+          (click)="$event.stopPropagation()"
+        />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="time-input">
+        <mat-label>{{ 'reminders.minutes' | translate }}</mat-label>
+        <input
+          matInput
+          type="number"
+          min="0"
+          max="59"
+          [(ngModel)]="customMinutes"
+          (click)="$event.stopPropagation()"
+        />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="time-input">
+        <mat-label>{{ 'reminders.seconds' | translate }}</mat-label>
+        <input
+          matInput
+          type="number"
+          min="0"
+          max="59"
+          [(ngModel)]="customSeconds"
+          (click)="$event.stopPropagation()"
+        />
+      </mat-form-field>
+    </div>
+
+    <div class="custom-time-actions">
+      <div class="custom-time-preview">
+        {{
+          'reminders.remindOn'
+            | translate: { date: (getCustomTimePreview() | date: 'dd/MM/yy, HH:mm') }
+        }}
+      </div>
+      <button
+        mat-button
+        color="primary"
+        [disabled]="customHours === 0 && customMinutes === 0 && customSeconds === 0"
+        (click)="onSetCustomReminder(); $event.stopPropagation()"
+      >
+        {{ 'reminders.set' | translate }}
+      </button>
+    </div>
+  </div>
+</mat-menu>

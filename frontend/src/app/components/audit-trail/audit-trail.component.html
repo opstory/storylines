@@ -1,0 +1,70 @@
+<!-- Comment input section -->
+<div class="comment-input-section">
+  <div class="comment-header">
+    <rte-icon class="comment-icon" name="comment"></rte-icon>
+    <label class="comment-label">{{ 'audit.addComment' | translate }}</label>
+  </div>
+  <div class="comment-input-row">
+    <rte-text-input
+      [value]="newComment"
+      (valueChange)="newComment = $event"
+      (keydown)="onCommentKeyDown($event)"
+      [placeholder]="'audit.placeholder' | translate"
+      class="comment-input"
+    ></rte-text-input>
+    <button rteButton rteButtonVariant="secondary" (click)="submitComment()">
+      <rte-loader *ngIf="isSubmittingComment" size="small"></rte-loader>
+      <rte-icon name="send" *ngIf="!isSubmittingComment" appearance="filled"></rte-icon>
+      <span>{{ 'audit.send' | translate }}</span>
+    </button>
+  </div>
+</div>
+
+<!-- List of audit logs -->
+<div class="audit-list" *ngIf="auditLogs$ | async as auditLogs; else loadingTemplate">
+  <!-- Loading indicator -->
+  <div class="loading-container" *ngIf="isLoading">
+    <rte-loader appearance="brand"></rte-loader>
+  </div>
+
+  <div
+    *ngFor="let log of auditLogs"
+    class="audit-entry"
+    [ngClass]="{ comment: log.actionType === 'comment_added' }"
+  >
+    <div class="audit-icon">
+      <rte-icon
+        [ngClass]="getIconClass(log.actionType)"
+        [name]="getActionIcon(log.actionType)"
+      ></rte-icon>
+    </div>
+
+    <div class="audit-content">
+      <div class="audit-main">
+        <div class="user-section">
+          <svg width="24" height="24" [data-jdenticon-value]="log.userId" class="user-avatar"></svg>
+          <span class="user">{{ log.userId }} {{ log.getActionDescription() }}</span>
+        </div>
+        <span class="time">{{ log.timestamp | date: "HH'h'mm - dd/MM/YYYY" }} </span>
+      </div>
+
+      <div class="audit-details" *ngIf="log.getChangeDetails().length > 0">
+        <div class="change-detail" *ngFor="let detail of log.getChangeDetails()">
+          {{ detail }}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Initial loading template -->
+<ng-template #loadingTemplate>
+  <div class="initial-loading" *ngIf="isLoading">
+    <rte-loader
+      appearance="brand"
+      [label]="'audit.loading' | translate"
+      [showLabel]="true"
+      size="small"
+    ></rte-loader>
+  </div>
+</ng-template>

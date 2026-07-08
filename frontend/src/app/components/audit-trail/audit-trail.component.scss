@@ -1,0 +1,133 @@
+:host {
+  display: block;
+  width: 100%;
+  padding-right: 16px;
+  color: var(--content-secondary, #3e3e3d);
+}
+
+.comment-input-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 16px;
+
+  .comment-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .comment-input-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    .comment-input {
+      flex: 1;
+      min-width: 0;
+
+      ::ng-deep .container.top {
+        width: inherit !important;
+      }
+    }
+
+    button {
+      ::ng-deep .rte-button-label {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        margin: 0;
+      }
+    }
+  }
+}
+
+.audit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  .audit-entry {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+
+    .audit-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .audit-main {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 6px;
+
+      .user-section {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex: 1;
+      }
+
+      .user-avatar {
+        border-radius: 50%;
+        flex-shrink: 0;
+      }
+
+      .user {
+        font-weight: 500;
+        color: var(--content-primary);
+        flex: 1;
+      }
+
+      .action {
+        color: var(--content-tertiary);
+      }
+
+      .time {
+        color: var(--content-tertiary);
+        font-size: 0.85em;
+        margin-left: auto;
+      }
+    }
+
+    .audit-details {
+      font-size: 0.9em;
+      color: var(--content-secondary);
+    }
+
+    .change-detail {
+      border-radius: 4px;
+      font-family: 'Courier New', monospace;
+      font-size: 0.8em;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+      max-height: 50px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    // Icon styling
+    rte-icon {
+      --size: 16px;
+    }
+
+    &.comment {
+      .change-detail {
+        background-color: var(--background-brand-unselected-default);
+        color: var(--content-brand-default);
+        font-family: inherit;
+        font-size: 0.9em;
+        padding: 8px 12px;
+        margin-top: 4px;
+        border-left: 3px solid var(--background-brand-default);
+        white-space: pre-wrap;
+      }
+
+      rte-icon {
+        color: var(--background-brand-default);
+      }
+    }
+  }
+}

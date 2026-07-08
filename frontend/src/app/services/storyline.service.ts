@@ -1,0 +1,422 @@
+import { Injectable, OnDestroy } from '@angular/core';
+import { BehaviorSubject, Observable, firstValueFrom, Subject } from 'rxjs';
+import { Storyline, StorylineApi } from '../models/storyline';
+import { Card } from '../models/card';
+import { CardsService } from './cards.service';
+import { ApiService } from './api.service';
+import { WebsocketService } from './websocket.service';
+import { Workspace } from '../models/organizations';
+import { map, filter, take, takeUntil } from 'rxjs/operators';
+
+@Injectable({
+  providedIn: 'root',
+})
+export class StorylineService implements OnDestroy {
+  private storylinesSubject = new BehaviorSubject<Storyline[]>([]);
+  public storylines$ = this.storylinesSubject.asObservable();
+  private destroy$ = new Subject<void>();
+
+  public workspaceId: string | null = null;
+
+  constructor(
+    private apiService: ApiService,
+    private websocketService: WebsocketService
+  ) {
+    this.initializeWebSocketHandler();
+  }
+
+  private initializeWebSocketHandler(): void {
+    // Handle card updated events
+    this.websocketService
+      .onMessage('cardUpdated')
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((data: Card) => {
+        const currentStorylines = this.storylinesSubject.value;
+        let storylinesUpdated = false;
+
+        const updatedStorylines = currentStorylines.map(storyline => {
+          const cardIndex = storyline.cards.findIndex(c => c._id === data._id);
+          if (cardIndex !== -1) {
+            // Update the card in place with new data
+            const updatedCard = new Card(data);
+            storyline.cards[cardIndex] = updatedCard;
+            storylinesUpdated = true;
+          }
+          return storyline;
+        });
+
+        // Only emit if storylines were actually updated
+        if (storylinesUpdated) this.storylinesSubject.next([...updatedStorylines]);
+      });
+
+    // Handle multiple cards updated events (batch update)
+    this.websocketService
+      .onMessage('cardsUpdated')
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((data: { cards: Card[] }) => {
+        const currentStorylines = this.storylinesSubject.value;
+        let storylinesUpdated = false;
+
+        const updatedStorylines = currentStorylines.map(storyline => {
+          let storylineChanged = false;
+
+          // Update each card in the batch
+          data.cards.forEach(updatedCard => {
+            const cardIndex = storyline.cards.findIndex(c => c._id === updatedCard._id);
+            if (cardIndex !== -1) {
+              const newCard = new Card(updatedCard);
+              storyline.cards[cardIndex] = newCard;
+              storylineChanged = true;
+            }
+          });
+
+          if (storylineChanged) storylinesUpdated = true;
+          return storyline;
+        });
+
+        // Only emit if storylines were actually updated
+        if (storylinesUpdated) this.storylinesSubject.next([...updatedStorylines]);
+      });
+
+    // Handle card deleted events
+    this.websocketService
+      .onMessage('cardDeleted')
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((data: { card_id: string }) => {
+        // Remove the deleted card from all storylines
+        const currentStorylines = this.storylinesSubject.value;
+        let storylinesUpdated = false;
+
+        const updatedStorylines = currentStorylines.map(storyline => {
+          const originalCardCount = storyline.cards.length;
+          storyline.removeCard(data.card_id);
+
+          // Check if any cards were actually removed
+          if (storyline.cards.length !== originalCardCount) storylinesUpdated = true;
+
+          return storyline;
+        });
+
+        // Only emit if storylines were actually updated
+        if (storylinesUpdated) this.storylinesSubject.next([...updatedStorylines]);
+      });
+  }
+
+  /**
+   * Initialize storylines from pre-loaded workspace data
+   * This is used when loading workspace and storylines in a single request
+   */
+  public initializeFromWorkspace(workspace: Workspace, cardsService: CardsService): void {
+    this.workspaceId = workspace._id;
+
+    // Transform the pre-loaded storylines
+    const storylines = workspace.storylines.map((storylineData: StorylineApi, index: number) => {
+      // Fetch cards for each storyline from the cards service
+      const cards = storylineData.card_ids
+        .map(cardId => cardsService.getCardById(cardId))
+        .filter((card): card is Card => card !== undefined && card !== null);
+
+      return new Storyline(
+        storylineData._id,
+        index,
+        storylineData.name,
+        cards,
+        storylineData.closed
+      );
+    });
+
+    this.storylinesSubject.next(storylines);
+  }
+
+  private async waitForCards(cardsService: CardsService): Promise<void> {
+    return firstValueFrom(
+      cardsService.cards$.pipe(
+        filter(cards => cards !== null),
+        take(1)
+      )
+    ).then(() => {});
+  }
+
+  public getAllStorylines(): Observable<Storyline[]> {
+    return this.storylines$;
+  }
+
+  public addStoryline(name: string, callback?: (createdStoryline: any) => void): void {
+    if (!this.workspaceId) {
+      console.error('Cannot create storyline: workspace ID is not set');
+      return;
+    }
+
+    this.apiService
+      .createStoryline(this.workspaceId, { name })
+      .then(storylineObservable => {
+        storylineObservable.subscribe(createdStoryline => {
+          // Add the new storyline to the local state
+          const currentStorylines = this.storylinesSubject.value;
+          const newStoryline = new Storyline(
+            createdStoryline._id,
+            currentStorylines.length,
+            createdStoryline.name
+          );
+          this.storylinesSubject.next([...currentStorylines, newStoryline]);
+          if (callback) callback(createdStoryline);
+        });
+      })
+      .catch(error => {
+        console.error('Error creating storyline:', error);
+      });
+  }
+
+  public addCardToStoryline(storylineId: string, card: Card, cardsService: CardsService): void {
+    const currentStorylines = this.storylinesSubject.value;
+    const storyline = currentStorylines.find(s => s.id === storylineId);
+
+    if (storyline && this.workspaceId) {
+      let cardToAdd = card;
+      const existingCard = cardsService.getCardById(card._id);
+      if (existingCard) cardToAdd = existingCard;
+
+      // Mark card as read when adding to storyline
+      if (cardToAdd.is_unread) cardToAdd.is_unread = false;
+
+      // Update on server
+      const cardIds = [...storyline.cards.map(c => c._id), cardToAdd._id];
+
+      this.apiService
+        .updateStoryline(this.workspaceId, storylineId, {
+          name: storyline.name,
+          card_ids: cardIds,
+        })
+        .then(updateObservable => {
+          updateObservable.subscribe({
+            next: () => {
+              // Update local state
+              storyline.addCard(cardToAdd);
+              this.storylinesSubject.next([...currentStorylines]);
+            },
+            error: error => {
+              console.error('Error updating storyline on server:', error);
+            },
+          });
+        });
+    }
+  }
+
+  public addCardsToStoryline(
+    storylineId: string,
+    cardIds: string[],
+    cardsService: CardsService
+  ): void {
+    const currentStorylines = this.storylinesSubject.value;
+    const storyline = currentStorylines.find(s => s.id === storylineId);
+
+    if (storyline && this.workspaceId) {
+      // Get actual card objects from cardsService and filter out duplicates
+      const cardsToAdd = cardIds
+        .map(cardId => cardsService.getCardById(cardId))
+        .filter((card): card is Card => card !== null && card !== undefined)
+        // Exclude cards already in the storyline
+        .filter(card => !storyline.cards.some(c => c._id === card._id));
+
+      if (cardsToAdd.length === 0) return;
+
+      // Mark cards as read when adding to storyline
+      cardsToAdd.forEach(card => {
+        if (card.is_unread) card.is_unread = false;
+      });
+
+      // Update on server with merged card IDs
+      const newCardIds = cardsToAdd.map(c => c._id);
+      const allCardIds = [...storyline.cards.map(c => c._id), ...newCardIds];
+
+      this.apiService
+        .updateStoryline(this.workspaceId, storylineId, {
+          name: storyline.name,
+          card_ids: allCardIds,
+        })
+        .then(updateObservable => {
+          updateObservable.subscribe({
+            next: () => {
+              // Update local state with all new cards
+              cardsToAdd.forEach(card => {
+                storyline.addCard(card);
+              });
+              this.storylinesSubject.next([...currentStorylines]);
+            },
+            error: error => {
+              console.error('Error updating storyline on server:', error);
+            },
+          });
+        });
+    }
+  }
+
+  public getCardStorylines(cardId: string): Observable<Storyline[]> {
+    return this.storylines$.pipe(
+      map((storylines: Storyline[]) =>
+        storylines.filter(storyline => storyline.cards.some(card => card._id === cardId))
+      )
+    );
+  }
+
+  public removeCardFromStoryline(storylineId: string, cardId: string): void {
+    const currentStorylines = this.storylinesSubject.value;
+    const storyline = currentStorylines.find(s => s.id === storylineId);
+
+    if (storyline && this.workspaceId) {
+      // Update local state
+      storyline.removeCard(cardId);
+      this.storylinesSubject.next([...currentStorylines]);
+
+      // Update on server
+      const cardIds = storyline.cards.map(c => c._id);
+      this.apiService
+        .updateStoryline(this.workspaceId, storylineId, {
+          name: storyline.name,
+          card_ids: cardIds,
+        })
+        .then(updateObservable => {
+          updateObservable.subscribe();
+        })
+        .catch(error => {
+          console.error('Error updating storyline on server:', error);
+        });
+    }
+  }
+
+  public deleteStoryline(storylineId: string): void {
+    if (!this.workspaceId) {
+      console.error('Cannot delete storyline: workspace ID is not set');
+      return;
+    }
+
+    this.apiService
+      .deleteStoryline(this.workspaceId, storylineId)
+      .then(deleteObservable => {
+        deleteObservable.subscribe({
+          next: () => {
+            // Remove the storyline from local state
+            const currentStorylines = this.storylinesSubject.value;
+            const updatedStorylines = currentStorylines.filter(s => s.id !== storylineId);
+            this.storylinesSubject.next(updatedStorylines);
+          },
+          error: error => {
+            console.error('Error deleting storyline:', error);
+          },
+        });
+      })
+      .catch(error => {
+        console.error('Error deleting storyline:', error);
+      });
+  }
+
+  public renameStoryline(storylineId: string, newName: string): void {
+    if (!this.workspaceId) {
+      console.error('Cannot rename storyline: workspace ID is not set');
+      return;
+    }
+
+    const currentStorylines = this.storylinesSubject.value;
+    const storyline = currentStorylines.find(s => s.id === storylineId);
+
+    if (!storyline) {
+      console.error('Storyline not found');
+      return;
+    }
+
+    this.apiService
+      .updateStoryline(this.workspaceId, storylineId, {
+        name: newName,
+        card_ids: storyline.cards.map(c => c._id),
+      })
+      .then(updateObservable => {
+        updateObservable.subscribe({
+          next: () => {
+            // Update the storyline name in local state
+            storyline.name = newName;
+            this.storylinesSubject.next([...currentStorylines]);
+          },
+          error: error => {
+            console.error('Error renaming storyline:', error);
+          },
+        });
+      })
+      .catch(error => {
+        console.error('Error renaming storyline:', error);
+      });
+  }
+
+  public closeStoryline(storylineId: string): void {
+    if (!this.workspaceId) {
+      console.error('Cannot close storyline: workspace ID is not set');
+      return;
+    }
+
+    const currentStorylines = this.storylinesSubject.value;
+    const storyline = currentStorylines.find(s => s.id === storylineId);
+
+    if (!storyline) {
+      console.error('Storyline not found');
+      return;
+    }
+
+    this.apiService
+      .updateStoryline(this.workspaceId, storylineId, {
+        name: storyline.name,
+        card_ids: storyline.cards.map(c => c._id),
+        closed: true,
+      })
+      .then(updateObservable => {
+        updateObservable.subscribe({
+          next: () => {
+            // Update the storyline closed status in local state
+            storyline.close();
+            this.storylinesSubject.next([...currentStorylines]);
+          },
+          error: error => {
+            console.error('Error closing storyline:', error);
+          },
+        });
+      })
+      .catch(error => {
+        console.error('Error closing storyline:', error);
+      });
+  }
+
+  public reopenStoryline(storylineId: string): void {
+    if (!this.workspaceId) return;
+
+    const currentStorylines = this.storylinesSubject.value;
+    const storyline = currentStorylines.find(s => s.id === storylineId);
+
+    if (!storyline) return;
+
+    this.apiService
+      .updateStoryline(this.workspaceId, storylineId, {
+        name: storyline.name,
+        card_ids: storyline.cards.map(c => c._id),
+        closed: false,
+      })
+      .then(updateObservable => {
+        updateObservable.subscribe({
+          next: () => {
+            // Update the storyline closed status in local state
+            storyline.open();
+            storyline.updateColor();
+            this.storylinesSubject.next([...currentStorylines]);
+          },
+          error: error => {
+            console.error('Error reopening storyline:', error);
+          },
+        });
+      })
+      .catch(error => {
+        console.error('Error reopening storyline:', error);
+      });
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+}

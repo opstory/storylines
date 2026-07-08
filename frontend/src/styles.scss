@@ -1,0 +1,287 @@
+@use '@angular/material' as mat;
+@use 'sass:map';
+@use '@design-system-rte/core/design-tokens/main.scss' as *;
+@use '@design-system-rte/core/design-tokens/fonts.scss' as *;
+
+// Material Icons font face
+@font-face {
+  font-family: 'Material Icons';
+  font-style: normal;
+  font-weight: 400;
+  src: url('assets/fonts/material-icons/material-icons-latin-400-normal.woff2') format('woff2');
+}
+
+html {
+  &.light-theme {
+    @include theme-selector('bleu_iceberg', 'light');
+  }
+  &.dark-theme {
+    @include theme-selector('bleu_iceberg', 'dark');
+  }
+  font-size: 14px;
+}
+
+.material-icons,
+.mat-mdc-icon {
+  font-family: 'Material Icons';
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
+  display: inline-block;
+  line-height: 1;
+  text-transform: none;
+  letter-spacing: normal;
+  word-wrap: normal;
+  white-space: nowrap;
+  direction: ltr;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+// Note: Color palettes are generated from primary: #00a1d2, secondary: #008bb5
+$_palettes: (
+  primary: (
+    0: #000000,
+    10: #001e2b,
+    20: #003547,
+    25: #004157,
+    30: #004d66,
+    35: #005976,
+    40: #006686,
+    50: #0081a8,
+    60: #009ccc,
+    70: #39b7e9,
+    80: #71d2ff,
+    90: #c0e8ff,
+    95: #e1f3ff,
+    98: #f4faff,
+    99: #fafcff,
+    100: #ffffff,
+  ),
+  secondary: (
+    0: #000000,
+    10: #001e2b,
+    20: #003547,
+    25: #004156,
+    30: #004d66,
+    35: #005976,
+    40: #006686,
+    50: #0081a8,
+    60: #2b9bc6,
+    70: #4fb6e2,
+    80: #6fd2ff,
+    90: #c0e8ff,
+    95: #e1f3ff,
+    98: #f4faff,
+    99: #fafcff,
+    100: #ffffff,
+  ),
+  tertiary: (
+    0: #000000,
+    10: #310049,
+    20: #4b1368,
+    25: #582174,
+    30: #642e80,
+    35: #713a8d,
+    40: #7e479a,
+    50: #9960b5,
+    60: #b479d1,
+    70: #d194ee,
+    80: #e8b3ff,
+    90: #f6d9ff,
+    95: #fdebff,
+    98: #fff7fc,
+    99: #fffbff,
+    100: #ffffff,
+  ),
+  neutral: (
+    0: #000000,
+    10: #1a1c1c,
+    20: #2f3131,
+    25: #3a3c3c,
+    30: #454747,
+    35: #515353,
+    40: #5d5f5f,
+    50: #767777,
+    60: #909191,
+    70: #aaabab,
+    80: #c6c6c7,
+    90: #e2e2e2,
+    95: #f0f1f1,
+    98: #ffffff,
+    99: #ffffff,
+    100: #ffffff,
+    4: #0c0f0f,
+    6: #121414,
+    12: #1e2020,
+    17: #282a2b,
+    22: #333535,
+    24: #37393a,
+    87: #dadada,
+    92: #e8e8e8,
+    94: #eeeeee,
+    96: #f3f3f4,
+  ),
+  neutral-variant: (
+    0: #000000,
+    10: #131d22,
+    20: #273238,
+    25: #323d43,
+    30: #3e484e,
+    35: #49545a,
+    40: #556066,
+    50: #6e797f,
+    60: #879299,
+    70: #a2adb4,
+    80: #bdc8d0,
+    90: #d9e4ec,
+    95: #e7f2fa,
+    98: #f4faff,
+    99: #fafcff,
+    100: #ffffff,
+  ),
+  error: (
+    0: #000000,
+    10: #410002,
+    20: #690005,
+    25: #7e0007,
+    30: #93000a,
+    35: #a80710,
+    40: #ba1a1a,
+    50: #de3730,
+    60: #ff5449,
+    70: #ff897d,
+    80: #ffb4ab,
+    90: #ffdad6,
+    95: #ffedea,
+    98: #fff8f7,
+    99: #fffbff,
+    100: #ffffff,
+  ),
+);
+
+$_rest: (
+  secondary: map.get($_palettes, secondary),
+  neutral: map.get($_palettes, neutral),
+  neutral-variant: map.get($_palettes, neutral-variant),
+  error: map.get($_palettes, error),
+);
+
+$primary-palette: map.merge(map.get($_palettes, primary), $_rest);
+$tertiary-palette: map.merge(map.get($_palettes, tertiary), $_rest);
+
+body {
+  color-scheme: light;
+  @include mat.theme(
+    (
+      color: (
+        theme-type: light,
+        primary: $primary-palette,
+        tertiary: $tertiary-palette,
+      ),
+      typography: Nunito,
+      density: 0,
+    )
+  );
+}
+body.dark-theme {
+  color-scheme: dark;
+  @include mat.theme(
+    (
+      color: (
+        theme-type: dark,
+        primary: $primary-palette,
+        tertiary: $tertiary-palette,
+      ),
+      typography: Nunito,
+      density: 0,
+    )
+  );
+  // @include theme-selector('bleu_iceberg', 'dark');
+  @include theme-selector('bleu_iceberg', 'light');
+}
+
+@font-face {
+  font-family: HeyOctober;
+  src: url(assets/fonts/Hey_October.otf) format('opentype');
+}
+@font-face {
+  font-family: Nunito;
+  src: url(assets/fonts/Nunito/nunito-light-300.woff2) format('woff2');
+  font-weight: 300;
+}
+@font-face {
+  font-family: Nunito;
+  src: url(assets/fonts/Nunito/nunito-regular-400.woff2) format('woff2');
+  font-weight: 400;
+}
+@font-face {
+  font-family: Nunito;
+  src: url(assets/fonts/Nunito/nunito-semi-bold-600.woff2) format('woff2');
+  font-weight: 600;
+}
+@font-face {
+  font-family: Nunito;
+  src: url(assets/fonts/Nunito/nunito-bold-700.woff2) format('woff2');
+  font-weight: 700;
+}
+
+html {
+  height: 100%;
+}
+body {
+  height: 100%;
+  margin: 0;
+  font-family: Nunito, Helvetica, sans-serif;
+}
+
+.grid-stack-item-content {
+  height: 100% !important;
+}
+
+// Custom scrollbar styles
+* {
+  scrollbar-width: auto;
+  scrollbar-color: var(--mat-sys-outline-variant, #c6c6c7) transparent;
+}
+
+// Custom modals
+.mat-mdc-dialog-surface {
+  border-radius: 8px !important;
+}
+
+// Custom Angular material styles
+.mat-drawer-inner-container {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+// Global dragging state styles
+body.dragging {
+  cursor: grabbing !important;
+  user-select: none;
+
+  // Smooth transitions during drag operations
+  * {
+    transition:
+      opacity 0.2s ease,
+      background-color 0.2s ease,
+      border-color 0.2s ease;
+  }
+}
+
+@keyframes pulse-glow {
+  from {
+    box-shadow: 0 0 6px rgba(var(--mat-sys-primary-rgb), 0.4);
+  }
+  to {
+    box-shadow: 0 0 12px rgba(var(--mat-sys-primary-rgb), 0.8);
+  }
+}
+
+span {
+  line-height: 1.5;
+  vertical-align: middle;
+}

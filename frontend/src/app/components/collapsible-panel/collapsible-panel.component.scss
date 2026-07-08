@@ -1,0 +1,137 @@
+:host {
+  height: 100%;
+  width: 100%;
+}
+
+.collapsible-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  position: relative;
+  overflow: hidden;
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 40px;
+    user-select: none;
+    border-radius: 8px;
+    position: relative;
+
+    .header-button {
+      all: unset;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow: hidden;
+      background-color: transparent;
+      border: none;
+      padding: 4px 16px 4px 8px;
+      border-radius: 4px;
+
+      &:hover {
+        cursor: pointer;
+        background-color: var(--mat-sys-surface-container, #e8e8e8);
+      }
+    }
+
+    .header-content {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      overflow: hidden;
+
+      .counter-collapsed {
+        padding: 8px 6px;
+      }
+
+      &.vertical {
+        flex-direction: column;
+        gap: 4px;
+        text-align: center;
+
+        .header-button {
+          flex-direction: column;
+          gap: 4px;
+        }
+
+        .panel-title {
+          writing-mode: vertical-rl;
+          text-orientation: mixed;
+          font-size: 12px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          max-height: 120px;
+        }
+
+        .panel-icon {
+          font-size: 16px;
+          width: 16px;
+          height: 16px;
+        }
+      }
+
+      .panel-icon {
+        color: var(--mat-sys-primary, #6750a4);
+        font-size: 20px;
+        width: 20px;
+        height: 20px;
+      }
+    }
+
+    .collapse-btn {
+      width: 24px;
+      height: 24px;
+      line-height: 24px;
+
+      .mat-icon {
+        font-size: 16px;
+        width: 16px;
+        height: 16px;
+      }
+    }
+  }
+
+  .panel-content {
+    flex: 1;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  // When collapsed and vertical title
+  &.collapsed.vertical-title {
+    .panel-header {
+      padding: 8px 4px;
+      height: 100% !important;
+      align-items: flex-start;
+
+      .header-button {
+        padding: 4px;
+      }
+
+      .header-content {
+        justify-content: flex-start;
+      }
+
+      .collapse-btn {
+        position: absolute;
+        bottom: 4px;
+        right: 50%;
+        transform: translateX(50%);
+        width: 20px;
+        height: 20px;
+
+        .mat-icon {
+          font-size: 14px;
+          width: 14px;
+          height: 14px;
+        }
+      }
+    }
+  }
+}

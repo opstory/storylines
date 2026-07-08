@@ -1,0 +1,711 @@
+import { Component, OnInit, OnDestroy, inject, HostListener, ViewChild } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { SharedMaterialModule } from '../../../shared/shared-material.module';
+import { FormsModule } from '@angular/forms';
+import { MAT_DIALOG_DATA, MatDialogRef, MatDialog } from '@angular/material/dialog';
+import { KeyboardShortcutService } from '../../../services/keyboard-shortcut.service';
+import { Card } from '../../../models/card';
+import { OrganizationStoreService } from '../../../services/organization-store.service';
+import { ApiService } from '../../../services/api.service';
+import { CardsService } from '../../../services/cards.service';
+import { StorylineService } from '../../../services/storyline.service';
+import { CollectionService } from '../../../services/collections.service';
+import { Storyline } from '../../../models/storyline';
+import { Collection } from '../../../models/organizations';
+import { firstValueFrom, Observable, take } from 'rxjs';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { CardMenuComponent, CardMenuAction } from '../card-menu/card-menu.component';
+import { MatChipInputEvent } from '@angular/material/chips';
+import { COMMA, ENTER } from '@angular/cdk/keycodes';
+import { AttachmentManagerComponent } from '../../attachment-manager/attachment-manager.component';
+import { AuditTrailComponent } from '../../audit-trail/audit-trail.component';
+import { Router } from '@angular/router';
+import { Location } from '@angular/common';
+import { StorylineBadgeComponent } from '../storyline-badge/storyline-badge.component';
+import { NgxJdenticonModule } from 'ngx-jdenticon';
+import { CardContentFormatterService } from '../../../services/card-content-formatter.service';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { TranslateService } from '@ngx-translate/core';
+import MarkdownIt from 'markdown-it';
+import markdownItTaskLists from 'markdown-it-task-lists';
+import {
+  ItemSelectorComponent,
+  ItemSelectorItem,
+} from '../../item-selector/item-selector.component';
+import { AddStorylineDialogComponent } from '../../../views/app/workspace/storyline/add-storyline-dialog/add-storyline-dialog.component';
+import {
+  IconComponent as RteIconComponent,
+  LinkComponent as RteLinkComponent,
+  IconButtonComponent as RteIconButtonComponent,
+  TagComponent as RteTagComponent,
+} from '@design-system-rte/angular';
+
+interface CardDetailDialogData {
+  card: Card;
+  cardsService: CardsService;
+  storylineService: StorylineService;
+}
+
+@Component({
+  selector: 'app-card-detail-dialog',
+  templateUrl: './card-detail-dialog.component.html',
+  styleUrl: './card-detail-dialog.component.scss',
+  standalone: true,
+  imports: [
+    CommonModule,
+    SharedMaterialModule,
+    FormsModule,
+    CardMenuComponent,
+    AttachmentManagerComponent,
+    AuditTrailComponent,
+    StorylineBadgeComponent,
+    NgxJdenticonModule,
+    ItemSelectorComponent,
+    RteIconComponent,
+    RteLinkComponent,
+    RteIconButtonComponent,
+    RteTagComponent,
+  ],
+})
+export class CardDetailDialogComponent implements OnInit, OnDestroy {
+  readonly dialogRef = inject(MatDialogRef<CardDetailDialogComponent>);
+  readonly dialogData = inject<CardDetailDialogData>(MAT_DIALOG_DATA);
+  readonly organizationStore = inject(OrganizationStoreService);
+  readonly apiService = inject(ApiService);
+  readonly snackBar = inject(MatSnackBar);
+  readonly keyboardShortcutService = inject(KeyboardShortcutService);
+  readonly dialog = inject(MatDialog);
+  readonly collectionService = inject(CollectionService);
+  readonly router = inject(Router);
+  readonly location = inject(Location);
+  readonly cardContentFormatterService = inject(CardContentFormatterService);
+  readonly sanitizer = inject(DomSanitizer);
+  readonly translate = inject(TranslateService);
+
+  @ViewChild(AttachmentManagerComponent)
+  attachmentManager!: AttachmentManagerComponent;
+
+  card: Card;
+  cardsService: CardsService;
+  storylineService: StorylineService;
+  cardStorylines$: Observable<Storyline[]>;
+  allStorylines$: Observable<Storyline[]>;
+  collections$: Observable<Collection[]>;
+  menuOpen = false;
+  isDeleting = false;
+  isConfirmDialogOpen = false;
+
+  // Title editing properties
+  editedTitle = '';
+  titleChanged = false;
+  showSaveSuccess = false;
+  editedTags: string[] = [];
+  editedCollection: string | null = null;
+  availableCollections: Collection[] = [];
+  newTag = '';
+  readonly separatorKeysCodes = [ENTER, COMMA] as const;
+
+  // Card menu actions
+  public cardMenuActions: CardMenuAction = {
+    copyContent: () => this.copyCardContent(),
+    deleteCard: () => this.deleteCard(),
+    toggleReminder: () => this.toggleReminder(),
+    toggleHighPriority: () => this.toggleHighPriority(),
+    toggleOnGoing: () => this.toggleOnGoing(),
+    toggleUnread: () => this.toggleUnread(),
+    toggleSticky: () => this.toggleSticky(),
+    editCollection: () => {},
+    editStorylines: () => {},
+    copyUrl: () => {
+      this.card.copyUrl();
+      this.snackBar.open(
+        this.translate.instant('cards.urlCopied'),
+        this.translate.instant('common.close'),
+        {
+          duration: 3000,
+        }
+      );
+    },
+  };
+
+  private deleteCardShortcut = 'del, backspace';
+  private copyCardContentShortcut = 'ctrl+c, cmd+c';
+  private saveShortcut = 'ctrl+s, cmd+s';
+
+  // Drag overlay state
+  showDragOverlay = false;
+  private dragOverCounter = 0;
+
+  // Item selector properties for mat-menu
+  tagSelectorItems: ItemSelectorItem[] = [];
+  tagSelectedIds: Set<string> = new Set();
+  collectionSelectorItems: ItemSelectorItem[] = [];
+  collectionSelectedIds: Set<string> = new Set();
+  storylineSelectorItems: ItemSelectorItem[] = [];
+  storylineSelectedIds: Set<string> = new Set();
+
+  // Markdown rendering
+  renderedTitle: SafeHtml | null = null;
+  private md = new MarkdownIt().use(markdownItTaskLists);
+
+  constructor() {
+    this.card = this.dialogData.card;
+    this.cardsService = this.dialogData.cardsService;
+    this.storylineService = this.dialogData.storylineService;
+    this.editedTitle = this.card.title;
+    this.editedTags = [...this.card.tags];
+    this.editedCollection = this.card.collection_id;
+
+    // Get storylines that contain this card
+    this.cardStorylines$ = this.storylineService.getCardStorylines(this.card._id);
+
+    // Get all available storylines
+    this.allStorylines$ = this.storylineService.getAllStorylines();
+
+    // Get collections observable
+    this.collections$ = this.collectionService.collections$;
+
+    // Get available collections
+    this.availableCollections = this.collectionService.getCollections();
+  }
+
+  async ngOnInit(): Promise<void> {
+    // Update URL to card detail
+    this.location.go(`/workspaces/${this.card.workspace_id}/cards/${this.card._id}`);
+
+    // Render card title as markdown
+    this.renderTitle();
+
+    // Register delete card shortcut
+    this.keyboardShortcutService.registerShortcut(this.deleteCardShortcut, async () => {
+      if (this.isDeleting || this.isConfirmDialogOpen) return;
+      const dialogRef = this.dialog.open(ConfirmDialogComponent, {
+        width: '350px',
+        data: {
+          title: this.translate.instant('cards.detail.confirmDeleteTitle'),
+          message: this.translate.instant('cards.detail.confirmDeleteMessage'),
+          confirmButtonText: this.translate.instant('cards.detail.deleteConfirm'),
+          cancelButtonText: this.translate.instant('common.cancel'),
+        },
+      });
+      this.isConfirmDialogOpen = true;
+      dialogRef.afterClosed().subscribe(result => {
+        this.isConfirmDialogOpen = false;
+        if (result === true) {
+          this.deleteCard();
+        }
+      });
+    });
+
+    // Register copy card content shortcut
+    this.keyboardShortcutService.registerShortcut(this.copyCardContentShortcut, async () => {
+      await this.copyCardContent();
+    });
+
+    // Register save shortcut
+    this.keyboardShortcutService.registerShortcut(this.saveShortcut, async () => {
+      if (this.titleChanged) this.saveChanges();
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.keyboardShortcutService.unregisterShortcut(this.deleteCardShortcut);
+    this.keyboardShortcutService.unregisterShortcut(this.copyCardContentShortcut);
+    this.keyboardShortcutService.unregisterShortcut(this.saveShortcut);
+
+    // Restore previous URL
+    this.location.go(`/workspaces/${this.card.workspace_id}`);
+  }
+
+  closeDialog(): void {
+    this.dialogRef.close();
+  }
+
+  navigateToHome(): void {
+    this.dialogRef.close();
+    this.router.navigate([''], { queryParams: { jumpToDefaultWorkspace: false } });
+  }
+
+  toggleMenu(): void {
+    this.menuOpen = !this.menuOpen;
+  }
+
+  onTitleInput(): void {
+    this.titleChanged = this.editedTitle.trim() !== this.card.title.trim();
+    if (this.titleChanged) {
+      this.showSaveSuccess = false;
+    }
+  }
+
+  async saveChanges(): Promise<void> {
+    if (!this.editedTitle.trim()) {
+      this.snackBar.open(
+        this.translate.instant('cards.detail.emptyContentError'),
+        this.translate.instant('common.close'),
+        {
+          duration: 3000,
+        }
+      );
+      return;
+    }
+
+    if (!this.titleChanged) {
+      return;
+    }
+
+    try {
+      // Update title
+      this.cardsService.updateCard(this.card._id, { title: this.editedTitle.trim() });
+      this.card.title = this.editedTitle.trim();
+
+      // Update rendered title immediately for better UX
+      const htmlContent = this.md.render(this.editedTitle.trim());
+      this.renderedTitle = this.sanitizer.bypassSecurityTrustHtml(htmlContent);
+
+      // Show success message
+      this.titleChanged = false;
+      this.showSaveSuccess = true;
+    } catch (error) {
+      console.error('Error updating card:', error);
+      this.snackBar.open(
+        this.translate.instant('cards.detail.updateError'),
+        this.translate.instant('common.close'),
+        {
+          duration: 3000,
+        }
+      );
+    }
+  }
+
+  cancelChanges(): void {
+    this.editedTitle = this.card.title;
+    this.titleChanged = false;
+    this.showSaveSuccess = false;
+  }
+
+  // Tag editing methods
+  addTag(event: MatChipInputEvent): void {
+    const value = (event.value || '').trim();
+    if (value && !this.editedTags.includes(value)) {
+      this.editedTags.push(value);
+    }
+    event.chipInput!.clear();
+  }
+
+  removeTag(tag: string): void {
+    const index = this.editedTags.indexOf(tag);
+    if (index >= 0) {
+      this.editedTags.splice(index, 1);
+    }
+  }
+
+  addNewTag(): void {
+    const value = this.newTag.trim();
+    if (value && !this.editedTags.includes(value)) {
+      this.editedTags.push(value);
+      this.newTag = '';
+    }
+  }
+
+  onTitleKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Enter' && event.ctrlKey) {
+      this.saveChanges();
+    }
+  }
+
+  renderTitle(): void {
+    if (!this.card.title) return;
+    const htmlContent = this.md.render(this.card.title);
+    this.renderedTitle = this.sanitizer.bypassSecurityTrustHtml(htmlContent);
+  }
+
+  async copyCardContent(): Promise<void> {
+    if (!this.card) return;
+
+    await this.cardContentFormatterService.copySingleCard(this.card);
+  }
+
+  async deleteCard(): Promise<void> {
+    if (this.isDeleting) return;
+
+    try {
+      this.isDeleting = true;
+      await this.cardsService.deleteCard(this.card._id);
+      this.dialogRef.close({ deleted: true });
+    } catch (error) {
+      console.error('Error deleting card:', error);
+    } finally {
+      this.isDeleting = false;
+    }
+  }
+
+  getCollectionName(): string | null {
+    if (!this.card.collection_id) return null;
+    return this.collectionService.getCollectionNameById(this.card.collection_id);
+  }
+
+  getTypeIcon(card: Card): string {
+    return CardsService.getTypeIcon(card);
+  }
+
+  getSourceLabel(type: string): string {
+    return CardsService.getTypeLabel(type);
+  }
+
+  hasSourceMetadata(): boolean {
+    return this.card.source?.metadata && Object.keys(this.card.source.metadata).length > 0;
+  }
+
+  getSourceMetadataEntries(): Array<{ key: string; value: any }> {
+    if (!this.card.source?.metadata) return [];
+    return Object.entries(this.card.source.metadata).map(([key, value]) => ({
+      key,
+      value: typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value),
+    }));
+  }
+
+  async toggleReminder(): Promise<void> {
+    try {
+      const newReminderDate = this.card.hasActiveReminder()
+        ? null
+        : new Date(Date.now() + 60 * 60 * 1000); // 1 hour from now
+
+      // Use the API service directly to ensure proper field mapping
+      const updateObservable = await this.apiService.updateCard(
+        this.card.workspace_id,
+        this.card._id,
+        { reminder_date: newReminderDate?.toISOString() } as any // Convert to backend format
+      );
+
+      updateObservable.subscribe(() => {
+        this.card.reminder_date = newReminderDate;
+        const message = newReminderDate
+          ? this.translate.instant('cards.detail.reminderEnabled')
+          : this.translate.instant('cards.detail.reminderDisabled');
+        this.snackBar.open(message, this.translate.instant('common.close'), { duration: 3000 });
+      });
+    } catch (error) {
+      console.error('Error updating reminder:', error);
+      this.snackBar.open(
+        this.translate.instant('cards.detail.reminderUpdateError'),
+        this.translate.instant('common.close'),
+        {
+          duration: 3000,
+        }
+      );
+    }
+  }
+
+  async toggleHighPriority(): Promise<void> {
+    try {
+      const newPriorityState = !this.card.high_priority;
+
+      const updateObservable = await this.apiService.updateCard(
+        this.card.workspace_id,
+        this.card._id,
+        { high_priority: newPriorityState } as any
+      );
+
+      updateObservable.subscribe(() => {
+        this.card.high_priority = newPriorityState;
+        const message = newPriorityState
+          ? this.translate.instant('cards.detail.priorityEnabled')
+          : this.translate.instant('cards.detail.priorityDisabled');
+        this.snackBar.open(message, this.translate.instant('common.close'), { duration: 3000 });
+      });
+    } catch (error) {
+      console.error('Error updating priority:', error);
+      this.snackBar.open(
+        this.translate.instant('cards.detail.priorityUpdateError'),
+        this.translate.instant('common.close'),
+        {
+          duration: 3000,
+        }
+      );
+    }
+  }
+
+  async toggleOnGoing(): Promise<void> {
+    try {
+      const newOnGoingState = !this.card.on_going;
+
+      const updateObservable = await this.apiService.updateCard(
+        this.card.workspace_id,
+        this.card._id,
+        { on_going: newOnGoingState } as any
+      );
+
+      updateObservable.subscribe(() => {
+        this.card.on_going = newOnGoingState;
+        const message = newOnGoingState
+          ? this.translate.instant('cards.detail.markedOngoing')
+          : this.translate.instant('cards.detail.markedDone');
+        this.snackBar.open(message, this.translate.instant('common.close'), { duration: 3000 });
+      });
+    } catch (error) {
+      console.error('Error updating status:', error);
+      this.snackBar.open(
+        this.translate.instant('cards.detail.statusUpdateError'),
+        this.translate.instant('common.close'),
+        {
+          duration: 3000,
+        }
+      );
+    }
+  }
+
+  async toggleUnread(): Promise<void> {
+    // Call the service method to toggle unread state
+    this.cardsService.toggleCardUnread(this.card._id);
+  }
+
+  async toggleSticky(): Promise<void> {
+    // Call the service method to toggle sticky state
+    this.cardsService.toggleCardSticky(this.card._id);
+  }
+
+  editCardCollection(collectionId: string | null): void {
+    this.cardsService.updateCard(this.card._id, { collection_id: collectionId });
+  }
+
+  editCardStoryline(storylineId: string): void {
+    // Use take(1) to get only the current value and unsubscribe immediately
+    this.cardStorylines$.pipe(take(1)).subscribe(storylines => {
+      const isInStoryline = storylines.some(s => s.id === storylineId);
+      if (isInStoryline) this.storylineService.removeCardFromStoryline(storylineId, this.card._id);
+      else this.storylineService.addCardToStoryline(storylineId, this.card, this.cardsService);
+    });
+  }
+
+  removeCardFromAllStorylines(): void {
+    // Use take(1) to get only the current value and unsubscribe immediately
+    this.cardStorylines$.pipe(take(1)).subscribe(storylines => {
+      storylines.forEach(storyline => {
+        this.storylineService.removeCardFromStoryline(storyline.id, this.card._id);
+      });
+    });
+  }
+
+  // Item selector methods for mat-menu
+  openTagMenu(): void {
+    const availableTags = this.cardsService.getAvailableTags();
+    this.tagSelectorItems = availableTags.map(tag => ({
+      id: tag,
+      name: tag,
+      displayValue: tag,
+    }));
+    this.tagSelectedIds = new Set(this.card.tags);
+  }
+
+  openCollectionMenu(): void {
+    this.collectionSelectorItems = this.availableCollections.map(col => ({
+      id: col._id,
+      name: col.name,
+      displayValue: col.name,
+    }));
+    this.collectionSelectedIds = this.card.collection_id
+      ? new Set([this.card.collection_id])
+      : new Set();
+  }
+
+  openStorylineSelector(): void {
+    this.allStorylines$.pipe(take(1)).subscribe(allStorylines => {
+      this.cardStorylines$.pipe(take(1)).subscribe(cardStorylines => {
+        this.storylineSelectorItems = allStorylines.map(s => ({
+          id: s.id,
+          displayValue: s.name,
+          name: s.name,
+        }));
+        this.storylineSelectedIds = new Set(cardStorylines.map(s => s.id));
+      });
+    });
+  }
+
+  onSelectorOpenStorylineDialog(name: string): void {
+    const dialogRef = this.dialog.open(AddStorylineDialogComponent, {
+      width: '400px',
+      data: {},
+    });
+
+    dialogRef.afterClosed().subscribe(result => {
+      if (result) {
+        this.storylineService.addStoryline(result, (created: any) => {
+          // Add the card to the newly created storyline
+          this.storylineService.addCardToStoryline(created._id, this.card, this.cardsService);
+          this.snackBar.open(
+            this.translate.instant('cards.detail.storylineCreatedAssigned', { name: result }),
+            this.translate.instant('common.close'),
+            {
+              duration: 3000,
+            }
+          );
+        });
+      }
+    });
+  }
+
+  onTagsSelected(selectedIds: Set<string>): void {
+    const selectedTags = Array.from(selectedIds).sort();
+    const tagsChanged =
+      selectedTags.length !== this.card.tags.length ||
+      !selectedTags.every(tag => this.card.tags.includes(tag));
+
+    if (tagsChanged) {
+      this.cardsService.updateCard(this.card._id, { tags: selectedTags });
+      this.card.tags = selectedTags;
+      this.snackBar.open(
+        this.translate.instant('cards.detail.tagsUpdated'),
+        this.translate.instant('common.close'),
+        { duration: 3000 }
+      );
+    }
+  }
+
+  onTagCreated(tagName: string): void {
+    if (!this.card.tags.includes(tagName)) {
+      this.card.tags.push(tagName);
+      this.card.tags.sort();
+      this.cardsService.updateCard(this.card._id, { tags: this.card.tags });
+
+      // Update tagSelectorItems to include the newly created tag
+      const newTag: ItemSelectorItem = {
+        id: tagName,
+        name: tagName,
+        displayValue: tagName,
+      };
+
+      // Check if tag already exists in the list, if not add it
+      if (!this.tagSelectorItems.find(item => item.id === tagName)) {
+        this.tagSelectorItems = [...this.tagSelectorItems, newTag];
+      }
+
+      // Update the selected tags to include the newly created tag
+      this.tagSelectedIds = new Set([...this.tagSelectedIds, tagName]);
+
+      this.snackBar.open(
+        this.translate.instant('cards.detail.tagCreatedAdded', { name: tagName }),
+        this.translate.instant('common.close'),
+        {
+          duration: 3000,
+        }
+      );
+    }
+  }
+
+  onCollectionSelected(selectedIds: Set<string>): void {
+    const selectedCollectionId = selectedIds.size > 0 ? Array.from(selectedIds)[0] : null;
+
+    if (selectedCollectionId !== this.card.collection_id) {
+      this.cardsService.updateCard(this.card._id, { collection_id: selectedCollectionId });
+      this.card.collection_id = selectedCollectionId;
+      this.snackBar.open(
+        this.translate.instant('cards.detail.collectionUpdated'),
+        this.translate.instant('common.close'),
+        { duration: 3000 }
+      );
+    }
+  }
+
+  onCollectionCreated(collectionName: string): void {
+    if (this.cardsService.workspaceId) {
+      this.collectionService
+        .createCollection(this.cardsService.workspaceId, collectionName)
+        .then(() => {
+          this.availableCollections = this.collectionService.getCollections();
+          const newCollection = this.availableCollections.find(c => c.name === collectionName);
+          if (newCollection) {
+            this.cardsService.updateCard(this.card._id, { collection_id: newCollection._id });
+            this.card.collection_id = newCollection._id;
+            this.snackBar.open(
+              this.translate.instant('cards.detail.collectionCreatedAssigned', {
+                name: collectionName,
+              }),
+              this.translate.instant('common.close'),
+              { duration: 3000 }
+            );
+          }
+        });
+    }
+  }
+
+  updateStorylines(selectedIds: Set<string>): void {
+    this.cardStorylines$.pipe(take(1)).subscribe(currentStorylines => {
+      const currentIds = new Set(currentStorylines.map(s => s.id));
+
+      // Find removed storylines
+      const removed = Array.from(currentIds).filter(id => !selectedIds.has(id));
+      // Find added storylines
+      const added = Array.from(selectedIds).filter(id => !currentIds.has(id));
+
+      // Apply removals
+      removed.forEach(storylineId => {
+        this.storylineService.removeCardFromStoryline(storylineId, this.card._id);
+      });
+
+      // Apply additions
+      if (added.length > 0) {
+        added.forEach(storylineId => {
+          this.storylineService.addCardToStoryline(storylineId, this.card, this.cardsService);
+        });
+      }
+
+      if (removed.length > 0 || added.length > 0) {
+        this.snackBar.open(
+          this.translate.instant('cards.detail.storylinesUpdated'),
+          this.translate.instant('common.close'),
+          { duration: 3000 }
+        );
+      }
+    });
+  }
+
+  // Drag overlay handlers
+  @HostListener('dragenter', ['$event'])
+  onDragEnter(event: DragEvent): void {
+    event.preventDefault();
+    // Only show overlay if we have files
+    if (this.hasFiles(event) && this.attachmentManager) {
+      this.dragOverCounter++;
+      if (this.dragOverCounter === 1) this.showDragOverlay = true;
+    }
+  }
+
+  @HostListener('dragleave', ['$event'])
+  onDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    this.dragOverCounter--;
+    if (this.dragOverCounter === 0) this.showDragOverlay = false;
+  }
+
+  @HostListener('drop', ['$event'])
+  onDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.showDragOverlay = false;
+    this.dragOverCounter = 0;
+
+    // Handle the dropped files only if attachment manager allows it
+    const files = event.dataTransfer?.files;
+    if (files && files.length > 0 && this.attachmentManager) {
+      this.attachmentManager.handleFiles(Array.from(files));
+    }
+  }
+
+  @HostListener('dragover', ['$event'])
+  onDragOver(event: DragEvent): void {
+    event.preventDefault();
+  }
+
+  @HostListener('window:keydown', ['$event'])
+  handleSaveShortcut(event: KeyboardEvent): void {
+    const isSaveKey = (event.ctrlKey || event.metaKey) && event.key === 's';
+    if (isSaveKey && this.titleChanged) {
+      event.preventDefault();
+      this.saveChanges();
+    }
+  }
+
+  private hasFiles(event: DragEvent): boolean {
+    return event.dataTransfer?.types.includes('Files') || false;
+  }
+}

@@ -1,0 +1,79 @@
+<h2 mat-dialog-title>{{ 'newCardDialog.title' | translate }}</h2>
+
+<div class="container">
+  <mat-tab-group class="tab-group">
+    <!-- Tab 1: Create Single Card -->
+    <mat-tab [label]="'newCardDialog.createTab' | translate">
+      <div (keydown)="handleKeydown($event)" class="tab-content">
+        <mat-dialog-content>
+          <mat-form-field>
+            <mat-label>{{ 'newCardDialog.contentLabel' | translate }}</mat-label>
+            <input matInput [(ngModel)]="title" cdkFocusInitial />
+          </mat-form-field>
+
+          <mat-form-field>
+            <mat-label>Tags</mat-label>
+            <mat-chip-grid #chipGrid aria-label="Tag selection">
+              <mat-chip-row (removed)="removeTag(tag)" *ngFor="let tag of tags()">
+                {{ tag }}
+                <button matChipRemove aria-label="Remove tag">
+                  <mat-icon>cancel</mat-icon>
+                </button>
+              </mat-chip-row>
+              <input
+                [placeholder]="'newCardDialog.addTag' | translate"
+                [matChipInputFor]="chipGrid"
+                [matChipInputSeparatorKeyCodes]="separatorKeysCodes"
+                (matChipInputTokenEnd)="addTag($event)"
+                [(ngModel)]="newTag"
+              />
+            </mat-chip-grid>
+          </mat-form-field>
+
+          <!-- Attachment Manager -->
+          <div class="attachment-section">
+            <app-pending-attachment-manager (attachmentsChange)="onAttachmentsChange($event)">
+            </app-pending-attachment-manager>
+          </div>
+        </mat-dialog-content>
+
+        <mat-dialog-actions fxLayout="row" fxLayoutAlign="end center">
+          <button mat-button (click)="onNoClick()">{{ 'common.cancel' | translate }}</button>
+          <button mat-button (click)="createCard()" [disabled]="!isNewCardValid()">
+            {{
+              hasAttachments()
+                ? ('newCardDialog.createWithAttachments'
+                  | translate: { count: pendingAttachments.length })
+                : ('common.create' | translate)
+            }}
+          </button>
+        </mat-dialog-actions>
+      </div>
+    </mat-tab>
+
+    <!-- Tab 2: Paste Cards -->
+    <mat-tab [label]="'newCardDialog.pasteTab' | translate">
+      <div class="tab-content">
+        <mat-dialog-content>
+          <mat-form-field class="textarea-field">
+            <mat-label>{{ 'newCardDialog.pasteLabel' | translate }}</mat-label>
+            <textarea
+              matInput
+              [(ngModel)]="pastedText"
+              (keydown)="handlePastedKeydown($event)"
+              [placeholder]="'newCardDialog.pastePlaceholder' | translate"
+              rows="10"
+            ></textarea>
+          </mat-form-field>
+        </mat-dialog-content>
+
+        <mat-dialog-actions fxLayout="row" fxLayoutAlign="end center">
+          <button mat-button (click)="onNoClick()">{{ 'common.cancel' | translate }}</button>
+          <button mat-button (click)="handlePastedText()" [disabled]="!pastedText.trim()">
+            {{ 'newCardDialog.previewCreate' | translate }}
+          </button>
+        </mat-dialog-actions>
+      </div>
+    </mat-tab>
+  </mat-tab-group>
+</div>

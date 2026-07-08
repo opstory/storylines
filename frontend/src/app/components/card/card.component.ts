@@ -1,0 +1,542 @@
+import {
+  Component,
+  OnInit,
+  OnDestroy,
+  AfterViewInit,
+  inject,
+  Output,
+  EventEmitter,
+  ViewChild,
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { SharedMaterialModule } from '../../shared/shared-material.module';
+import { Input } from '@angular/core';
+import { Subscription, Observable } from 'rxjs';
+import { map, take } from 'rxjs/operators';
+import { CardsService } from '../../services/cards.service';
+import { DragStateService } from '../../services/drag-state.service';
+import { Card } from '../../models/card';
+import { Storyline } from '../../models/storyline';
+import { Collection } from '../../models/organizations';
+import { MatDialog } from '@angular/material/dialog';
+import { CardDetailDialogService } from '../../services/card-detail-dialog.service';
+import { MatMenuTrigger } from '@angular/material/menu';
+import { ApiService } from '../../services/api.service';
+import { CardHoverService } from '../../services/card-hover.service';
+import { OrganizationStoreService } from '../../services/organization-store.service';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { StorylineService } from '../../services/storyline.service';
+import { CollectionService } from '../../services/collections.service';
+import { CardMenuComponent, CardMenuAction } from './card-menu/card-menu.component';
+import { CardsMenuComponent, CardsMenuAction } from './cards-menu/cards-menu.component';
+import { ReminderMenuComponent } from './reminder-menu/reminder-menu.component';
+import { Router } from '@angular/router';
+import { StorylineBadgeComponent } from './storyline-badge/storyline-badge.component';
+import { TagBadgeComponent } from './tag-badge/tag-badge.component';
+import { OngoingBadgeComponent } from './ongoing-badge/ongoing-badge.component';
+import { HighPriorityBadgeComponent } from './high-priority-badge/high-priority-badge.component';
+import { KeyboardNavigationService } from '../../services/keyboard-navigation.service';
+import { CardContentFormatterService } from '../../services/card-content-formatter.service';
+import { CardComponent as RteCardComponent } from '@design-system-rte/angular';
+import { IconComponent as RteIconComponent } from '@design-system-rte/angular';
+import { IconButtonComponent as RteIconButtonComponent } from '@design-system-rte/angular';
+import { TranslateService } from '@ngx-translate/core';
+
+@Component({
+  selector: 'app-card',
+  imports: [
+    SharedMaterialModule,
+    CommonModule,
+    CardMenuComponent,
+    CardsMenuComponent,
+    ReminderMenuComponent,
+    StorylineBadgeComponent,
+    TagBadgeComponent,
+    OngoingBadgeComponent,
+    HighPriorityBadgeComponent,
+    RteCardComponent,
+    RteIconComponent,
+    RteIconButtonComponent,
+  ],
+  templateUrl: './card.component.html',
+  styleUrl: './card.component.scss',
+})
+export class CardComponent implements OnInit, OnDestroy, AfterViewInit {
+  @Input() public card!: Card;
+  @Input() public isListView: boolean = false;
+  @Input() public discreteIfPlaced: boolean = false;
+  @Input() public isBacklogCard: boolean = false;
+  @Input() public noMargin: boolean = false;
+  public isHovered: boolean = false;
+  public cardStorylines$: Observable<Storyline[]>;
+  public collections$: Observable<Collection[]>;
+  public allStorylines$: Observable<Storyline[]>;
+  public isSelected$: Observable<boolean>;
+  public isGrouped$: Observable<boolean>;
+  public groupedCardsCount$: Observable<number>;
+  public isNewCard: boolean = true;
+
+  // Reminder menu properties
+  public showReminderMenu: boolean = false;
+
+  // Context menu properties
+  @ViewChild('cardMenu') cardMenuComponent!: CardMenuComponent;
+  @ViewChild('cardsMenu') groupedCardsMenuComponent!: CardsMenuComponent;
+  @ViewChild('reminderMenu') reminderMenu!: ReminderMenuComponent;
+  @ViewChild('menuTrigger', { read: MatMenuTrigger })
+  menuTrigger!: MatMenuTrigger;
+  @ViewChild('groupedMenuTrigger', { read: MatMenuTrigger })
+  groupedMenuTrigger!: MatMenuTrigger;
+  @ViewChild('reminderMenuTrigger', { read: MatMenuTrigger })
+  reminderMenuTrigger!: MatMenuTrigger;
+  public contextMenuPosition = { x: 0, y: 0 };
+  public reminderMenuPosition = { x: 0, y: 0 };
+
+  // Card menu actions
+  public cardMenuActions: CardMenuAction = {
+    copyContent: () => this.copyCardContent(),
+    toggleReminder: (event: MouseEvent) => this.toggleReminder(event),
+    toggleOnGoing: () => this.toggleStatus(),
+    toggleHighPriority: () => this.toggleHighPriority(),
+    toggleUnread: () => this.toggleUnread(),
+    toggleSticky: () => this.toggleSticky(),
+    copyUrl: () => {
+      this.card.copyUrl();
+      this.snackBar.open(
+        this.translate.instant('cards.urlCopied'),
+        this.translate.instant('common.close'),
+        { duration: 2000 }
+      );
+    },
+    deleteCard: () => this.deleteCard(),
+    editCollection: () => {},
+    editCard: () => this.openCardDetails(),
+    editStorylines: () => {},
+  };
+
+  // Grouped cards menu actions
+  public groupedCardsMenuActions: CardsMenuAction = {
+    setHighPriority: (value: boolean) => this.setGroupedCardsHighPriority(value),
+    markAsRead: () => this.markGroupedCardsAsRead(),
+    markAsUnread: () => this.markGroupedCardsAsUnread(),
+    setSticky: (value: boolean) => this.setGroupedCardsSticky(value),
+    setCollection: () => {},
+    addToStorylines: () => {},
+    copyCards: () => this.copyGroupedCards(),
+    deleteCards: () => this.deleteGroupedCards(),
+    clearSelection: () => this.dragStateService.clearGroup(),
+  };
+
+  // Event emitters for drag operations
+  @Output() cardDragged = new EventEmitter<Card>();
+
+  private hoverSubscription?: Subscription;
+  private CardsService = inject(CardsService);
+  private dragStateService = inject(DragStateService);
+  private dialog = inject(MatDialog);
+  private apiService = inject(ApiService);
+  private organizationStore = inject(OrganizationStoreService);
+  private snackBar = inject(MatSnackBar);
+  private cardHoverService = inject(CardHoverService);
+  private storylineService = inject(StorylineService);
+  private collectionService = inject(CollectionService);
+  private router = inject(Router);
+  private cardDetailDialogService = inject(CardDetailDialogService);
+  private keyboardNavigationService = inject(KeyboardNavigationService);
+  private cardContentFormatterService = inject(CardContentFormatterService);
+  private translate = inject(TranslateService);
+
+  constructor() {
+    this.cardStorylines$ = new Observable<Storyline[]>();
+    this.collections$ = this.collectionService.collections$;
+    this.allStorylines$ = this.storylineService.getAllStorylines();
+    this.isSelected$ = new Observable<boolean>();
+    this.isGrouped$ = new Observable<boolean>();
+    this.groupedCardsCount$ = this.dragStateService.groupedCards$.pipe(
+      map(groupedIds => groupedIds.size)
+    );
+  }
+
+  ngOnInit(): void {
+    // Initialize cardStorylines$ now that card input is available
+    this.cardStorylines$ = this.storylineService.getCardStorylines(this.card._id);
+
+    // Initialize isSelected$ based on keyboard navigation service
+    // Only show selection if this is a backlog card
+    this.isSelected$ = this.keyboardNavigationService.selectedCardId$.pipe(
+      map(selectedId => this.isBacklogCard && selectedId === this.card._id)
+    );
+
+    // Initialize isGrouped$ based on drag state service
+    this.isGrouped$ = this.dragStateService.groupedCards$.pipe(
+      map(groupedIds => groupedIds.has(this.card._id))
+    );
+
+    // Subscribe to hovered card changes
+    this.hoverSubscription = this.cardHoverService.hoveredCardId$.subscribe(hoveredCardId => {
+      this.isHovered = hoveredCardId === this.card._id;
+    });
+
+    // Remove the new card animation class after animation completes (0.6s)
+    setTimeout(() => {
+      this.isNewCard = false;
+    }, 600);
+  }
+
+  ngAfterViewInit(): void {
+    // Listen for reminder menu close events
+    if (this.reminderMenuTrigger) {
+      this.reminderMenuTrigger.menuClosed.subscribe(() => {
+        this.showReminderMenu = false;
+      });
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.hoverSubscription?.unsubscribe();
+  }
+
+  openCardDetails(edit = false): void {
+    this.cardDetailDialogService.openCardDetailDialog(
+      this.card,
+      this.CardsService,
+      this.storylineService
+    );
+  }
+
+  hasCollection(): boolean {
+    return this.card.collection_id !== null;
+  }
+
+  hasStoryline(): Observable<boolean> {
+    return this.cardStorylines$.pipe(map(storylines => storylines.length > 0));
+  }
+
+  // Drag events
+  onDragStart(event: DragEvent): void {
+    if (!event.dataTransfer) return;
+
+    // Get grouped cards and determine what to transfer
+    const groupedCardIds = this.dragStateService.getGroupedCardIds();
+
+    if (groupedCardIds.length > 0) {
+      // If there are grouped cards, transfer the list of IDs
+      const allCardIds = [...groupedCardIds];
+      if (!allCardIds.includes(this.card._id)) allCardIds.push(this.card._id);
+
+      event.dataTransfer.setData('application/json', JSON.stringify(allCardIds));
+    } else {
+      // Single card - transfer the card object
+      event.dataTransfer.setData('application/json', JSON.stringify(this.card));
+    }
+
+    event.dataTransfer.effectAllowed = 'move';
+
+    // Use the drag state service to manage global state
+    this.dragStateService.startDragging(this.card);
+
+    // Create custom drag ghost with card count if multiple cards are grouped
+    let cardCount = groupedCardIds.length;
+
+    // If the current card is not in the group, count it as well
+    if (!groupedCardIds.includes(this.card._id)) cardCount += 1;
+
+    if (cardCount > 1) {
+      // Create a custom drag ghost element that looks like a pile of cards
+      const dragGhost = document.createElement('div');
+      dragGhost.className = 'drag-ghost';
+      dragGhost.style.cssText = `
+      position: fixed;
+      top: -9999px;
+      left: -9999px;
+      z-index: 10000;
+      `;
+
+      // Create stacked card layers (show up to 5 layers for visual effect)
+      const layersToShow = Math.min(cardCount, 5);
+      const cardWidth = 120;
+      const cardHeight = 40;
+      const offsetStep = 4;
+
+      for (let i = layersToShow - 1; i >= 0; i--) {
+        const layer = document.createElement('div');
+        layer.style.cssText = `
+        position: absolute;
+        width: ${cardWidth}px;
+        height: ${cardHeight}px;
+        background: var(--mat-sys-secondary-container, #e8def8);
+        border: 2px solid var(--mat-sys-secondary);
+        border-radius: 6px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        top: ${i * offsetStep * 2}px;
+        left: ${i * offsetStep}px;
+        transform: rotate(${i === 0 ? 0 : i * 4}deg);
+      `;
+
+        // Add text only to the top card
+        if (i === 0) {
+          layer.style.display = 'flex';
+          layer.style.alignItems = 'center';
+          layer.style.justifyContent = 'center';
+          layer.style.fontWeight = '900';
+          layer.style.color = 'var(--mat-sys-on-secondary-container)';
+          layer.style.fontFamily = 'Arial, sans-serif';
+          layer.style.fontSize = '16px';
+          layer.textContent = `${cardCount} cartes`;
+        }
+
+        dragGhost.appendChild(layer);
+      }
+
+      // Set container size to accommodate all layers
+      dragGhost.style.width = `${cardWidth + (layersToShow - 1) * offsetStep}px`;
+      dragGhost.style.height = `${cardHeight + (layersToShow - 1) * offsetStep}px`;
+
+      document.body.appendChild(dragGhost);
+      event.dataTransfer.setDragImage(dragGhost, 0, 0);
+
+      // Clean up the ghost element after drag starts
+      setTimeout(() => {
+        document.body.removeChild(dragGhost);
+      }, 0);
+    }
+
+    // Add dragging class to the current card being dragged
+    if (event.target && event.target instanceof HTMLElement) {
+      const cardElement = event.target.closest('app-card');
+      if (cardElement) {
+        cardElement.classList.add('dragging-card');
+      }
+    }
+
+    // Emit the cardDragged event
+    this.cardDragged.emit(this.card);
+  }
+
+  onDragEnd(event: DragEvent): void {
+    // Use the drag state service to clean up global state
+    this.dragStateService.stopDragging();
+  }
+
+  getTimeAgo(timestamp: Date): string {
+    const now = new Date();
+    const diffMs = now.getTime() - timestamp.getTime();
+    const diffSeconds = Math.floor(diffMs / 1000);
+    const diffMinutes = Math.floor(diffSeconds / 60);
+    const diffHours = Math.floor(diffMinutes / 60);
+    const diffDays = Math.floor(diffHours / 24);
+
+    if (diffDays > 0) return `${diffDays}d ago`;
+    else if (diffHours > 0) return `${diffHours}h ago`;
+    else if (diffMinutes > 0) return `${diffMinutes}m ago`;
+    else if (diffSeconds < 20) return 'just now';
+    return `${diffSeconds}s ago`;
+  }
+
+  getTypeIcon(card: Card): string {
+    return CardsService.getTypeIcon(card);
+  }
+
+  getTypeTooltip(card: Card): string {
+    return CardsService.getTypeLabel(card.source.type);
+  }
+
+  // Context menu methods
+  onRightClick(event: MouseEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+
+    this.contextMenuPosition.x = event.clientX;
+    this.contextMenuPosition.y = event.clientY;
+
+    // Check if there are grouped cards
+    let groupedCardIds = this.dragStateService.getGroupedCardIds();
+    // Add this card to the group if not already present
+    if (groupedCardIds.length > 0) this.dragStateService.addToGroup(this.card._id);
+    groupedCardIds = this.dragStateService.getGroupedCardIds();
+    if (groupedCardIds.length > 1) this.groupedMenuTrigger.openMenu();
+    else this.menuTrigger.openMenu();
+  }
+
+  removeCollectionFromCard(): void {
+    if (!this.hasCollection()) return;
+
+    // Update card locally first for immediate UI feedback
+    this.card.collection_id = null;
+
+    // Use the workspace cards service method to update the global state
+    this.CardsService.removeCardCollection(this.card._id);
+  }
+
+  editCardCollection(collectionId: string | null): void {
+    this.CardsService.updateCard(this.card._id, { collection_id: collectionId });
+  }
+  editCardStoryline(storylineId: string): void {
+    // Use take(1) to get only the current value and unsubscribe immediately
+    this.cardStorylines$.pipe(take(1)).subscribe(storylines => {
+      const isInStoryline = storylines.some(s => s.id === storylineId);
+      if (isInStoryline) this.storylineService.removeCardFromStoryline(storylineId, this.card._id);
+      else this.storylineService.addCardToStoryline(storylineId, this.card, this.CardsService);
+    });
+  }
+
+  removeCardFromAllStorylines(): void {
+    // Use take(1) to get only the current value and unsubscribe immediately
+    this.cardStorylines$.pipe(take(1)).subscribe(storylines => {
+      storylines.forEach(storyline => {
+        this.storylineService.removeCardFromStoryline(storyline.id, this.card._id);
+      });
+    });
+  }
+
+  async deleteCard(): Promise<void> {
+    await this.CardsService.deleteCard(this.card._id);
+  }
+
+  toggleReminder(event: MouseEvent): void {
+    if (this.card.hasActiveReminder()) this.onReminderCleared();
+    else this.openReminderMenu(event);
+  }
+
+  openReminderMenu(event: MouseEvent): void {
+    event.stopPropagation();
+
+    if (this.showReminderMenu) {
+      // If menu is already open, close it
+      this.reminderMenuTrigger.closeMenu();
+      this.showReminderMenu = false;
+    } else {
+      // Capture cursor position
+      this.reminderMenuPosition.x = event.clientX;
+      this.reminderMenuPosition.y = event.clientY;
+
+      // Open the menu
+      this.showReminderMenu = true;
+      // Use setTimeout to ensure the view has updated before opening
+      setTimeout(() => {
+        this.reminderMenuTrigger.openMenu();
+      });
+    }
+  }
+
+  onReminderSet(reminder_date: Date): void {
+    this.reminderMenuTrigger.closeMenu();
+    this.showReminderMenu = false;
+    setTimeout(() => {
+      this.CardsService.updateCard(this.card._id, { reminder_date });
+    }, 100);
+  }
+
+  onReminderCleared(): void {
+    this.reminderMenuTrigger.closeMenu();
+    this.showReminderMenu = false;
+    setTimeout(() => {
+      this.CardsService.updateCard(this.card._id, { reminder_date: null });
+    }, 100);
+  }
+
+  toggleHighPriority(): void {
+    this.CardsService.setCardsHighPriority([this.card._id], !this.card.high_priority);
+  }
+
+  toggleStatus(): void {
+    this.CardsService.toggleCardOngoing(this.card._id);
+  }
+
+  toggleUnread(): void {
+    // Call the service method to toggle unread state
+    this.CardsService.toggleCardUnread(this.card._id);
+  }
+
+  toggleSticky(): void {
+    // Call the service method to toggle sticky state
+    this.CardsService.toggleCardSticky(this.card._id);
+  }
+
+  copyCardContent(): void {
+    if (!this.card) return;
+
+    this.cardContentFormatterService.copySingleCard(this.card);
+  }
+
+  // Mouse hover event handlers
+  onMouseEnter(): void {
+    this.cardHoverService.setHoveredCard(this.card._id);
+  }
+
+  onMouseLeave(): void {
+    this.cardHoverService.clearHover();
+  }
+
+  // Group management
+  setGroupedCardsHighPriority(value: boolean): void {
+    const groupedCardIds = this.dragStateService.getGroupedCardIds();
+    if (groupedCardIds.length > 0) {
+      this.CardsService.setCardsHighPriority(groupedCardIds, value);
+    }
+  }
+
+  markGroupedCardsAsRead(): void {
+    const groupedCardIds = this.dragStateService.getGroupedCardIds();
+    if (groupedCardIds.length > 0) {
+      this.CardsService.setCardsReadState(groupedCardIds, false);
+    }
+  }
+
+  markGroupedCardsAsUnread(): void {
+    const groupedCardIds = this.dragStateService.getGroupedCardIds();
+    if (groupedCardIds.length > 0) {
+      this.CardsService.setCardsReadState(groupedCardIds, true);
+    }
+  }
+
+  setGroupedCardsSticky(sticky: boolean): void {
+    const groupedCardIds = this.dragStateService.getGroupedCardIds();
+    if (groupedCardIds.length > 0) {
+      this.CardsService.setCardsSticky(groupedCardIds, sticky);
+    }
+  }
+
+  setGroupedCardsCollection(collectionId: string | null): void {
+    const groupedCardIds = this.dragStateService.getGroupedCardIds();
+    if (groupedCardIds.length > 0) {
+      this.CardsService.setCardsCollection(groupedCardIds, collectionId);
+      this.dragStateService.clearGroup();
+    }
+  }
+
+  addGroupedCardsToStorylines(storylineIds: string[]): void {
+    const groupedCardIds = this.dragStateService.getGroupedCardIds();
+    if (groupedCardIds.length > 0) {
+      this.CardsService.addCardsToStorylines(groupedCardIds, storylineIds, this.storylineService);
+      this.dragStateService.clearGroup();
+    }
+  }
+
+  copyGroupedCards(): void {
+    const groupedCardIds = this.dragStateService.getGroupedCardIds();
+    const cards = this.CardsService.getCardsByIds(groupedCardIds);
+    if (cards.length > 0) this.cardContentFormatterService.copyMultipleCards(cards);
+  }
+
+  async deleteGroupedCards(): Promise<void> {
+    const groupedCardIds = this.dragStateService.getGroupedCardIds();
+    if (groupedCardIds.length > 0) {
+      await this.CardsService.deleteCards(groupedCardIds);
+      this.dragStateService.clearGroup();
+    }
+  }
+
+  // Group selection management
+  onCardClick(event: MouseEvent): void {
+    // Handle Ctrl+click for grouping
+    if (event.ctrlKey || event.metaKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.dragStateService.toggleGroupMembership(this.card._id);
+    } else {
+      // Normal click behavior
+      this.openCardDetails();
+    }
+  }
+}

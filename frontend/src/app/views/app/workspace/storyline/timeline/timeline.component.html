@@ -1,0 +1,140 @@
+<div class="timeline-container">
+  <!-- Timeline & time labels -->
+  <div class="top">
+    <rte-tag
+      [label]="getFromTimeLabel()"
+      [compactSpacing]="true"
+      tagType="decorative"
+      color="brand"
+      class="clickable"
+      (click)="openFromDateAdjustment()"
+    ></rte-tag>
+    <button rteButton rteButtonSize="s" (click)="resetDate()" rteButtonVariant="text">Reset</button>
+  </div>
+
+  <!-- Arrow buttons to shift timeline up/down -->
+  <div class="top">
+    <div class="zoom">
+      Zoom
+      <rte-icon-button
+        [name]="'add'"
+        [size]="'m'"
+        [variant]="'secondary'"
+        [appearance]="'outlined'"
+        (clickEvent)="zoomIn()"
+      ></rte-icon-button>
+      <rte-icon-button
+        [name]="'remove'"
+        [size]="'m'"
+        [variant]="'secondary'"
+        [appearance]="'outlined'"
+        (clickEvent)="zoomOut()"
+      ></rte-icon-button>
+    </div>
+    <div class="zoom">
+      <rte-icon-button
+        [name]="'arrow-chevron-up'"
+        [size]="'m'"
+        [variant]="'secondary'"
+        [appearance]="'outlined'"
+        (clickEvent)="shiftTimeline('up')"
+      ></rte-icon-button>
+      <rte-icon-button
+        [name]="'arrow-chevron-down'"
+        [size]="'m'"
+        [variant]="'secondary'"
+        [appearance]="'outlined'"
+        (clickEvent)="shiftTimeline('down')"
+      ></rte-icon-button>
+    </div>
+  </div>
+
+  <div class="timeline-wrapper" (wheel)="onTimelineWheel($event)">
+    <!-- Graduations -->
+    <div class="graduations">
+      <div
+        *ngFor="let graduation of graduations"
+        [ngClass]="['graduation', graduation.size]"
+        [style.top.%]="graduation.position"
+      >
+        <span *ngIf="graduation.label" class="graduation-label">{{ graduation.label }}</span>
+      </div>
+    </div>
+    <div class="storyline-lines">
+      <ng-container *ngFor="let storyline of storylines">
+        <div
+          class="storyline-line"
+          [style.left.px]="73 + getStorylineLinePosition(storyline) * 28"
+          [style.top.%]="getAdjustedStorylineStartHeightPercentage(storyline)"
+          [style.bottom.%]="getStorylineEndHeightPercentage(storyline)"
+          [style.backgroundColor]="storyline.color"
+        ></div>
+      </ng-container>
+    </div>
+
+    <!-- Card icon on timeline -->
+    <div
+      *ngFor="let cardData of getVisibleCards()"
+      class="card-icon"
+      [class.hovered]="isCardHovered(cardData.card)"
+      [style.top.%]="cardData.timePosition"
+      [style.left.px]="60 + cardData.storylineHorizontalPosition"
+      [style.borderColor]="cardData.color"
+      [matTooltip]="getCardTooltip(cardData.card)"
+      matTooltipPosition="right"
+      matTooltipShowDelay="100"
+      (click)="openCardDetails(cardData.card)"
+      (mouseenter)="onCardMouseEnter(cardData.card)"
+      (mouseleave)="onCardMouseLeave()"
+    >
+      <div class="card-indicator"></div>
+    </div>
+
+    <!-- Storyline badges at the bottom of its timeline -->
+    <div class="storyline-badges">
+      <div *ngFor="let storyline of storylines">
+        <!-- Only visible if there are storyline cards displayed -->
+        <div
+          class="storyline-badge"
+          [class.badge-at-top]="isStorylineStartVisible(storyline)"
+          [class.badge-at-timeline-top]="!isStorylineStartVisible(storyline)"
+          *ngIf="
+            getAdjustedStorylineStartHeightPercentage(storyline) +
+              getStorylineEndHeightPercentage(storyline) <
+            100
+          "
+          [style.backgroundColor]="'var(--background-default)'"
+          [style.borderColor]="'var(--border-primary)'"
+          [style.left.px]="78 + getStorylineLinePosition(storyline) * 28"
+          [style.top.%]="
+            isStorylineStartVisible(storyline) ? getStorylineStartHeightPercentage(storyline) : 0
+          "
+        >
+          {{ storyline.title }}
+        </div>
+      </div>
+    </div>
+
+    <!-- Current time indicator -->
+    <div
+      *ngIf="currentTimeVisible && currentTimePosition !== null"
+      class="current-time-indicator"
+      [style.top.%]="currentTimePosition"
+      [matTooltip]="'Current time: ' + getCurrentTimeLabel()"
+      matTooltipPosition="right"
+    >
+      <div class="current-time-line"></div>
+      <div class="current-time-dot"></div>
+    </div>
+
+    <!-- Completed passings markers -->
+    <div
+      *ngFor="let passingData of getVisibleCompletedPassings()"
+      class="completed-passing-marker"
+      [style.top.%]="passingData.timePosition"
+      [attr.data-tooltip]="getPassingTooltip(passingData.passing)"
+    >
+      <mat-icon>person</mat-icon>
+    </div>
+  </div>
+</div>

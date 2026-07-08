@@ -1,0 +1,8 @@
+<span
+  *ngIf="count !== 0 || !hideZeroCount"
+  class="counter-badge"
+  rteBadge
+  [rteBadgeType]="clearBackground ? 'neutral' : 'brand'"
+  [rteBadgeCount]="count"
+  [class.left-margin]="leftMargin"
+></span>

@@ -1,0 +1,547 @@
+import {
+  Component,
+  Input,
+  OnInit,
+  OnChanges,
+  SimpleChanges,
+  OnDestroy,
+  Output,
+  EventEmitter,
+  inject,
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { Subscription } from 'rxjs';
+import { SharedMaterialModule } from '../../../../../shared/shared-material.module';
+import { Card } from '../../../../../models/card';
+import { Storyline } from '../../../../../models/storyline';
+import { CompletedPassing } from '../../../../../models/organizations';
+import { MatDialog } from '@angular/material/dialog';
+import { CardDetailDialogService } from '../../../../../services/card-detail-dialog.service';
+import { CardsService } from '../../../../../services/cards.service';
+import { CardHoverService } from '../../../../../services/card-hover.service';
+import { ShiftTimesService } from '../../../../../services/shift-times.service';
+import { TimelineAdjustmentDialogComponent } from './timeline-adjustment-dialog/timeline-adjustment-dialog.component';
+import { TagComponent, ButtonComponent, IconButtonComponent } from '@design-system-rte/angular';
+import { LanguageService } from '../../../../../services/language.service';
+import { TranslateService } from '@ngx-translate/core';
+
+@Component({
+  selector: 'app-timeline',
+  imports: [CommonModule, SharedMaterialModule, TagComponent, ButtonComponent, IconButtonComponent],
+  templateUrl: './timeline.component.html',
+  styleUrl: './timeline.component.scss',
+})
+export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
+  @Input() fromDate: Date = new Date();
+  @Input() toDate: Date = new Date();
+  @Input() storylines: Storyline[] = [];
+  @Input() completedPassings: CompletedPassing[] = [];
+  @Input() enableTimelineFilter: boolean = true;
+  @Output() fromDateChange = new EventEmitter<Date>();
+  @Output() toDateChange = new EventEmitter<Date>();
+  @Output() enableTimelineFilterChange = new EventEmitter<boolean>();
+
+  range!: number;
+  aboveCount = 0;
+  belowCount = 0;
+  currentTimePosition: number | null = null;
+  currentTimeVisible = false;
+  hoveredCardId: string | null = null;
+  graduations: {
+    position: number;
+    size: 'nano' | 'small' | 'medium' | 'large';
+    label?: string;
+  }[] = [];
+
+  private timeUpdateInterval?: number;
+  private hoverSubscription?: Subscription;
+  private dialog = inject(MatDialog);
+  private cardsService = inject(CardsService);
+  private cardHoverService = inject(CardHoverService);
+  private cardDetailDialogService = inject(CardDetailDialogService);
+  private shiftTimesService = inject(ShiftTimesService);
+  private languageService = inject(LanguageService);
+  private translate = inject(TranslateService);
+
+  private formatTimeLabel(date: Date): string {
+    return this.languageService.formatDate(date, {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+  }
+
+  private formatShortDateLabel(date: Date): string {
+    const day = date.getDate().toString().padStart(2, '0');
+    const month = (date.getMonth() + 1).toString().padStart(2, '0');
+    const year = date.getFullYear().toString().slice(-2);
+
+    return `${day}/${month}/${year}`;
+  }
+
+  ngOnInit() {
+    this.initializeTimeline();
+    this.startTimeUpdates();
+
+    // Subscribe to hovered card changes
+    this.hoverSubscription = this.cardHoverService.hoveredCardId$.subscribe(hoveredCardId => {
+      this.hoveredCardId = hoveredCardId;
+    });
+  }
+
+  ngOnDestroy() {
+    this.stopTimeUpdates();
+    this.hoverSubscription?.unsubscribe();
+  }
+
+  ngOnChanges(changes: SimpleChanges) {
+    if (changes['storylines'] || changes['fromDate'] || changes['toDate']) {
+      this.initializeTimeline();
+    }
+  }
+
+  private initializeTimeline() {
+    this.range = this.toDate.getTime() - this.fromDate.getTime();
+    this.calculateGraduations();
+    this.prepareTasks();
+  }
+
+  private calculateGraduations(): void {
+    const graduations: {
+      position: number;
+      size: 'nano' | 'small' | 'medium' | 'large';
+      label: string;
+    }[] = [];
+
+    // Get the number of hours to cover
+    const totalHours = (this.toDate.getTime() - this.fromDate.getTime()) / (1000 * 60 * 60);
+
+    // Get the number of days to cover
+    const totalDays = totalHours / 24;
+
+    let hourInterval;
+
+    if (totalDays < 0.6) hourInterval = 0.25;
+    else if (totalDays < 0.7) hourInterval = 0.5;
+    else if (totalDays <= 1) hourInterval = 1;
+    else if (totalDays < 2.3) hourInterval = 2;
+    else if (totalDays < 4) hourInterval = 3;
+    else if (totalDays < 6) hourInterval = 6;
+    else if (totalDays < 12) hourInterval = 12;
+    else if (totalDays < 20) hourInterval = 24;
+    else if (totalDays < 50) hourInterval = 48; // 2 days
+    else if (totalDays < 150) hourInterval = 120; // 5 days
+    else if (totalDays < 300) hourInterval = 240; // 10 days
+    else if (totalDays < 1000) hourInterval = 240 * 10; // 40 days
+    else if (totalDays < 10000) hourInterval = 24 * 365; // 1 year
+    else if (totalDays < 100000) hourInterval = 24 * 3650; // 10 years
+    else hourInterval = 24 * 36500; // 100 years
+
+    // Iterate through every x hours from the start date to the end date
+    const startOfDay = new Date(this.fromDate).setHours(0, 0, 0, 0);
+    const current = new Date(startOfDay);
+    const endOfTimeline = new Date(this.toDate);
+    endOfTimeline.setHours(23, 59, 59, 999);
+
+    while (current <= endOfTimeline) {
+      const hour = current.getHours();
+      const minute = current.getMinutes();
+      const positionMs = current.getTime() - this.fromDate.getTime();
+
+      // Only add graduation if it's within the visible timeline
+      if (positionMs >= 0 && positionMs <= this.range) {
+        const position = (positionMs / this.range) * 100;
+
+        // Determine graduation size
+
+        if (hour === 0 && minute === 0) {
+          // Large graduation for midnight (start of day)
+          graduations.push({
+            position,
+            size: 'large',
+            label: this.languageService.formatDate(current, {
+              month: 'short',
+              day: 'numeric',
+              year: totalDays > 365 ? 'numeric' : undefined,
+            }),
+          });
+        } else if (hour % 12 === 0 && minute === 0) {
+          // Medium graduation for 12h
+          graduations.push({
+            position,
+            size: 'medium',
+            label: this.formatTimeLabel(current),
+          });
+        } else if (minute === 0) {
+          // Small graduation for each hour
+          graduations.push({
+            position,
+            size: 'small',
+            label: this.formatTimeLabel(current),
+          });
+        } else {
+          // Nano graduation for each hour interval (e.g., every 15 minutes)
+          graduations.push({
+            position,
+            size: 'nano',
+            label: '',
+          });
+        }
+      }
+
+      // Move to the next hour mark
+      if (hourInterval < 1) current.setMinutes(current.getMinutes() + hourInterval * 60);
+      else current.setHours(current.getHours() + hourInterval);
+    }
+
+    this.graduations = graduations;
+  }
+
+  private prepareTasks() {
+    this.calculateCurrentTimePosition();
+    this.updateCardCounts();
+  }
+
+  private calculateCurrentTimePosition() {
+    const now = new Date();
+    const currentTime = now.getTime();
+
+    if (currentTime >= this.fromDate.getTime() && currentTime <= this.toDate.getTime()) {
+      this.currentTimePosition = ((currentTime - this.fromDate.getTime()) / this.range) * 100;
+      this.currentTimeVisible = true;
+    } else this.currentTimeVisible = false;
+  }
+
+  private updateCardCounts() {
+    let above = 0;
+    let below = 0;
+
+    this.storylines.forEach(storyline => {
+      storyline.cards.forEach(card => {
+        const cardTime = new Date(card.timestamp).getTime();
+        if (cardTime < this.fromDate.getTime()) {
+          above++;
+        } else if (cardTime > this.toDate.getTime()) {
+          below++;
+        }
+      });
+    });
+
+    this.aboveCount = above;
+    this.belowCount = below;
+  }
+
+  private startTimeUpdates() {
+    // Update every 30 seconds
+    this.timeUpdateInterval = window.setInterval(() => {
+      this.calculateCurrentTimePosition();
+    }, 30000);
+  }
+
+  private stopTimeUpdates() {
+    if (this.timeUpdateInterval) clearInterval(this.timeUpdateInterval);
+  }
+
+  getFromTimeLabel(): string {
+    return this.formatShortDateLabel(this.fromDate);
+  }
+
+  getToTimeLabel(): string {
+    const time = this.formatTimeLabel(this.toDate);
+    const date = this.formatShortDateLabel(this.toDate);
+    return `${date} ${time}`;
+  }
+
+  getCurrentTimeLabel(): string {
+    return this.formatTimeLabel(new Date());
+  }
+
+  getCardTooltip(card: Card): string {
+    const time = this.formatTimeLabel(new Date(card.timestamp));
+    return `${card.title} - ${time}`;
+  }
+
+  openCardDetails(card: Card): void {
+    this.cardDetailDialogService.openCardDetailDialog(card, this.cardsService);
+  }
+
+  // Mouse hover event handlers
+  onCardMouseEnter(card: Card): void {
+    this.cardHoverService.setHoveredCard(card._id);
+  }
+
+  onCardMouseLeave(): void {
+    this.cardHoverService.clearHover();
+  }
+
+  isCardHovered(card: Card): boolean {
+    return this.hoveredCardId === card._id;
+  }
+
+  // Timeline positioning methods
+  getStorylineLinePosition(storyline: Storyline): number {
+    // Return the index-based position of the storyline
+    return this.storylines.findIndex(s => s.id === storyline.id);
+  }
+
+  getStorylineStartHeightPercentage(storyline: Storyline): number {
+    // Return a percentage height based on the main timeline start and end dates
+    // and the storyline's earliest card timestamp
+    const storylineCards = storyline.cards;
+    if (storylineCards.length === 0) return 0;
+
+    const earliestCardTime = Math.min(
+      ...storylineCards.map(card => new Date(card.timestamp).getTime())
+    );
+
+    if (earliestCardTime < this.fromDate.getTime()) return 0;
+    if (earliestCardTime > this.toDate.getTime()) return 100;
+
+    return ((earliestCardTime - this.fromDate.getTime()) / this.range) * 100 - 4;
+  }
+
+  getStorylineEndHeightPercentage(storyline: Storyline): number {
+    // Return a percentage height based on the main timeline start and end dates
+    // and the storyline's latest card timestamp
+    const storylineCards = storyline.cards;
+    if (storylineCards.length === 0) return 100;
+
+    const latestCardTime = Math.max(
+      ...storylineCards.map(card => new Date(card.timestamp).getTime())
+    );
+
+    if (latestCardTime < this.fromDate.getTime()) return 100;
+    if (latestCardTime > this.toDate.getTime()) return 0;
+
+    return 100 - ((latestCardTime - this.fromDate.getTime()) / this.range) * 100;
+  }
+
+  getCardPosition(card: Card): number {
+    const cardTime = new Date(card.timestamp).getTime();
+    if (cardTime < this.fromDate.getTime() || cardTime > this.toDate.getTime()) {
+      return -1; // Card is outside the visible timeline
+    }
+    return ((cardTime - this.fromDate.getTime()) / this.range) * 100;
+  }
+
+  getCardStorylinePosition(card: Card): number {
+    // Find which storyline this card belongs to
+    const storyline = this.storylines.find(s => s.cards.some(c => c._id === card._id));
+    if (!storyline) return 50; // Default to center if not found
+    return this.getStorylineLinePosition(storyline);
+  }
+
+  getVisibleCards(): {
+    card: Card;
+    timePosition: number;
+    storylineHorizontalPosition: number;
+    color: string;
+  }[] {
+    const visibleCards: {
+      card: Card;
+      timePosition: number;
+      storylineHorizontalPosition: number;
+      color: string;
+    }[] = [];
+
+    this.storylines.forEach(storyline => {
+      // Group cards by their time position to handle overlaps
+      const cardsByTime = new Map<number, Card[]>();
+
+      storyline.cards.forEach(card => {
+        const timePosition = this.getCardPosition(card);
+        if (timePosition >= 0) {
+          if (!cardsByTime.has(timePosition)) {
+            cardsByTime.set(timePosition, []);
+          }
+          cardsByTime.get(timePosition)!.push(card);
+        }
+      });
+
+      // Add cards with slight horizontal offset for overlapping cards
+      cardsByTime.forEach((cards, timePosition) => {
+        cards.forEach((card, index) => {
+          const horizontalOffset = index > 0 ? index * 2 : 0; // 2px offset for overlapping cards
+          visibleCards.push({
+            card,
+            timePosition,
+            storylineHorizontalPosition:
+              13 + this.getStorylineLinePosition(storyline) * 28 + horizontalOffset,
+            color: storyline.color || '#CCCCCC',
+          });
+        });
+      });
+    });
+
+    return visibleCards;
+  }
+
+  hasStorylineVisibleCards(storyline: Storyline): boolean {
+    return storyline.cards.some(card => {
+      const cardTime = new Date(card.timestamp).getTime();
+      return cardTime >= this.fromDate.getTime() && cardTime <= this.toDate.getTime();
+    });
+  }
+
+  isStorylineStartVisible(storyline: Storyline): boolean {
+    const startPosition = this.getStorylineStartHeightPercentage(storyline);
+    return startPosition > 0;
+  }
+
+  getAdjustedStorylineStartHeightPercentage(storyline: Storyline): number {
+    const startPosition = this.getStorylineStartHeightPercentage(storyline);
+    // If start is visible, reduce the top position slightly to extend the line below the badge
+    if (this.isStorylineStartVisible(storyline)) {
+      return Math.max(0, startPosition);
+    }
+    return startPosition;
+  }
+
+  getVisibleCompletedPassings(): {
+    passing: CompletedPassing;
+    timePosition: number;
+  }[] {
+    return this.completedPassings
+      .map(passing => {
+        const passingTime = new Date(passing.completed_at).getTime();
+
+        if (passingTime >= this.fromDate.getTime() && passingTime <= this.toDate.getTime()) {
+          const timePosition = ((passingTime - this.fromDate.getTime()) / this.range) * 100;
+          return {
+            passing,
+            timePosition,
+          };
+        }
+        return null;
+      })
+      .filter((item): item is { passing: CompletedPassing; timePosition: number } => item !== null);
+  }
+
+  getPassingTooltip(passing: CompletedPassing): string {
+    const time = this.formatTimeLabel(new Date(passing.completed_at));
+    return `${this.translate.instant('timeline.shiftHandover')} - ${time}`;
+  }
+
+  shiftDate(direction: 'up' | 'down', target: 'from' | 'to'): void {
+    let offset = direction === 'up' ? -1 : 1;
+    const date = target === 'from' ? this.fromDate : this.toDate;
+    const newDate = new Date(date);
+    newDate.setHours(newDate.getHours() + offset);
+
+    if (target === 'from') this.fromDateChange.emit(newDate);
+    else this.toDateChange.emit(newDate);
+  }
+
+  zoomIn(strength: number = 1): void {
+    const minRange = 3 * 60 * 60 * 1000; // 3 hours in milliseconds
+    // Prevent zooming in if already at minimum range
+    if (this.range <= minRange) return;
+    const newFromDate = new Date(this.fromDate);
+    const newToDate = new Date(this.toDate);
+    newFromDate.setHours(newFromDate.getHours() + strength);
+    newToDate.setHours(newToDate.getHours() - strength);
+    this.fromDateChange.emit(newFromDate);
+    this.toDateChange.emit(newToDate);
+  }
+
+  zoomOut(strength: number = 1): void {
+    const newFromDate = new Date(this.fromDate);
+    const newToDate = new Date(this.toDate);
+    newFromDate.setHours(newFromDate.getHours() - strength);
+    newToDate.setHours(newToDate.getHours() + strength);
+    this.fromDateChange.emit(newFromDate);
+    this.toDateChange.emit(newToDate);
+  }
+
+  shiftTimeline(direction: 'up' | 'down', strength: number = 1): void {
+    const offset = direction === 'up' ? -strength : strength;
+    const newFromDate = new Date(this.fromDate);
+    const newToDate = new Date(this.toDate);
+    newFromDate.setHours(newFromDate.getHours() + offset);
+    newToDate.setHours(newToDate.getHours() + offset);
+    this.fromDateChange.emit(newFromDate);
+    this.toDateChange.emit(newToDate);
+  }
+
+  onTimelineWheel(event: WheelEvent): void {
+    event.preventDefault();
+    const direction = event.deltaY > 0 ? 'down' : 'up';
+    const wheelStrength = Math.max(1, Math.floor(Math.abs(event.deltaY) / 100));
+
+    // Calculate zoom multiplier based on how zoomed out we are
+    const daysShown = this.range / (24 * 60 * 60 * 1000);
+    const zoomMultiplier = Math.max(1, Math.floor(daysShown));
+
+    const strength = wheelStrength * zoomMultiplier;
+
+    if (event.shiftKey || event.ctrlKey) {
+      if (direction === 'down') this.zoomOut(strength);
+      else this.zoomIn(strength);
+    } else this.shiftTimeline(direction, strength);
+  }
+
+  betterShiftDate(event: MouseEvent, direction: 'up' | 'down', target: 'from' | 'to'): void {
+    // If shift key is pressed, shift both dates
+    // Otherwise, shift only the specific date by 1 hour
+
+    // If ctrl key is pressed, shift by 1 day
+    let offset = direction === 'up' ? -1 : 1;
+    if (event.ctrlKey) offset *= 24;
+
+    if (event.shiftKey) {
+      const newFromDate = new Date(this.fromDate);
+      const newToDate = new Date(this.toDate);
+      newFromDate.setHours(newFromDate.getHours() + offset);
+      newToDate.setHours(newToDate.getHours() + offset);
+      this.fromDateChange.emit(newFromDate);
+      this.toDateChange.emit(newToDate);
+    } else {
+      const date = target === 'from' ? this.fromDate : this.toDate;
+      const newDate = new Date(date);
+      newDate.setHours(newDate.getHours() + offset);
+
+      if (target === 'from') this.fromDateChange.emit(newDate);
+      else this.toDateChange.emit(newDate);
+    }
+  }
+
+  openFromDateAdjustment(): void {
+    const dialogRef = this.dialog.open(TimelineAdjustmentDialogComponent, {
+      data: {
+        date: this.fromDate,
+        isEndDate: false,
+        getCurrentShiftTimes: () => this.shiftTimesService.getCurrentShiftTimes(),
+      },
+      width: '500px',
+    });
+
+    dialogRef.afterClosed().subscribe((adjustedDate: Date | null) => {
+      if (adjustedDate) this.fromDateChange.emit(adjustedDate);
+    });
+  }
+
+  openToDateAdjustment(): void {
+    const dialogRef = this.dialog.open(TimelineAdjustmentDialogComponent, {
+      data: {
+        date: this.toDate,
+        isEndDate: true,
+        getCurrentShiftTimes: () => this.shiftTimesService.getCurrentShiftTimes(),
+      },
+      width: '500px',
+    });
+
+    dialogRef.afterClosed().subscribe((adjustedDate: Date | null) => {
+      if (adjustedDate) this.toDateChange.emit(adjustedDate);
+    });
+  }
+
+  resetDate(): void {
+    const { fromDate, toDate } = this.shiftTimesService.getCurrentShiftTimes();
+    this.fromDateChange.emit(fromDate);
+    this.toDateChange.emit(toDate);
+  }
+
+  onTimelineFilterToggle(event: any): void {
+    this.enableTimelineFilterChange.emit(event.checked);
+  }
+}

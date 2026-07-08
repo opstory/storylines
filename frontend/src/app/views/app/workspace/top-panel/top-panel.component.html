@@ -1,0 +1,19 @@
+<div class="info-list">
+  <ng-container *ngIf="kpiValues.length > 0; else noKpi">
+    <div
+      class="info"
+      *ngFor="let kpi of kpiValues"
+      (click)="openKpiConfig(); $event.stopPropagation()"
+    >
+      <mat-icon class="kpi-icon">{{ kpi.config.icon }}</mat-icon>
+      <div class="label">{{ kpi.config.label }}</div>
+      <app-counter [count]="kpi.count" [hideZeroCount]="false" />
+    </div>
+  </ng-container>
+  <ng-template #noKpi>
+    <div class="no-kpi" (click)="openKpiConfig()">
+      <mat-icon>settings</mat-icon>
+      <span>{{ 'kpiConfig.title' | translate }}</span>
+    </div>
+  </ng-template>
+</div>

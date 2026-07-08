@@ -1,0 +1,164 @@
+<rte-card
+  [clickable]="true"
+  size="m"
+  class="card"
+  [class.hovered]="isHovered"
+  [class.list-view]="isListView"
+  [class.unread-card]="card.is_unread"
+  [class.selected]="isSelected$ | async"
+  [class.grouped]="isGrouped$ | async"
+  [class.no-margin]="noMargin"
+  (click)="onCardClick($event)"
+  (contextmenu)="onRightClick($event)"
+  (mouseenter)="onMouseEnter()"
+  (mouseleave)="onMouseLeave()"
+  [attr.draggable]="true"
+  (dragstart)="onDragStart($event)"
+  (dragend)="onDragEnd($event)"
+>
+  <!-- Timestamp, notification & status -->
+  <div class="card-header">
+    <!-- Type icon -->
+    <rte-icon
+      *ngIf="card"
+      [name]="getTypeIcon(card)"
+      class="type-icon"
+      [size]="16"
+      [matTooltip]="getTypeTooltip(card)"
+    ></rte-icon>
+
+    <!-- timestamp-->
+    <div class="card-subtitle">
+      <span *ngIf="card.user_id" class="timestamp">
+        {{ card.timestamp | date: "HH'h'mm - dd/MM/YYYY" }}
+      </span>
+    </div>
+
+    <div class="spacer"></div>
+    <!-- Sticky icon -->
+    <rte-icon *ngIf="card.is_sticky" name="keep" appearance="filled" [size]="20"></rte-icon>
+
+    <!-- Card menu button -->
+    <rte-icon-button
+      name="more-vert"
+      class="card-menu-btn"
+      [matMenuTriggerFor]="cardMenu.menu"
+      (click)="$event.stopPropagation()"
+      appearance="filled"
+      variant="neutral"
+      icon
+      size="l"
+    ></rte-icon-button>
+  </div>
+
+  <!-- Card title, tags & badges-->
+  <div class="card-body">
+    <!-- Card title -->
+    <div class="title">
+      <!-- Reminder display -->
+      <rte-icon
+        *ngIf="card.hasActiveReminder()"
+        name="notification"
+        class="reminder icon"
+        appearance="filled"
+        [size]="16"
+      ></rte-icon>
+      <div class="text">
+        {{ card.title }}
+      </div>
+    </div>
+
+    <div class="tags-and-badges status-badges" *ngIf="!card.on_going || card.high_priority">
+      <!-- Ongoing display -->
+      <app-ongoing-badge *ngIf="!card.on_going" />
+      <!-- High priority display -->
+      <app-high-priority-badge *ngIf="card.high_priority" />
+    </div>
+
+    <!-- Tags & Storyline badges on same row -->
+    <div class="tags-and-badges" *ngIf="card.tags.length || (cardStorylines$ | async)?.length">
+      <!-- Storyline badges -->
+      <div class="storyline-badges" *ngIf="cardStorylines$ | async as storylines">
+        <app-storyline-badge *ngFor="let storyline of storylines" [storyline]="storyline" />
+      </div>
+
+      <!-- Tags -->
+      <div class="tags" *ngIf="card.tags.length">
+        <app-tag-badge *ngFor="let tag of card.tags" [tag]="tag" />
+      </div>
+    </div>
+  </div>
+</rte-card>
+
+<!-- Right click contextual Menu for single card -->
+<app-card-menu
+  #cardMenu
+  [card]="card"
+  [actions]="cardMenuActions"
+  [showKeyboardShortcuts]="false"
+  [collections$]="collections$"
+  [storylines$]="allStorylines$"
+  [cardStorylines$]="cardStorylines$"
+  (collectionSelected)="editCardCollection($event)"
+  (storylineSelected)="editCardStoryline($event)"
+  (unselectAllStorylines)="removeCardFromAllStorylines()"
+></app-card-menu>
+
+<!-- Grouped cards contextual Menu -->
+<app-cards-menu
+  #cardsMenu
+  [actions]="groupedCardsMenuActions"
+  [collections$]="collections$"
+  [storylines$]="allStorylines$"
+  [cardCount]="(groupedCardsCount$ | async) || 0"
+  (collectionSelected)="setGroupedCardsCollection($event)"
+  (storylinesSelected)="addGroupedCardsToStorylines($event)"
+></app-cards-menu>
+
+<!-- Reminder Menu -->
+<app-reminder-menu
+  #reminderMenu
+  [card]="card"
+  (reminderSet)="onReminderSet($event)"
+  (reminderCleared)="onReminderCleared()"
+>
+</app-reminder-menu>
+
+<!-- Hidden trigger for reminder menu positioned at cursor -->
+<div
+  #reminderMenuTrigger="matMenuTrigger"
+  [matMenuTriggerFor]="reminderMenu.menu"
+  class="reminder-menu-trigger"
+  [style.position]="'fixed'"
+  [style.left.px]="reminderMenuPosition.x"
+  [style.top.px]="reminderMenuPosition.y"
+  [style.width]="'1px'"
+  [style.height]="'1px'"
+  [style.visibility]="'hidden'"
+></div>
+
+<!-- Hidden trigger for context menu positioned at cursor -->
+<div
+  #menuTrigger="matMenuTrigger"
+  [matMenuTriggerFor]="cardMenu.menu"
+  class="context-menu-trigger"
+  [style.position]="'fixed'"
+  [style.left.px]="contextMenuPosition.x"
+  [style.top.px]="contextMenuPosition.y"
+  [style.width]="'1px'"
+  [style.height]="'1px'"
+  [style.visibility]="'hidden'"
+></div>
+
+<!-- Hidden trigger for grouped cards context menu positioned at cursor -->
+<div
+  #groupedMenuTrigger="matMenuTrigger"
+  [matMenuTriggerFor]="cardsMenu.menu"
+  class="grouped-context-menu-trigger"
+  [style.position]="'fixed'"
+  [style.left.px]="contextMenuPosition.x"
+  [style.top.px]="contextMenuPosition.y"
+  [style.width]="'1px'"
+  [style.height]="'1px'"
+  [style.visibility]="'hidden'"
+></div>

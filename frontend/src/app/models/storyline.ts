@@ -1,0 +1,80 @@
+import { Card } from './card';
+
+const colors = [
+  'var(--chart-category-1)',
+  'var(--chart-category-2)',
+  'var(--chart-category-3)',
+  'var(--chart-category-4)',
+  'var(--chart-category-5)',
+  'var(--chart-category-6)',
+  'var(--chart-category-7)',
+  'var(--chart-category-8)',
+];
+
+export interface StorylineApi {
+  // What is sent by the API
+  _id: string;
+  name: string;
+  card_ids: string[];
+  created_at: string;
+  updated_at: string;
+  closed: boolean;
+}
+
+export class Storyline {
+  id: string;
+  index: number;
+  name: string;
+  title: string;
+  cards: Card[];
+  color?: string;
+  closed: boolean = false;
+  totalCardsCount?: number;
+
+  constructor(
+    id: string,
+    index: number,
+    name: string,
+    cards: Card[] = [],
+    closed: boolean = false
+  ) {
+    this.id = id;
+    this.index = index;
+    this.name = name;
+    this.title = 'S' + (index + 1);
+    this.cards = cards;
+    this.closed = closed;
+
+    // Get a color based on index, or neutral if closed
+
+    if (closed) this.color = 'var(--chart-neutral)';
+    else this.color = colors[index % colors.length];
+  }
+
+  addCard(card: Card): void {
+    if (!this.cards.find(c => c._id === card._id)) this.cards.push(card);
+  }
+
+  removeCard(cardId: string): void {
+    this.cards = this.cards.filter(c => c._id !== cardId);
+  }
+
+  updateColor(): void {
+    if (this.closed) this.color = 'var(--chart-neutral)';
+    else this.color = colors[this.index % colors.length];
+  }
+
+  close(): void {
+    this.closed = true;
+    this.updateColor();
+  }
+
+  open(): void {
+    this.closed = false;
+    this.updateColor();
+  }
+}
+
+export interface StorylineCreation {
+  name: string;
+}

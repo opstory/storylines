@@ -1,0 +1,393 @@
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi.responses import StreamingResponse
+from typing import List
+import io
+from models.user import User, UserProfile, UpdateUserAdmin, UserInfo, AssignUserToOrganization
+from models.workspace import WorkspaceAdmin, WorkspaceCreation, WorkspaceUpdate
+from models.organization import OrganizationDisplay, Organization
+from utils.auth import verify_admin
+from utils.logging_config import get_logger
+from utils.datetime_utils import paris_now, convert_utc_to_paris
+from utils.websocket_manager import websocket_manager
+from services.export_import_service import ExportImportService
+
+logger = get_logger(__name__)
+
+router = APIRouter()
+
+
+@router.get("/admin/users", response_model=List[UserProfile], tags=["Admin"])
+async def get_all_users(admin_user: UserInfo = Depends(verify_admin)):
+    """Get all users - admin only"""
+    try:
+        users = await User.find_all().to_list()
+
+        # Convert to UserProfile format
+        user_profiles = []
+        for user in users:
+            # For now, we'll use user_id as email since we have that info
+            # In a real scenario, you might want to fetch email from Keycloak
+            created_at = convert_utc_to_paris(user.created_at) or user.created_at
+            user_profile = UserProfile(
+                id=str(user.id),
+                user_id=user.user_id,
+                organization_id=user.organization_id,
+                is_admin=user.is_admin,
+                created_at=created_at,
+                last_connection=convert_utc_to_paris(user.last_connection),
+            )
+            user_profiles.append(user_profile)
+
+        return user_profiles
+    except Exception as e:
+        logger.error(f"Error fetching users: {e}")
+        raise HTTPException(status_code=500, detail="Failed to fetch users")
+
+
+@router.post("/admin/users/{user_id}", tags=["Admin"])
+async def create_user(
+    user_id: str,
+    admin_user: UserInfo = Depends(verify_admin),
+):
+    """Create user - admin only"""
+    try:
+        user = await User.find_one(User.user_id == user_id)
+        if not user:
+            user = User(user_id=user_id)
+            await user.insert()
+        return user
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error creating user: {e}")
+        raise HTTPException(status_code=500, detail="Failed to creating user")
+
+
+@router.patch("/admin/users/{user_id}/admin", tags=["Admin"])
+async def update_user_admin_status(
+    user_id: str,
+    update_data: UpdateUserAdmin,
+    admin_user: UserInfo = Depends(verify_admin),
+):
+    """Update user admin status - admin only"""
+    try:
+        # Find user
+        user = await User.get(user_id)
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+
+        # Check if user is the default admin
+        from utils.config import get_config
+
+        config = get_config()
+        default_admin_username = config.get("app", "DEFAULT_ADMIN_USERNAME", default=None)
+        if default_admin_username and user.user_id == default_admin_username and not update_data.is_admin:
+            raise HTTPException(
+                status_code=400,
+                detail=(f"Cannot revoke admin status from " f"default admin user '{default_admin_username}'"),
+            )
+
+        # Update admin status
+        user.is_admin = update_data.is_admin
+        await user.save()
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error updating user admin status: {e}")
+        raise HTTPException(status_code=500, detail="Failed to update user")
+
+
+@router.patch("/admin/users/{user_id}/organization", tags=["Admin"])
+async def assign_user_to_organization(
+    user_id: str,
+    assign_data: AssignUserToOrganization,
+    admin_user: UserInfo = Depends(verify_admin),
+):
+    """Assign a user to an organization (or unassign if organization_id is null) - admin only"""
+    try:
+        # Find user
+        user = await User.get(user_id)
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+
+        # If organization_id is provided, verify it exists
+        if assign_data.organization_id is not None:
+            from services.database_service import OrganizationService
+
+            organization = await OrganizationService.get_organization_by_id(assign_data.organization_id)
+            if not organization:
+                raise HTTPException(status_code=404, detail="Organization not found")
+
+        # Update organization assignment
+        user.organization_id = assign_data.organization_id
+        user.updated_at = paris_now()
+        await user.save()
+
+        # Notify user via WebSocket if they're connected
+        message = {
+            "type": "userOrganizationUpdated",
+            "data": {
+                "organization_id": assign_data.organization_id,
+            },
+        }
+        await websocket_manager.send_message_to_user(user.user_id, message)
+
+        return UserProfile(
+            id=str(user.id),
+            user_id=user.user_id,
+            organization_id=user.organization_id,
+            is_admin=user.is_admin,
+            created_at=user.created_at,
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error assigning user to organization: {e}")
+        raise HTTPException(status_code=500, detail="Failed to assign user to organization")
+
+
+@router.delete("/admin/users/{user_id}", tags=["Admin"])
+async def delete_user(
+    user_id: str,
+    admin_user: UserInfo = Depends(verify_admin),
+):
+    """Delete a user - admin only"""
+    try:
+        # Find user
+        user = await User.get(user_id)
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+
+        # Check if user is the default admin
+        from utils.config import get_config
+
+        config = get_config()
+        default_admin_username = config.get("app", "DEFAULT_ADMIN_USERNAME", default=None)
+        if default_admin_username and user.user_id == default_admin_username:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot delete default admin user '{default_admin_username}'",
+            )
+
+        # Delete the user
+        await user.delete()
+        return {"detail": "User deleted successfully"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error deleting user: {e}")
+        raise HTTPException(status_code=500, detail="Failed to delete user")
+
+
+# Organization admin routes
+@router.get("/admin/organizations", response_model=List[OrganizationDisplay], tags=["Admin"])
+async def get_all_organizations(admin_user: UserInfo = Depends(verify_admin)):
+    """Get all organizations - admin only"""
+    from services.database_service import OrganizationService
+
+    try:
+        return await OrganizationService.get_all_organizations()
+    except Exception as e:
+        logger.error(f"Error fetching organizations: {e}")
+        raise HTTPException(status_code=500, detail="Failed to fetch organizations")
+
+
+@router.post("/admin/organizations", response_model=OrganizationDisplay, tags=["Admin"])
+async def create_organization(
+    org_data: dict,
+    admin_user: UserInfo = Depends(verify_admin),
+):
+    """Create a new organization - admin only"""
+    from services.database_service import OrganizationService
+
+    try:
+        if "name" not in org_data or not org_data["name"].strip():
+            raise HTTPException(status_code=400, detail="Organization name is required")
+
+        # Check if organization with this name already exists
+        existing_org = await Organization.find_one(Organization.name == org_data["name"])
+        if existing_org:
+            raise HTTPException(status_code=400, detail="Organization with this name already exists")
+
+        organization = await OrganizationService.create_organization(org_data["name"])
+        return OrganizationDisplay(_id=str(organization.id), name=organization.name)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error creating organization: {e}")
+        raise HTTPException(status_code=500, detail="Failed to create organization")
+
+
+@router.patch("/admin/organizations/{org_id}", response_model=OrganizationDisplay, tags=["Admin"])
+async def update_organization(
+    org_id: str,
+    org_data: dict,
+    admin_user: UserInfo = Depends(verify_admin),
+):
+    """Update (rename) an organization - admin only"""
+    try:
+        if "name" not in org_data or not org_data["name"].strip():
+            raise HTTPException(status_code=400, detail="Organization name is required")
+
+        organization = await Organization.get(org_id)
+        if not organization:
+            raise HTTPException(status_code=404, detail="Organization not found")
+
+        # Check if another organization with this name already exists
+        existing_org = await Organization.find_one(Organization.name == org_data["name"])
+        if existing_org and str(existing_org.id) != org_id:
+            raise HTTPException(status_code=400, detail="Organization with this name already exists")
+
+        organization.name = org_data["name"]
+        await organization.save()
+
+        return OrganizationDisplay(_id=str(organization.id), name=organization.name)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error updating organization: {e}")
+        # Print stack trace for debugging
+        import traceback
+
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail="Failed to update organization")
+
+
+@router.delete("/admin/organizations/{org_id}", tags=["Admin"])
+async def delete_organization(
+    org_id: str,
+    admin_user: UserInfo = Depends(verify_admin),
+):
+    """Delete an organization and all its workspaces - admin only"""
+    try:
+        organization = await Organization.get(org_id)
+        if not organization:
+            raise HTTPException(status_code=404, detail="Organization not found")
+
+        # Check if organization has any workspaces
+        from models.workspace import Workspace
+
+        workspaces = await Workspace.find(Workspace.organization_id == org_id).to_list()
+        if workspaces:
+            raise HTTPException(
+                status_code=400,
+                detail="Cannot delete organization with existing workspaces. Delete all workspaces first.",
+            )
+
+        # Delete the organization
+        await organization.delete()
+        return {"detail": "Organization deleted successfully"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error deleting organization: {e}")
+        raise HTTPException(status_code=500, detail="Failed to delete organization")
+
+
+# Workspace admin routes
+@router.get("/admin/workspaces", response_model=List[WorkspaceAdmin], tags=["Admin"])
+async def get_all_workspaces(admin_user: UserInfo = Depends(verify_admin)):
+    """Get all workspaces across all organizations - admin only"""
+    from services.database_service import OrganizationService
+
+    try:
+        return await OrganizationService.get_all_workspaces_admin()
+    except Exception as e:
+        logger.error(f"Error fetching workspaces: {e}")
+        raise HTTPException(status_code=500, detail="Failed to fetch workspaces")
+
+
+@router.post("/admin/workspaces", response_model=WorkspaceAdmin, tags=["Admin"])
+async def create_workspace(workspace_data: WorkspaceCreation, admin_user: UserInfo = Depends(verify_admin)):
+    """Create a new workspace - admin only"""
+    from services.database_service import OrganizationService
+
+    try:
+        return await OrganizationService.create_workspace_admin(workspace_data)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error creating workspace: {e}")
+        raise HTTPException(status_code=500, detail="Failed to create workspace")
+
+
+@router.patch("/admin/workspaces/{workspace_id}", response_model=WorkspaceAdmin, tags=["Admin"])
+async def update_workspace(
+    workspace_id: str,
+    workspace_data: WorkspaceUpdate,
+    admin_user: UserInfo = Depends(verify_admin),
+):
+    """Update a workspace - admin only"""
+    from services.database_service import OrganizationService
+
+    try:
+        return await OrganizationService.update_workspace_admin(workspace_id, workspace_data)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error updating workspace: {e}")
+        raise HTTPException(status_code=500, detail="Failed to update workspace")
+
+
+@router.delete("/admin/workspaces/{workspace_id}", tags=["Admin"])
+async def delete_workspace(workspace_id: str, admin_user: UserInfo = Depends(verify_admin)):
+    """Delete a workspace and all its content - admin only"""
+    from services.database_service import OrganizationService
+
+    try:
+        success = await OrganizationService.delete_workspace_admin(workspace_id)
+        if success:
+            return {"detail": "Workspace deleted successfully"}
+        else:
+            raise HTTPException(status_code=404, detail="Workspace not found")
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error deleting workspace: {e}")
+        raise HTTPException(status_code=500, detail="Failed to delete workspace")
+
+
+# Export/Import admin routes
+@router.get("/admin/export", tags=["Admin"])
+async def export_data(admin_user: UserInfo = Depends(verify_admin)):
+    """Export all data as a ZIP file - admin only"""
+    try:
+        zip_content = await ExportImportService.export_all_data()
+        return StreamingResponse(
+            io.BytesIO(zip_content),
+            media_type="application/zip",
+            headers={"Content-Disposition": 'attachment; filename="storylines_export.zip"'},
+        )
+    except Exception as e:
+        logger.error(f"Error exporting data: {e}")
+        raise HTTPException(status_code=500, detail="Failed to export data")
+
+
+@router.post("/admin/import", tags=["Admin"])
+async def import_data(
+    file: UploadFile = File(...),
+    admin_user: UserInfo = Depends(verify_admin),
+):
+    """Import data from a ZIP file - admin only"""
+    try:
+        # Read file content
+        file_content = await file.read()
+
+        # Validate file size (max 500MB)
+        max_size = 500 * 1024 * 1024
+        if len(file_content) > max_size:
+            raise HTTPException(status_code=413, detail="File too large. Maximum size is 500MB.")
+
+        # Import data
+        import_summary = await ExportImportService.import_data(file_content)
+
+        return {
+            "message": "Data imported successfully",
+            "summary": import_summary,
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error importing data: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to import data: {str(e)}")

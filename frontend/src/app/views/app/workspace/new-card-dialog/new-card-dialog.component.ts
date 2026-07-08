@@ -1,0 +1,132 @@
+import { Component, inject, ViewChild, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { SharedMaterialModule } from '../../../../shared/shared-material.module';
+import { MAT_DIALOG_DATA, MatDialogRef, MatDialog } from '@angular/material/dialog';
+import { CardCreation } from '../../../../models/card';
+import { COMMA, ENTER } from '@angular/cdk/keycodes';
+import { MatChipInputEvent } from '@angular/material/chips';
+import {
+  PendingAttachmentManagerComponent,
+  PendingAttachment,
+} from '../../../../components/attachment-manager/pending-attachment-manager.component';
+import { CardParserService } from '../../../../services/card-parser.service';
+import { PastePreviewDialogComponent } from '../../../../components/paste-preview-dialog/paste-preview-dialog.component';
+
+@Component({
+  selector: 'app-new-card-dialog',
+  templateUrl: './new-card-dialog.component.html',
+  styleUrls: ['./new-card-dialog.component.scss'],
+  standalone: true,
+  imports: [CommonModule, SharedMaterialModule, PendingAttachmentManagerComponent],
+})
+export class NewCardDialogComponent {
+  @ViewChild(PendingAttachmentManagerComponent)
+  attachmentManager!: PendingAttachmentManagerComponent;
+
+  readonly dialogRef = inject(MatDialogRef<NewCardDialogComponent>);
+  readonly dialog = inject(MatDialog);
+  readonly data = inject<CardCreation>(MAT_DIALOG_DATA);
+  readonly cardParserService = inject(CardParserService);
+  readonly title = signal(this.data.title);
+  readonly tags = signal<string[]>(this.data.tags || []);
+  readonly separatorKeysCodes = [ENTER, COMMA] as const;
+  newTag: string = '';
+  pendingAttachments: PendingAttachment[] = [];
+  pastedText: string = '';
+
+  onNoClick(): void {
+    this.dialogRef.close();
+  }
+
+  addTag(event: MatChipInputEvent): void {
+    const value = (event.value || '').trim();
+
+    // Add tag
+    if (value) this.tags.update(tags => [...tags, value]);
+
+    // Clear the input value
+    event.chipInput.clear();
+  }
+
+  removeTag(tag: string): void {
+    this.tags.update(tags => tags.filter(t => t !== tag));
+  }
+
+  isNewCardValid(): boolean {
+    return this.title() !== '';
+  }
+
+  handleKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Enter') {
+      // Only proceed if form is valid
+      if (this.isNewCardValid()) {
+        event.preventDefault();
+        this.dialogRef.close({
+          title: this.title(),
+          tags: this.getFinalTags(),
+        });
+      }
+    }
+  }
+
+  getFinalTags(): string[] {
+    const currentTags = [...this.tags()];
+
+    // Add the pending tag if it exists and isn't already in the list
+    const trimmedTag = this.newTag.trim();
+    if (trimmedTag && !currentTags.includes(trimmedTag)) currentTags.push(trimmedTag);
+
+    return currentTags;
+  }
+
+  onAttachmentsChange(attachments: PendingAttachment[]): void {
+    this.pendingAttachments = attachments;
+  }
+
+  hasAttachments(): boolean {
+    return this.pendingAttachments.length > 0;
+  }
+
+  getCardCreationData() {
+    return {
+      title: this.title(),
+      tags: this.getFinalTags(),
+      attachments: this.pendingAttachments,
+    };
+  }
+
+  createCard(): void {
+    if (this.isNewCardValid()) this.dialogRef.close(this.getCardCreationData());
+  }
+
+  handlePastedText(): void {
+    const trimmedText = this.pastedText.trim();
+    if (trimmedText === '') return;
+
+    // Parse the pasted content
+    const parsedCards = this.cardParserService.parseContent(trimmedText);
+
+    if (parsedCards.length === 0) return;
+
+    // Open the paste preview dialog
+    const previewRef = this.dialog.open(PastePreviewDialogComponent, {
+      data: { cards: parsedCards },
+      width: '600px',
+    });
+
+    previewRef.afterClosed().subscribe(confirmed => {
+      if (confirmed) {
+        // Close the new card dialog after successful creation
+        this.dialogRef.close();
+      }
+    });
+  }
+
+  handlePastedKeydown(event: KeyboardEvent): void {
+    // Trigger on Ctrl+Enter or Cmd+Enter
+    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+      event.preventDefault();
+      this.handlePastedText();
+    }
+  }
+}

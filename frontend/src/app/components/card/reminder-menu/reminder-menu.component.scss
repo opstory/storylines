@@ -1,0 +1,71 @@
+.current-reminder-info {
+  font-size: 0.85em;
+  color: var(--mat-sys-on-surface-variant);
+  cursor: default !important;
+}
+
+.menu-section-header {
+  font-weight: 500;
+  font-size: 0.9em;
+  color: var(--mat-sys-primary);
+  cursor: default !important;
+}
+
+.mat-mdc-menu-item[disabled] {
+  opacity: 0.8 !important;
+}
+
+.reminder-label {
+  flex: 1;
+}
+.reminder-time {
+  font-size: 0.85em;
+  color: var(--mat-sys-on-surface-variant);
+  padding-left: 10px;
+}
+
+.custom-time-form {
+  padding: 0px 10px;
+
+  .custom-time-header {
+    display: flex;
+    align-items: center;
+    margin-bottom: 25px;
+    margin-top: 15px;
+    font-weight: 500;
+    color: var(--mat-sys-primary);
+
+    mat-icon {
+      color: var(--mat-sys-primary);
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+      margin: 0px;
+      padding-right: 4px;
+    }
+  }
+
+  .time-inputs {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .custom-time-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+
+    .custom-time-preview {
+      font-size: 0.85em;
+      color: var(--mat-sys-on-surface-variant);
+      font-style: italic;
+    }
+
+    button {
+      min-width: 60px;
+      height: 32px;
+      font-size: 0.9em;
+    }
+  }
+}

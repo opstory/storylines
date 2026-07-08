@@ -1,0 +1,128 @@
+::ng-deep.mdc-text-field--filled:not(.mdc-text-field--disabled) {
+  background-color: var(--mat-sys-surface-container-lowest);
+}
+
+.backlog-filter {
+  margin-bottom: 6px;
+
+  .filter-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transition: background-color 0.2s ease;
+    gap: 12px;
+    .mat-mdc-form-field {
+      width: 100%;
+    }
+    .filter-title {
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 500;
+
+      mat-icon {
+        color: var(--mat-icon-color);
+      }
+
+      .active-filter-badge {
+        font-size: 12px;
+        border-radius: 10px;
+        border: 1px solid var(--mat-sys-outline);
+        padding: 0 8px;
+      }
+    }
+  }
+
+  .filter-content {
+    max-height: 0;
+    overflow: hidden;
+    transition:
+      max-height 0.3s ease,
+      padding 0.3s ease;
+    display: flex;
+    flex-direction: column;
+
+    &.expanded {
+      max-height: 600px;
+    }
+
+    .filter-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+
+      &:last-child {
+        margin-bottom: 0;
+      }
+
+      mat-form-field {
+        flex: 1;
+      }
+
+      .quick-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+    }
+
+    .card-type-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+
+      .type-icon {
+        font-size: 18px;
+        width: 18px;
+        height: 18px;
+
+        &.type-mail {
+          color: #2196f3;
+        }
+
+        &.type-phone {
+          color: #4caf50;
+        }
+
+        &.type-system {
+          color: #ff9800;
+        }
+
+        &.type-warning {
+          color: #ff5722;
+        }
+
+        &.type-alert {
+          color: #f44336;
+        }
+      }
+    }
+  }
+}
+
+// Responsive design
+@media (max-width: 768px) {
+  .backlog-filter {
+    .filter-content {
+      .filter-row {
+        flex-direction: column;
+        align-items: stretch;
+
+        mat-form-field {
+          width: 100%;
+          min-width: unset;
+          max-width: unset;
+        }
+      }
+    }
+  }
+}
+
+// Dark theme adjustments
+@media (prefers-color-scheme: dark) {
+  .backlog-filter {
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+}

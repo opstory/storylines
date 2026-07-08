@@ -1,0 +1,335 @@
+import { CommonModule } from '@angular/common';
+import { SharedMaterialModule } from '../../../../shared/shared-material.module';
+import {
+  OnInit,
+  OnDestroy,
+  Component,
+  inject,
+  model,
+  signal,
+  HostListener,
+  Output,
+  EventEmitter,
+} from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { KeyboardShortcutService } from '../../../../services/keyboard-shortcut.service';
+import { DragStateService } from '../../../../services/drag-state.service';
+import { CollectionService } from '../../../../services/collections.service';
+import { CardsService } from '../../../../services/cards.service';
+import { Card } from '../../../../models/card';
+import { CounterComponent } from '../../../../components/counter/counter.component';
+import { CardComponent } from '../../../../components/card/card.component';
+import { CreateCollectionDialogComponent } from '../../../../components/create-collection-dialog/create-collection-dialog.component';
+import { RenameCollectionDialogComponent } from '../../../../components/rename-collection-dialog/rename-collection-dialog.component';
+import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { Collection } from '../../../../models/organizations';
+import { CollapsiblePanelComponent } from '../../../../components/collapsible-panel/collapsible-panel.component';
+import { TranslateService } from '@ngx-translate/core';
+
+@Component({
+  selector: 'app-collections',
+  imports: [
+    SharedMaterialModule,
+    CommonModule,
+    CardComponent,
+    CounterComponent,
+    CollapsiblePanelComponent,
+  ],
+  templateUrl: './collections.component.html',
+  styleUrl: './collections.component.scss',
+})
+export class CollectionsComponent implements OnInit, OnDestroy {
+  // Cards data
+  cards: Card[] = [];
+
+  // Form data
+  collections: Collection[] = [];
+
+  // Drag and drop state
+  dragOverPosition: string | null = null;
+
+  // Selected collection for context menu
+  selectedCollection: Collection | null = null;
+
+  // Event emitters
+  @Output() createCard = new EventEmitter<{
+    content: string;
+  }>();
+  @Output() collapseChange = new EventEmitter<boolean>();
+
+  private newCardShortcut = 'ctrl+n, command+n, c, q, space';
+
+  // Constructor and functions
+  constructor(
+    private collectionService: CollectionService,
+    private CardsService: CardsService,
+    private keyboardShortcutService: KeyboardShortcutService,
+    private dialog: MatDialog,
+    private snackBar: MatSnackBar,
+    private dragStateService: DragStateService,
+    private translate: TranslateService
+  ) {
+    // Subscribe to cards changes
+    this.CardsService.cards$.subscribe(cards => {
+      this.cards = cards;
+    });
+
+    // Subscribe to collections changes
+    this.collectionService.collections$.subscribe(collections => {
+      this.collections = collections;
+    });
+  }
+
+  ngOnInit() {
+    this.collections = this.collectionService.getCollections();
+
+    // Register shortcuts to open the new card dialog
+    this.keyboardShortcutService.registerShortcut(this.newCardShortcut, () =>
+      this.openAddCardModal()
+    );
+  }
+
+  ngOnDestroy() {
+    // Clean up shortcuts when component is destroyed
+    this.keyboardShortcutService.unregisterShortcut(this.newCardShortcut);
+  }
+
+  // TrackBy function to prevent unnecessary re-rendering of cards
+  trackByCardId(index: number, card: Card): string {
+    return card._id;
+  }
+
+  getCardFromCollection(collection: Collection) {
+    return this.cards
+      .filter(card => card.collection_id === collection._id)
+      .sort((a, b) => {
+        // Sort by position first, then by timestamp (newest first) for cards with same position
+        if (a.position !== b.position) return a.position - b.position;
+
+        return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
+      });
+  }
+
+  // Handle drag
+  onDragEnter(event: DragEvent): void {
+    event.preventDefault();
+    (event.target as HTMLElement).classList.add('drag-over');
+  }
+
+  onDragOver(event: DragEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+  }
+
+  onDragOverPosition(event: DragEvent, collection: Collection, position: number): void {
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+
+    this.dragOverPosition = `${collection._id}-${position}`;
+  }
+
+  onDropInCollection(event: DragEvent, collection: Collection): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.dragOverPosition = null;
+
+    if (event.dataTransfer) {
+      const cardData = event.dataTransfer.getData('application/json');
+
+      if (!cardData) return;
+
+      try {
+        const data = JSON.parse(cardData);
+        const collectionCards = this.getCardFromCollection(collection);
+        let newPosition = collectionCards.length; // Add to end
+
+        // Check if it's a list of card IDs (grouped selection) or a single card
+        if (Array.isArray(data)) {
+          // Multiple cards: use batch move
+          this.CardsService.moveCardsToPosition(data, collection, newPosition);
+        } else if (data._id) {
+          // Single card object
+          this.CardsService.moveCardToPosition(data._id, collection, newPosition);
+        }
+      } catch (e) {
+        console.error('Error parsing card data:', e);
+      }
+    }
+
+    this.onDragLeave(event);
+    this.dragStateService.stopDragging();
+  }
+
+  onDropAtPosition(event: DragEvent, collection: Collection, position: number): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.dragOverPosition = null;
+
+    if (event.dataTransfer) {
+      const cardData = event.dataTransfer.getData('application/json');
+      if (!cardData) return;
+
+      try {
+        const data = JSON.parse(cardData);
+
+        // Check if it's a list of card IDs (grouped selection) or a single card
+        if (Array.isArray(data)) {
+          // Multiple cards: use batch move
+          this.CardsService.moveCardsToPosition(data, collection, position);
+        } else if (data._id) {
+          // Single card object
+          this.CardsService.moveCardToPosition(data._id, collection, position);
+        }
+      } catch (e) {
+        console.error('Error parsing card data:', e);
+      }
+    }
+
+    this.onDragLeave(event);
+    this.dragStateService.stopDragging();
+  }
+
+  // Handle drag leave event to remove visual feedback
+  @HostListener('dragleave', ['$event'])
+  onDragLeave(event: DragEvent): void {
+    if (event.target && event.target instanceof HTMLElement) {
+      // Clear drag over position when leaving the component
+      this.dragOverPosition = null;
+
+      const target = event.target.closest('.card-list') as HTMLElement;
+      if (target) target.classList.remove('drag-over');
+    }
+  }
+
+  openAddCardModal(content: string = ''): void {
+    // Emit event to parent component
+    this.createCard.emit({ content });
+  }
+
+  // Collection management methods
+  setSelectedCollection(collection: Collection): void {
+    this.selectedCollection = collection;
+  }
+
+  openCreateCollectionDialog(): void {
+    const dialogRef = this.dialog.open(CreateCollectionDialogComponent, {
+      width: '400px',
+      data: { existingCollections: this.collections },
+    });
+
+    dialogRef.afterClosed().subscribe(async (collectionName: string) => {
+      if (collectionName && this.CardsService.workspaceId) {
+        try {
+          await this.collectionService.createCollection(
+            this.CardsService.workspaceId,
+            collectionName
+          );
+          this.snackBar.open(
+            this.translate.instant('collections.createSuccess', { name: collectionName }),
+            this.translate.instant('common.close'),
+            {
+              duration: 3000,
+            }
+          );
+        } catch (error) {
+          this.snackBar.open(
+            this.translate.instant('collections.createError'),
+            this.translate.instant('common.close'),
+            {
+              duration: 3000,
+            }
+          );
+        }
+      }
+    });
+  }
+
+  renameCollection(collection: Collection): void {
+    if (!collection || !this.CardsService.workspaceId) return;
+
+    const dialogRef = this.dialog.open(RenameCollectionDialogComponent, {
+      width: '400px',
+      data: {
+        collection: collection,
+        existingCollections: this.collections,
+      },
+    });
+
+    dialogRef.afterClosed().subscribe(async (newCollectionName: string) => {
+      if (newCollectionName && this.CardsService.workspaceId) {
+        try {
+          await this.collectionService.updateCollection(
+            this.CardsService.workspaceId,
+            collection._id,
+            { name: newCollectionName }
+          );
+          this.snackBar.open(
+            this.translate.instant('collections.renameSuccess', { name: newCollectionName }),
+            this.translate.instant('common.close'),
+            {
+              duration: 3000,
+            }
+          );
+        } catch (error) {
+          this.snackBar.open(
+            this.translate.instant('collections.renameError'),
+            this.translate.instant('common.close'),
+            {
+              duration: 3000,
+            }
+          );
+        }
+      }
+    });
+  }
+
+  deleteCollection(collection: Collection): void {
+    if (!collection || !this.CardsService.workspaceId) return;
+
+    const cardsInCollection = this.getCardFromCollection(collection);
+    let confirmMessage = this.translate.instant('collections.deleteConfirm', {
+      name: collection.name,
+    });
+
+    if (cardsInCollection.length > 0)
+      confirmMessage += ` ${this.translate.instant('collections.deleteMoveBacklog', {
+        count: cardsInCollection.length,
+      })}`;
+
+    const dialogRef = this.dialog.open(ConfirmDialogComponent, {
+      data: {
+        title: this.translate.instant('collections.deleteTitle'),
+        message: confirmMessage,
+        confirmButtonText: this.translate.instant('common.delete'),
+        cancelButtonText: this.translate.instant('common.cancel'),
+      },
+    });
+
+    dialogRef.afterClosed().subscribe(async (confirmed: boolean) => {
+      if (confirmed && this.CardsService.workspaceId) {
+        try {
+          await this.collectionService.deleteCollection(this.CardsService.workspaceId, collection);
+          this.snackBar.open(
+            this.translate.instant('collections.deleteSuccess', { name: collection.name }),
+            this.translate.instant('common.close'),
+            {
+              duration: 3000,
+            }
+          );
+        } catch (error) {
+          this.snackBar.open(
+            this.translate.instant('collections.deleteError'),
+            this.translate.instant('common.close'),
+            {
+              duration: 3000,
+            }
+          );
+        }
+      }
+    });
+  }
+}

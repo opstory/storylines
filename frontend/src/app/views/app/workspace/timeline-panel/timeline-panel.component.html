@@ -1,0 +1,39 @@
+<app-collapsible-panel
+  headerTitle="Timeline"
+  icon="view-timeline"
+  panelId="timeline"
+  [iconRotation]="90"
+  (collapseChange)="onCollapseChanged($event)"
+>
+  <div class="timeline-container">
+    <div
+      class="new-storyline-dropzone"
+      [class.visible]="isCardDragging"
+      [class.active]="newDropZoneActive"
+      [attr.aria-hidden]="!isCardDragging"
+      (dragover)="onNewDropZoneDragOver($event)"
+      (dragleave)="onNewDropZoneDragLeave($event)"
+      (drop)="onDropNewStoryline($event)"
+    >
+      <div class="drop-content">
+        <span>
+          <mat-icon>add</mat-icon>
+          <mat-icon>timeline</mat-icon>
+        </span>
+        <div>{{ 'timelinePanel.newStoryline' | translate }}</div>
+      </div>
+    </div>
+
+    <app-timeline
+      [storylines]="(filteredStorylines$ | async) || []"
+      [completedPassings]="(completedPassings$ | async) || []"
+      [fromDate]="currentShiftFromDate"
+      [toDate]="currentShiftToDate"
+      [enableTimelineFilter]="enableTimelineFilter"
+      (fromDateChange)="onFromDateChange($event)"
+      (toDateChange)="onToDateChange($event)"
+      (enableTimelineFilterChange)="onTimelineFilterToggle($event)"
+      class="timeline-component"
+    />
+  </div>
+</app-collapsible-panel>

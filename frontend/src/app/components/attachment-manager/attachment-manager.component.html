@@ -1,0 +1,127 @@
+<div class="attachment-manager">
+  <!-- Attachments list -->
+  <div class="attachments-list">
+    <h4 class="attachments-title">
+      <rte-icon name="attach-file" [size]="20"></rte-icon>
+      {{ 'attachments.title' | translate }}
+      <app-counter [count]="attachments.length" [clearBackground]="true" />
+
+      <div style="flex: 1"></div>
+
+      <!-- Loading state -->
+      <div *ngIf="loading" class="loading-container">
+        <mat-spinner diameter="20"></mat-spinner>
+      </div>
+
+      <!-- Add attachment Btn -->
+      <rte-icon-button
+        *ngIf="!loading"
+        name="add"
+        appearance="outlined"
+        variant="transparent"
+        [matTooltip]="'attachments.addTooltip' | translate"
+        (click)="openFileSelector()"
+      ></rte-icon-button>
+    </h4>
+
+    <!-- Upload progress -->
+    <div *ngIf="uploading" class="upload-progress">
+      <mat-progress-bar mode="determinate" [value]="uploadProgress" />
+      <span class="progress-text">
+        {{ 'attachments.uploadInProgress' | translate: { progress: uploadProgress } }}
+      </span>
+    </div>
+
+    <div class="attachments" *ngIf="!loading">
+      <div
+        *ngFor="let attachment of attachments"
+        class="attachment-item"
+        [class.image-attachment]="attachment.is_image"
+        (contextmenu)="onAttachmentRightClick($event, attachment)"
+        (click)="onAttachmentClick($event, attachment)"
+      >
+        <!-- Image thumbnail -->
+        <div *ngIf="attachment.is_image && attachment.has_thumbnail" class="attachment-thumbnail">
+          <img
+            *ngIf="
+              getThumbnailUrl(attachment) && !isThumbnailLoading(attachment);
+              else thumbnailPlaceholder
+            "
+            [src]="getThumbnailUrl(attachment)"
+            [alt]="attachment.original_filename"
+          />
+          <ng-template #thumbnailPlaceholder>
+            <div class="thumbnail-placeholder">
+              <mat-spinner *ngIf="isThumbnailLoading(attachment)" diameter="24"></mat-spinner>
+              <mat-icon *ngIf="!isThumbnailLoading(attachment)">image</mat-icon>
+            </div>
+          </ng-template>
+        </div>
+
+        <!-- File icon for non-images -->
+        <div *ngIf="!attachment.is_image || !attachment.has_thumbnail" class="attachment-icon">
+          <mat-icon [class]="'file-icon ' + attachment.content_type.split('/')[0]">
+            {{ getFileIcon(attachment.content_type) }}
+          </mat-icon>
+        </div>
+
+        <!-- Attachment info -->
+        <div class="attachment-info">
+          <div class="attachment-name">
+            {{ attachment.original_filename }}
+          </div>
+          <div class="attachment-meta">
+            <span class="upload-date">
+              {{
+                'attachments.addedOn'
+                  | translate: { date: (attachment.uploaded_at | date: 'dd/MM/yy, HH:mm') }
+              }}
+            </span>
+          </div>
+          <div *ngIf="attachment.description" class="attachment-description">
+            {{ attachment.description }}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Attachment context menu -->
+<mat-menu #attachmentMenu="matMenu">
+  <h4 mat-menu-item disabled style="line-break: anywhere; max-width: 300px">
+    <mat-icon>attach_file</mat-icon>
+    {{ selectedAttachment?.original_filename }}
+  </h4>
+  <h4 mat-menu-item disabled *ngIf="selectedAttachment && selectedAttachment.file_size">
+    <mat-icon>storage</mat-icon>
+    <span>
+      {{ formatFileSize(selectedAttachment.file_size) }}
+    </span>
+  </h4>
+  <button mat-menu-item (click)="openAttachment(selectedAttachment)" *ngIf="selectedAttachment">
+    <mat-icon>visibility</mat-icon>
+    <span>{{ 'attachments.openAttachment' | translate }}</span>
+  </button>
+  <button mat-menu-item (click)="downloadAttachment(selectedAttachment)" *ngIf="selectedAttachment">
+    <mat-icon>download</mat-icon>
+    <span>{{ 'attachments.download' | translate }}</span>
+  </button>
+  <button mat-menu-item (click)="deleteAttachment(selectedAttachment)" *ngIf="selectedAttachment">
+    <mat-icon color="warn">delete</mat-icon>
+    <span>{{ 'attachments.delete' | translate }}</span>
+  </button>
+</mat-menu>
+
+<!-- Hidden trigger for context menu positioned at cursor -->
+<div
+  #menuTrigger="matMenuTrigger"
+  [matMenuTriggerFor]="attachmentMenu"
+  class="context-menu-trigger"
+  [style.position]="'fixed'"
+  [style.left.px]="contextMenuPosition.x"
+  [style.top.px]="contextMenuPosition.y"
+  [style.width]="'1px'"
+  [style.height]="'1px'"
+  [style.visibility]="'hidden'"
+></div>

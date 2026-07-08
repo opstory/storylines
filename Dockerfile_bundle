@@ -1,0 +1,94 @@
+# ---- Build Angular App ----
+ARG PREFIX=""
+FROM ${PREFIX}node:18-alpine AS build
+
+WORKDIR /app
+
+COPY frontend/package.json /app
+COPY frontend/package-lock.json /app
+RUN npm install --legacy-peer-deps
+
+COPY frontend/scripts /app/scripts
+COPY frontend/.prettierrc /app
+COPY frontend/angular.json /app
+COPY frontend/tsconfig.* /app
+COPY frontend/public /app/public
+COPY frontend/src /app/src
+
+# Build arguments for environment variables
+ARG FRONTEND_KEYCLOAK_URL=https://keycloak.irtsysx.fr/auth
+ARG KEYCLOAK_REALM=smite
+ARG KEYCLOAK_CLIENT_ID=okd-dev-techlab-rte-dev
+ARG FRONTEND_AUTH_ENABLED=true
+ARG FRONTEND_API_BASE_URL=/api
+ARG FRONTEND_WEBSOCKET_URL=/ws
+
+# -------- ENV SELECTION --------
+# Example: docker build --build-arg ENV=okd-dev .
+ARG ENV=production
+
+ENV FRONTEND_KEYCLOAK_URL=$FRONTEND_KEYCLOAK_URL
+ENV KEYCLOAK_REALM=$KEYCLOAK_REALM
+ENV KEYCLOAK_CLIENT_ID=$KEYCLOAK_CLIENT_ID
+ENV FRONTEND_AUTH_ENABLED=$FRONTEND_AUTH_ENABLED
+ENV FRONTEND_API_BASE_URL=$FRONTEND_API_BASE_URL
+ENV FRONTEND_WEBSOCKET_URL=$FRONTEND_WEBSOCKET_URL
+
+# Build the Angular app
+RUN npm run build:$ENV
+
+################################################################################
+
+ARG PREFIX=""
+
+FROM ${PREFIX}python:3.10.12-slim-bullseye
+
+WORKDIR /app
+
+ADD backend/requirements.txt /app
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libreoffice-common \
+    libreoffice-writer \
+    libreoffice-impress \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN pip3 install --break-system-packages --trusted-host pypi.python.org -r requirements.txt
+
+COPY --from=build /app/dist/storylines-app/browser /app/dist
+
+COPY backend/models /app/models
+COPY backend/routes /app/routes
+COPY backend/services /app/services
+COPY backend/utils /app/utils
+COPY backend/config /app/config
+COPY backend/app.py /app/app.py
+
+ARG KEYCLOAK_URL='http://keycloak:8085'
+ARG KEYCLOAK_REALM='master'
+ARG KEYCLOAK_CLIENT_ID='storylines-app'
+ENV KEYCLOAK_URL=$KEYCLOAK_URL
+ENV KEYCLOAK_REALM=$KEYCLOAK_REALM
+ENV KEYCLOAK_CLIENT_ID=$KEYCLOAK_CLIENT_ID
+
+ARG MONGODB_URL="mongodb://admin:password@mongo:27017"
+ARG MONGODB_DATABASE="storylines"
+ENV MONGODB_URL=$MONGODB_URL
+ENV MONGODB_DATABASE=$MONGODB_DATABASE
+
+ARG MINIO_ENDPOINT="minio:9000"
+ARG MINIO_ACCESS_KEY="minioadmin"
+ARG MINIO_SECRET_KEY="minioadmin"
+ARG MINIO_SECURE="false"
+ENV MINIO_ENDPOINT=$MINIO_ENDPOINT
+ENV MINIO_ACCESS_KEY=$MINIO_ACCESS_KEY
+ENV MINIO_SECRET_KEY=$MINIO_SECRET_KEY
+ENV MINIO_SECURE=$MINIO_SECURE
+
+ARG LOGGING_LEVEL="INFO"
+ENV LOGGING_LEVEL=$LOGGING_LEVEL
+
+ARG APP_ORGANIZATIONS="config/organizations_default.yaml"
+ENV APP_ORGANIZATIONS=$APP_ORGANIZATIONS
+
+EXPOSE 8080
+CMD ["python", "app.py", "server"]

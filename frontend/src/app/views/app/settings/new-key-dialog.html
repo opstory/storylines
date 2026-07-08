@@ -1,0 +1,58 @@
+<h2 mat-dialog-title>{{ data.title }}</h2>
+
+<!-- Title field -->
+<mat-dialog-content style="width: 100%">
+  <mat-form-field style="width: 100%">
+    <mat-label>{{ 'settings.apiKeys.newKeyDialog.name' | translate }}</mat-label>
+    <input matInput [(ngModel)]="title" required cdkFocusInitial />
+  </mat-form-field>
+</mat-dialog-content>
+
+<!-- Type Selection -->
+<mat-dialog-content style="width: 100%">
+  <mat-form-field style="width: 100%">
+    <mat-label>{{ 'settings.apiKeys.newKeyDialog.type' | translate }}</mat-label>
+    <mat-select [(ngModel)]="keyType" required>
+      <mat-option value="mockup">
+        <div>
+          <div>{{ 'settings.apiKeys.types.mockup' | translate }}</div>
+          <small style="color: var(--mat-sys-on-surface-variant)">
+            {{ 'settings.apiKeys.newKeyDialog.mockupDescription' | translate }}
+          </small>
+        </div>
+      </mat-option>
+      <mat-option value="data">
+        <div>
+          <div>{{ 'settings.apiKeys.types.data' | translate }}</div>
+          <small style="color: var(--mat-sys-on-surface-variant)">
+            {{ 'settings.apiKeys.newKeyDialog.dataDescription' | translate }}
+          </small>
+        </div>
+      </mat-option>
+      <mat-option value="smart_pen">
+        <div>
+          <div>{{ 'settings.apiKeys.types.smartPen' | translate }}</div>
+          <small style="color: var(--mat-sys-on-surface-variant)">
+            {{ 'settings.apiKeys.newKeyDialog.smartPenDescription' | translate }}
+          </small>
+        </div>
+      </mat-option>
+    </mat-select>
+  </mat-form-field>
+</mat-dialog-content>
+
+<!-- Controls -->
+<mat-dialog-actions fxLayout="row" fxLayoutAlign="end center">
+  <button mat-button (click)="onNoClick()">{{ 'common.cancel' | translate }}</button>
+  <button
+    mat-button
+    [mat-dialog-close]="{
+      title: title(),
+      type: keyType,
+      organization_id: organizationId
+    }"
+    [disabled]="!isKeyValid()"
+  >
+    {{ 'common.create' | translate }}
+  </button>
+</mat-dialog-actions>

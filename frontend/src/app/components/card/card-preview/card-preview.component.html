@@ -1,0 +1,23 @@
+<div class="card-preview">
+  <span class="timestamp" *ngIf="card.timestamp">
+    {{ card.timestamp | date: 'dd/MM/yyyy HH:mm' }}
+  </span>
+  <h3 class="card-title">{{ card.title }}</h3>
+
+  <div class="card-meta">
+    <div class="status-badges">
+      <span class="badge high-priority" *ngIf="card.highPriority">
+        <mat-icon>priority_high</mat-icon>
+        {{ 'cards.preview.highPriority' | translate }}
+      </span>
+      <span class="badge done" *ngIf="!card.onGoing">
+        <mat-icon>check_circle</mat-icon>
+        {{ 'cards.preview.done' | translate }}
+      </span>
+    </div>
+  </div>
+
+  <div class="tags-container" *ngIf="card.tags.length > 0">
+    <span class="tag" *ngFor="let tag of card.tags">{{ tag }}</span>
+  </div>
+</div>

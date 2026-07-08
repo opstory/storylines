@@ -1,0 +1,46 @@
+version: "3.8"
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.1.4
+    ports:
+      - "8085:8080"
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    command: start-dev
+    volumes:
+      - rte_keycloak_data:/opt/keycloak/data
+
+  mongodb:
+    image: mongo:7.0
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password
+      MONGO_INITDB_DATABASE: storylines
+    volumes:
+      - rte_mongodb_data:/data/db
+
+  minio:
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address ":9001"
+    volumes:
+      - rte_minio_data:/data
+
+  prefect:
+    image: prefecthq/prefect:3.5.0-python3.14
+    ports:
+      - "5200:5200"
+    command: -- prefect server start --host 0.0.0.0 --port 5200
+
+volumes:
+  rte_keycloak_data:
+  rte_mongodb_data:
+  rte_minio_data:

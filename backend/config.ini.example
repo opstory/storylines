@@ -1,0 +1,27 @@
+# config.ini.example
+# Copy this file to config.ini and modify the values as needed.
+
+[logging]
+; DEBUG, INFO, WARNING, ERROR, CRITICAL
+LEVEL = INFO
+
+[keycloak]
+URL = http://localhost:8085
+REALM = master
+CLIENT_ID = storylines-app
+
+[mongodb]
+URL = mongodb://admin:password@localhost:27017
+DATABASE = storylines
+
+[minio]
+ENDPOINT = localhost:9000
+ACCESS_KEY = minioadmin
+SECRET_KEY = minioadmin
+SECURE = false
+
+[app]
+AUTH_ENABLED = true
+DEFAULT_ADMIN_USERNAME = admin
+DEFAULT_USER_ID = user@storylines.com
+ORGANIZATIONS = config/organizations_default.yaml

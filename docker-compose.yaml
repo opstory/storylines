@@ -1,0 +1,67 @@
+services:
+  mongo:
+    container_name: mongo
+    image: mongo:7.0
+    networks:
+      - storylines_network
+    ports:
+      - "27018:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password
+      MONGO_INITDB_DATABASE: storylines
+    volumes:
+      - rte_mongodb_data:/data/db
+
+  minio:
+    container_name: minio
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    networks:
+      - storylines_network
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address ":9001"
+    volumes:
+      - rte_minio_data:/data
+
+  ################################################################################
+
+  storylines:
+    container_name: storylines
+    build:
+      dockerfile: Dockerfile_bundle
+      context: .
+      args:
+        FRONTEND_KEYCLOAK_URL: ${FRONTEND_KEYCLOAK_URL:-http://localhost:8085}
+        KEYCLOAK_REALM: ${KEYCLOAK_REALM:-storylines}
+        KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-storylines-app}
+        FRONTEND_AUTH_ENABLED: ${FRONTEND_AUTH_ENABLED:-false}
+    image: storylines:latest
+    command: python app.py server --serve-dist --port 8080 --prefix /api
+    networks:
+      - storylines_network
+    environment:
+      - APP_AUTH_ENABLED=${APP_AUTH_ENABLED:-false}
+      - KEYCLOAK_URL=${BACKEND_KEYCLOAK_URL:-http://keycloak:8080}
+      - KEYCLOAK_REALM=${KEYCLOAK_REALM:-storylines}
+      - KEYCLOAK_CLIENT_ID=${KEYCLOAK_CLIENT_ID:-storylines-app}
+      - APP_DEFAULT_ADMIN_USERNAME=admin
+      - APP_ORGANIZATIONS=config/organizations_test.yaml
+      - NO_PROXY=keycloak,mongo,minio
+      - no_proxy=keycloak,mongo,minio
+    ports:
+      - "8080:8080"
+
+################################################################################
+
+volumes:
+  rte_mongodb_data:
+  rte_minio_data:
+
+networks:
+  storylines_network:
+    driver: bridge

@@ -1,0 +1,37 @@
+organizations:
+  - name: Paris
+    workspaces:
+      - IDF Nord 1
+      - IDF Nord 2
+      - IDF Sud 1
+      - IDF Sud 2
+      - Manche Sud 1
+      - Manche Sud 2
+      - Manche Nord 1
+      - Manche Nord 2
+      - Nord-Est 1.1
+      - Nord-Est 1.2
+      - Nord-Est 2.1
+      - Nord-Est 2.2
+      - Nord-Est 3.1
+      - Nord-Est 3.2
+      - Nord-Est 4.1
+      - Nord-Est 4.2
+  - name: Marseille
+    workspaces:
+      - Est
+      - Centre Nord
+      - Centre Sud
+      - Ouest
+      - Méditerranée 1
+      - Méditerranée 2
+  - name: Nantes
+    workspaces:
+      - Ouest 1
+      - Ouest 2
+      - Ouest 3
+      - Ouest 4
+      - Sud-Ouest 1
+      - Sud-Ouest 2
+      - Sud-Ouest 3
+      - Sud-Ouest 4

@@ -1,0 +1,65 @@
+upstream keycloak {
+    server ${KEYCLOAK_HOST};
+}
+
+upstream backend {
+    server ${BACKEND_HOST};
+}
+
+upstream processing {
+    server ${PROCESSING_HOST};
+}
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    '' close;
+}
+
+server {
+       listen         80;
+       server_name    ${FRONTEND_HOST};
+       return         301 https://$server_name$request_uri; #Redirection 
+}
+
+server {
+
+    listen       443 ssl;
+    server_name    ${FRONTEND_HOST};
+
+    ssl_certificate /etc/ssl/certs/nginx-selfsigned.crt;
+    ssl_certificate_key /etc/ssl/private/nginx-selfsigned.key;
+
+    resolver 127.0.0.11 valid=10s;
+    root   /usr/share/nginx/html/;
+    index  index.html;
+    
+    client_max_body_size   500M;
+
+    location / {
+        try_files $uri $uri/ /index.html =404;
+    }
+
+    location /auth {
+        rewrite ^/auth(.*) $1 break;
+        proxy_pass  http://keycloak;
+    }
+
+    location /api {
+        rewrite ^/api(.*) $1 break;
+        proxy_pass  http://backend;
+    }
+
+    location /ws {
+        proxy_pass  http://backend;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+    }
+
+    location /data {
+        rewrite ^/data(.*) $1 break;
+        proxy_pass  http://processing;
+    }
+}
+

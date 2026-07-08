@@ -1,0 +1,48 @@
+<div class="changing-panel">
+  <!-- Header -->
+  <div class="changing-panel-header">
+    <h2>{{ 'changingPanel.title' | translate }}</h2>
+    <div class="progress-info">
+      <span class="progress-text">{{ getCompletedCount() }}/{{ getTotalCount() }}</span>
+    </div>
+  </div>
+
+  <!-- Steps List -->
+  <div class="changing-steps">
+    <button
+      mat-button
+      class="step-button"
+      [class.completed]="step.completed"
+      *ngFor="let step of steps$ | async; let i = index; trackBy: trackByStepId"
+      (click)="toggleStep(step.id)"
+    >
+      <mat-icon class="step-icon">
+        {{ step.completed ? 'check_circle' : 'radio_button_unchecked' }}
+      </mat-icon>
+
+      <!-- Step title -->
+      <div class="step-title" [class.completed]="step.completed">
+        {{ step.title }}
+      </div>
+    </button>
+
+    <!-- Other actions section -->
+    <div class="other-actions-section">
+      <h3 class="other-actions-header">{{ 'changingPanel.otherActions' | translate }}</h3>
+      <div
+        class="other-action"
+        *ngFor="let action of otherActions$ | async; trackBy: trackByActionId"
+      >
+        <div class="action-title">{{ action.title }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Finish Button -->
+  <div class="changing-footer">
+    <button mat-button (click)="finishChanging()" class="finish-button">
+      <mat-icon>check</mat-icon>
+      <span>{{ 'changingPanel.finish' | translate }}</span>
+    </button>
+  </div>
+</div>

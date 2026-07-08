@@ -1,0 +1,75 @@
+<h2 mat-dialog-title>{{ 'pastePreview.title' | translate }}</h2>
+<mat-dialog-content>
+  <div class="preview-container">
+    <div class="guide-section">
+      <h3>{{ 'pastePreview.expectedFormat' | translate }}</h3>
+      <ul>
+        <li>
+          <code>{{ 'pastePreview.examples.simpleText' | translate }}</code> -
+          {{ 'pastePreview.descriptions.cardContent' | translate }}
+        </li>
+        <li><code>[Tag1, Tag2]</code> - {{ 'pastePreview.descriptions.tagsComma' | translate }}</li>
+        <li>
+          <code>[&#64;1, &#64;2]</code> - {{ 'pastePreview.descriptions.tagsAt' | translate }}
+        </li>
+        <li><code>[DD/MM/YYYY HHhMM]</code> - Timestamp</li>
+        <li>
+          <code>[ ]</code> {{ 'pastePreview.or' | translate }} <code>[]</code> -
+          {{ 'pastePreview.descriptions.ongoingTask' | translate }}
+        </li>
+        <li><code>[x]</code> - {{ 'pastePreview.descriptions.doneTask' | translate }}</li>
+        <li>
+          <code>- {{ 'pastePreview.examples.simpleText' | translate }}</code> -
+          {{ 'pastePreview.descriptions.listItem' | translate }}
+        </li>
+      </ul>
+      <p class="guide-example">
+        {{ 'pastePreview.example' | translate }}:
+        <code
+          >- [{{ currentDateExample }}] [&#64;Tag1, &#64;Tag2]
+          {{ 'pastePreview.sampleTask' | translate }}</code
+        >
+      </p>
+    </div>
+
+    <p class="card-count">
+      {{
+        (cards.length === 1 ? 'pastePreview.countOne' : 'pastePreview.countMany')
+          | translate: { count: cards.length }
+      }}
+    </p>
+
+    <div *ngIf="errorMessage" class="error-message">
+      <mat-icon>error</mat-icon>
+      <span>{{ errorMessage }}</span>
+    </div>
+
+    <div class="cards-preview">
+      <div class="card-item" *ngFor="let card of cards; let i = index">
+        <app-card-preview [card]="card" [cardIndex]="i" />
+        <button
+          mat-icon-button
+          class="remove-btn"
+          (click)="removeCard(i)"
+          [matTooltip]="'pastePreview.skipCard' | translate"
+          [disabled]="isCreating"
+        >
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+    </div>
+  </div>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button (click)="dialogRef.close()" [disabled]="isCreating">
+    {{ 'common.cancel' | translate }}
+  </button>
+  <button mat-raised-button color="primary" (click)="createCards()" [disabled]="isCreating">
+    <mat-icon *ngIf="isCreating">hourglass_empty</mat-icon>
+    {{
+      isCreating
+        ? ('pastePreview.creating' | translate)
+        : ((cards.length === 1 ? 'pastePreview.createOne' : 'pastePreview.createMany') | translate)
+    }}
+  </button>
+</mat-dialog-actions>

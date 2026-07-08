@@ -1,0 +1,35 @@
+<aside class="sidebar-navigation">
+  <nav class="sections-list">
+    <ng-container *ngFor="let section of sections">
+      <!-- Section category -->
+      <div *ngIf="shouldShowSection(section)" class="section-category">
+        <button
+          class="category-header"
+          (click)="toggleCategory(section.title)"
+          [class.admin]="isAdminSection(section)"
+        >
+          <mat-icon class="category-icon">{{ section.icon }}</mat-icon>
+          <span class="category-label">{{ section.title }}</span>
+          <mat-icon class="expand-icon" [class.collapsed]="isCategoryCollapsed(section.title)">
+            expand_more
+          </mat-icon>
+        </button>
+
+        <!-- Category items -->
+        <div class="category-items" [class.collapsed]="isCategoryCollapsed(section.title)">
+          <button
+            *ngFor="let link of section.links"
+            class="section-button"
+            [class.active]="selectedSectionId === link.id"
+            [class.admin]="isAdminSection(section)"
+            (click)="selectSection(link.id)"
+            mat-button
+          >
+            <mat-icon class="section-icon">{{ link.icon }}</mat-icon>
+            <span class="section-label">{{ link.label }}</span>
+          </button>
+        </div>
+      </div>
+    </ng-container>
+  </nav>
+</aside>

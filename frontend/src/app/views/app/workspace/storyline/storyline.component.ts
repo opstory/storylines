@@ -1,0 +1,525 @@
+import {
+  Component,
+  OnInit,
+  OnDestroy,
+  inject,
+  Output,
+  EventEmitter,
+  ChangeDetectionStrategy,
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { Observable, map, combineLatest, take, BehaviorSubject, Subscription } from 'rxjs';
+import { SharedMaterialModule } from '../../../../shared/shared-material.module';
+import { StorylineService } from '../../../../services/storyline.service';
+import { CardsService } from '../../../../services/cards.service';
+
+import { Storyline } from '../../../../models/storyline';
+import { Card } from '../../../../models/card';
+import { BacklogFilterService } from '../../../../services/backlog-filter.service';
+import { CardComponent } from '../../../../components/card/card.component';
+import { CounterComponent } from '../../../../components/counter/counter.component';
+import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { AddStorylineDialogComponent } from './add-storyline-dialog/add-storyline-dialog.component';
+import { RenameStorylineDialogComponent } from '../../../../components/rename-storyline-dialog/rename-storyline-dialog.component';
+import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { CollapsiblePanelComponent } from '../../../../components/collapsible-panel/collapsible-panel.component';
+import { WorkspacePanelsService } from '../../../../services/resizable-panels.service';
+import { NewCardDialogComponent } from '../new-card-dialog/new-card-dialog.component';
+import { CardCreation } from '../../../../models/card';
+import {
+  IconButtonComponent,
+  IconComponent,
+  ButtonComponent as RteButtonComponent,
+  DropdownDirective,
+  DropdownTriggerDirective,
+  DropdownMenuComponent,
+  DropdownItemConfig,
+} from '@design-system-rte/angular';
+import { StorylineVisibilityService } from '../../../../services/storyline-visibility.service';
+import { TranslateService } from '@ngx-translate/core';
+
+// Filter state for storylines (only search text)
+interface StorylineFilter {
+  searchText: string;
+}
+
+const defaultStorylineFilter: StorylineFilter = { searchText: '' };
+
+@Component({
+  selector: 'app-storyline',
+  imports: [
+    CommonModule,
+    SharedMaterialModule,
+    CardComponent,
+    CounterComponent,
+    CollapsiblePanelComponent,
+    IconButtonComponent,
+    IconComponent,
+    RteButtonComponent,
+    DropdownDirective,
+    DropdownTriggerDirective,
+    DropdownMenuComponent,
+  ],
+  templateUrl: './storyline.component.html',
+  styleUrl: './storyline.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class StorylineComponent implements OnInit, OnDestroy {
+  public storylines$: Observable<Storyline[]>;
+  public filteredStorylines$: Observable<Storyline[]>;
+  public allCards$: Observable<Card[]>;
+  public filteredCards$: Observable<Card[]>;
+  public isCardListDragOver = false;
+  panelCollapsed = false;
+
+  // Cache for menu items to prevent infinite change detection
+  private menuItemsCache = new Map<string, any[]>();
+
+  // Filter state
+  private filterSubject = new BehaviorSubject<StorylineFilter>(defaultStorylineFilter);
+  currentFilter$ = this.filterSubject.asObservable();
+
+  // Use shared visibility service for closed/ongoing toggles
+  showOngoing$: Observable<boolean>;
+  showClosed$: Observable<boolean>;
+
+  // Counter observables
+  closedCount$: Observable<number>;
+  ongoingCount$: Observable<number>;
+
+  // Event emitters
+  @Output() collapseChange = new EventEmitter<boolean>();
+
+  private dialog = inject(MatDialog);
+  private snackBar = inject(MatSnackBar);
+  private visibilityService = inject(StorylineVisibilityService);
+  private translate = inject(TranslateService);
+
+  constructor(
+    public storylineService: StorylineService,
+    private cardsService: CardsService,
+    private backlogFilterService: BacklogFilterService
+  ) {
+    this.storylines$ = this.storylineService.getAllStorylines();
+
+    // Get all cards from all storylines for the filter
+    this.allCards$ = this.storylines$.pipe(map(storylines => storylines.flatMap(s => s.cards)));
+
+    // Setup counter observables
+    this.closedCount$ = this.storylines$.pipe(
+      map(storylines => storylines.filter(s => s.closed).length)
+    );
+
+    this.ongoingCount$ = this.storylines$.pipe(
+      map(storylines => storylines.filter(s => !s.closed).length)
+    );
+
+    // Use visibility service observables
+    this.showOngoing$ = this.visibilityService.showOngoing$;
+    this.showClosed$ = this.visibilityService.showClosed$;
+
+    // Apply filters to storylines
+    this.filteredStorylines$ = combineLatest([
+      this.storylines$,
+      this.currentFilter$,
+      this.showOngoing$,
+      this.showClosed$,
+    ]).pipe(
+      map(([storylines, filter, showOngoing, showClosed]) => {
+        // Filter to show storylines based on independent toggles
+        const activeStorylines = storylines.filter(
+          s => (showOngoing && !s.closed) || (showClosed && s.closed)
+        );
+
+        // Ensure closed storylines are placed at the end while preserving original index order
+        const orderedStorylines = activeStorylines.slice().sort((a, b) => {
+          if (a.closed === b.closed) return a.index - b.index;
+          return a.closed ? 1 : -1;
+        });
+
+        // Apply filters to each storyline's cards
+        return orderedStorylines
+          .map(storyline => {
+            // Filter cards by search text
+            let filteredCards = storyline.cards;
+            if (filter.searchText && filter.searchText.trim()) {
+              const searchTerm = filter.searchText.toLowerCase().trim();
+              filteredCards = storyline.cards.filter(card =>
+                card.title.toLowerCase().includes(searchTerm)
+              );
+            }
+
+            // Sort cards by timestamp (least recent at top, most recent at bottom)
+            filteredCards = [...filteredCards].sort(
+              (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+            );
+
+            // Create a new storyline object with filtered and sorted cards
+            const storylineObj = new Storyline(
+              storyline.id,
+              storyline.index,
+              storyline.name,
+              filteredCards,
+              storyline.closed
+            );
+            storylineObj.color = storyline.color;
+            storylineObj.totalCardsCount = storyline.cards.length;
+            return storylineObj;
+          })
+          .filter(storyline => {
+            // Hide storylines that have no filtered cards (unless they originally had no cards)
+            // Hide the empty storylines if the filter is about the cards title
+            const hasAnyCards =
+              orderedStorylines.find(s => s.id === storyline.id)?.cards.length ?? 0 > 0;
+            const hasFilteredCards = storyline.cards.length > 0;
+            const hasTitleFilter = filter.searchText && filter.searchText.trim() !== '';
+            return (!hasTitleFilter && !hasAnyCards) || hasFilteredCards;
+          });
+      })
+    );
+
+    // Observable for filtered cards - apply title filter
+    this.filteredCards$ = combineLatest([this.allCards$, this.currentFilter$]).pipe(
+      map(([cards, filter]) => {
+        if (!filter.searchText.trim()) return cards;
+        const searchTerm = filter.searchText.toLowerCase().trim();
+        return cards.filter(card => card.title.toLowerCase().includes(searchTerm));
+      })
+    );
+  }
+
+  private panelsService = inject(WorkspacePanelsService);
+  private panelStateSubscription?: Subscription;
+  private searchTextSubscription?: Subscription;
+
+  ngOnInit(): void {
+    // Subscribe to panel state changes
+    this.panelStateSubscription = this.panelsService.panelState$.subscribe(state => {
+      const panelState = state['storyline'];
+      if (panelState && this.panelCollapsed !== panelState.isCollapsed)
+        this.panelCollapsed = panelState.isCollapsed;
+    });
+
+    // Subscribe to backlog filter changes (search text)
+    this.searchTextSubscription = this.backlogFilterService.searchText$.subscribe(searchText => {
+      this.filterSubject.next({ searchText });
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.panelStateSubscription?.unsubscribe();
+    this.searchTextSubscription?.unsubscribe();
+    this.menuItemsCache.clear();
+  }
+
+  // Handle Drag and Drop
+  onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    event.dataTransfer!.dropEffect = 'move';
+  }
+
+  onDragEnter(event: DragEvent, storyline: Storyline): void {
+    event.preventDefault();
+    (event.target as HTMLElement).classList.add('drag-over');
+  }
+
+  onDragLeave(event: DragEvent, storyline: Storyline): void {
+    event.preventDefault();
+    (event.target as HTMLElement).classList.remove('drag-over');
+  }
+
+  onDrop(event: DragEvent, storyline: Storyline): void {
+    event.preventDefault();
+    (event.target as HTMLElement).classList.remove('drag-over');
+
+    try {
+      const cardData = event.dataTransfer?.getData('application/json');
+      if (cardData) {
+        const data = JSON.parse(cardData);
+
+        // Check if it's a list of card IDs (grouped selection) or a single card
+        if (Array.isArray(data)) {
+          // Multiple cards: add all to storyline
+          this.storylineService.addCardsToStoryline(storyline.id, data, this.cardsService);
+        } else if (data._id) {
+          // Single card object
+          this.storylineService.addCardToStoryline(storyline.id, data, this.cardsService);
+        }
+
+        // Trigger spin animation at the drop target location
+        const storylineDiv = document.querySelector(`.storyline[data-id="${storyline.id}"]`);
+        if (storylineDiv) {
+          storylineDiv.classList.add('spinning');
+          setTimeout(() => {
+            storylineDiv.classList.remove('spinning');
+          }, 300);
+        }
+      }
+    } catch (error) {
+      console.error('Error parsing dropped card data:', error);
+    }
+  }
+
+  trackByStorylineId(index: number, storyline: Storyline): string {
+    return storyline.id;
+  }
+
+  // List cards
+  trackByCardId(index: number, card: Card): string {
+    return card._id;
+  }
+
+  // Controls
+  openAddStorylineModal(title: string = '', description: string = ''): void {
+    const dialogRef = this.dialog.open(AddStorylineDialogComponent, {
+      data: { title: title, description: description },
+      width: '500px',
+    });
+
+    dialogRef.afterClosed().subscribe(result => {
+      if (result) {
+        // Handle the creation of the storyline
+        this.storylineService.addStoryline(result);
+      }
+    });
+  }
+
+  // Open new card dialog for a specific storyline
+  openCardDialogForStoryline(storyline: Storyline): void {
+    const dialogRef = this.dialog.open(NewCardDialogComponent, {
+      data: { title: '', tags: [] } as CardCreation,
+      width: '500px',
+    });
+
+    dialogRef.afterClosed().subscribe(result => {
+      if (result) {
+        // Add the new card to the workspace first
+        this.cardsService.addCardWithCallback(
+          {
+            title: result.title,
+            tags: result.tags || [],
+          },
+          (card: Card) => {
+            // Once card is created, add it to the storyline
+            this.storylineService.addCardToStoryline(storyline.id, card, this.cardsService);
+          }
+        );
+      }
+    });
+  }
+
+  // Context menu methods
+  getStorylineMenuItems(storyline: Storyline): DropdownItemConfig[] {
+    // Return cached items if available
+    if (this.menuItemsCache.has(storyline.id)) {
+      return this.menuItemsCache.get(storyline.id)!;
+    }
+
+    const items: DropdownItemConfig[] = [
+      {
+        id: `rename-${storyline.id}`,
+        label: this.translate.instant('storylinePanel.renameAction'),
+        leftIcon: 'edit',
+      },
+    ];
+
+    if (!storyline.closed) {
+      items.push({
+        id: `close-${storyline.id}`,
+        label: this.translate.instant('storylinePanel.closeAction'),
+        leftIcon: 'check-circle',
+        hasSeparator: true,
+      });
+    } else {
+      items.push({
+        id: `reopen-${storyline.id}`,
+        label: this.translate.instant('storylinePanel.reopenAction'),
+        leftIcon: 'undo',
+        hasSeparator: true,
+      });
+    }
+
+    items.push({
+      id: `delete-${storyline.id}`,
+      label: this.translate.instant('common.delete'),
+      leftIcon: 'delete',
+    });
+
+    // Cache the items
+    this.menuItemsCache.set(storyline.id, items);
+    return items;
+  }
+
+  onStorylineMenuEvent(event: any, storyline: Storyline): void {
+    const itemId = event?.id || event?.item?.id;
+    if (!itemId) return;
+
+    if (itemId.startsWith('rename-')) this.renameStoryline(storyline);
+    else if (itemId.startsWith('close-')) this.closeStoryline(storyline);
+    else if (itemId.startsWith('reopen-')) this.reopenStoryline(storyline);
+    else if (itemId.startsWith('delete-')) this.deleteStoryline(storyline);
+  }
+
+  renameStoryline(storyline: Storyline): void {
+    if (!storyline) return;
+    this.menuItemsCache.delete(storyline.id);
+
+    this.storylines$.pipe(take(1)).subscribe(storylines => {
+      const dialogRef = this.dialog.open(RenameStorylineDialogComponent, {
+        width: '400px',
+      });
+
+      // Set component inputs
+      const componentInstance = dialogRef.componentInstance;
+      componentInstance.currentName = storyline.name;
+      componentInstance.existingStorylines = storylines.filter(s => s.id !== storyline.id);
+
+      // Listen to output events
+      componentInstance.confirm.subscribe((newName: string) => {
+        if (newName && newName !== storyline.name) {
+          this.storylineService.renameStoryline(storyline.id, newName);
+          this.snackBar.open(
+            this.translate.instant('storylinePanel.renameSuccess', {
+              oldName: storyline.name,
+              newName,
+            }),
+            this.translate.instant('common.close'),
+            { duration: 3000 }
+          );
+        }
+        dialogRef.close();
+      });
+
+      componentInstance.cancel.subscribe(() => {
+        dialogRef.close();
+      });
+    });
+  }
+
+  closeStoryline(storyline: Storyline): void {
+    if (!storyline) return;
+    this.menuItemsCache.delete(storyline.id);
+
+    const dialogRef = this.dialog.open(ConfirmDialogComponent, {
+      data: {
+        title: this.translate.instant('storylinePanel.closeTitle'),
+        message: this.translate.instant('storylinePanel.closeConfirm', { name: storyline.name }),
+        confirmButtonText: this.translate.instant('storylinePanel.closeAction'),
+        cancelButtonText: this.translate.instant('common.cancel'),
+      },
+    });
+
+    dialogRef.afterClosed().subscribe((confirmed: boolean) => {
+      if (confirmed) {
+        this.storylineService.closeStoryline(storyline.id);
+        this.snackBar.open(
+          this.translate.instant('storylinePanel.closeSuccess', { name: storyline.name }),
+          this.translate.instant('common.close'),
+          {
+            duration: 3000,
+          }
+        );
+      }
+    });
+  }
+
+  reopenStoryline(storyline: Storyline): void {
+    if (!storyline) return;
+    this.menuItemsCache.delete(storyline.id);
+
+    const dialogRef = this.dialog.open(ConfirmDialogComponent, {
+      data: {
+        title: this.translate.instant('storylinePanel.reopenTitle'),
+        message: this.translate.instant('storylinePanel.reopenConfirm', { name: storyline.name }),
+        confirmButtonText: this.translate.instant('storylinePanel.reopenAction'),
+        cancelButtonText: this.translate.instant('common.cancel'),
+      },
+    });
+
+    dialogRef.afterClosed().subscribe((confirmed: boolean) => {
+      if (confirmed) {
+        this.storylineService.reopenStoryline(storyline.id);
+        this.snackBar.open(
+          this.translate.instant('storylinePanel.reopenSuccess', { name: storyline.name }),
+          this.translate.instant('common.close'),
+          {
+            duration: 3000,
+          }
+        );
+      }
+    });
+  }
+
+  toggleClotureStoryline(storyline: Storyline): void {
+    if (storyline.closed) this.reopenStoryline(storyline);
+    else this.closeStoryline(storyline);
+  }
+
+  deleteStoryline(storyline: Storyline): void {
+    if (!storyline) return;
+    this.menuItemsCache.delete(storyline.id);
+
+    let confirmMessage = this.translate.instant('storylinePanel.deleteConfirm', {
+      name: storyline.name,
+    });
+
+    if (storyline.cards.length > 0) {
+      confirmMessage += ` ${this.translate.instant('storylinePanel.deleteContains', {
+        count: storyline.cards.length,
+      })}`;
+    }
+
+    const dialogRef = this.dialog.open(ConfirmDialogComponent, {
+      data: {
+        title: this.translate.instant('storylinePanel.deleteTitle'),
+        message: confirmMessage,
+        confirmButtonText: this.translate.instant('common.delete'),
+        cancelButtonText: this.translate.instant('common.cancel'),
+      },
+    });
+
+    dialogRef.afterClosed().subscribe((confirmed: boolean) => {
+      if (confirmed) {
+        this.storylineService.deleteStoryline(storyline.id);
+        this.snackBar.open(
+          this.translate.instant('storylinePanel.deleteSuccess', { name: storyline.name }),
+          this.translate.instant('common.close'),
+          {
+            duration: 3000,
+          }
+        );
+      }
+    });
+  }
+
+  // Handle collapse change
+  onCollapseChanged(event: boolean) {
+    this.collapseChange.emit(event);
+    this.panelCollapsed = event;
+  }
+
+  // Toggle ongoing storylines visibility
+  toggleOngoing(): void {
+    this.visibilityService.toggleOngoing();
+  }
+
+  // Toggle closed storylines visibility
+  toggleClosed(): void {
+    this.visibilityService.toggleClosed();
+  }
+
+  // Handle mouse wheel scrolling for horizontal scroll
+  onMouseWheel(event: WheelEvent): void {
+    const cardsContainer = (event.target as HTMLElement).closest('.storyline-cards');
+
+    // If cursor is over storyline-cards, allow default vertical scrolling
+    if (cardsContainer) return;
+
+    const container = (event.target as HTMLElement).closest('.storylines-group');
+    if (container) {
+      event.preventDefault();
+      container.scrollLeft += event.deltaY;
+    }
+  }
+}

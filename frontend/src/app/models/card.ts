@@ -1,0 +1,103 @@
+export interface CardSource {
+  type: 'manual' | 'mockup' | 'data' | 'smart_pen';
+  metadata: { [key: string]: any };
+}
+
+export interface CardCreationWithAttachments {
+  title: string;
+  tags: string[];
+  attachments?: any[];
+}
+
+export class CardCreation {
+  title: string;
+  tags?: string[];
+  timestamp?: Date;
+  on_going?: boolean;
+
+  constructor(title: string, tags?: string[], timestamp?: Date, on_going?: boolean) {
+    this.title = title;
+    this.tags = tags;
+    this.timestamp = timestamp;
+    this.on_going = on_going;
+  }
+}
+
+export class Card extends CardCreation {
+  _id: string;
+  override timestamp: Date;
+  workspace_id: string;
+  organization_id: string;
+
+  user_id: string | null;
+  workspace_name: string | null;
+  organization_name: string | null;
+  collection_id: string | null = null;
+  position: number;
+  reminder_date: Date | null = null;
+  reminder_acknowledged: boolean = false;
+  high_priority: boolean = false;
+  override on_going: boolean = true;
+  override tags: string[] = [];
+  is_unread: boolean = true;
+  is_sticky: boolean = false;
+  source: CardSource;
+
+  deleted_at?: Date;
+  deleted_by?: string;
+
+  constructor(cardData: Partial<Card>) {
+    // Check mandatory fields
+    if (
+      !cardData._id ||
+      cardData.title === null ||
+      cardData.title === undefined ||
+      !cardData.workspace_id ||
+      !cardData.organization_id ||
+      !cardData.timestamp
+    ) {
+      throw new Error('Mandatory fields are missing');
+    }
+
+    super(cardData.title);
+    this._id = cardData._id;
+    this.workspace_id = cardData.workspace_id;
+    this.organization_id = cardData.organization_id;
+    this.timestamp = new Date(cardData.timestamp);
+
+    this.user_id = cardData.user_id || null;
+    this.workspace_name = cardData.workspace_name || null;
+    this.organization_name = cardData.organization_name || null;
+    this.collection_id = cardData.collection_id || null;
+    this.position = cardData.position || 0;
+    this.tags = cardData.tags || [];
+
+    this.reminder_date = cardData.reminder_date || null;
+    if (this.reminder_date) this.reminder_date = new Date(this.reminder_date);
+    this.reminder_acknowledged = cardData.reminder_acknowledged ?? false;
+    this.high_priority = cardData.high_priority ?? false;
+    this.on_going = cardData.on_going ?? true;
+    this.is_unread = cardData.is_unread ?? false;
+    this.is_sticky = cardData.is_sticky ?? false;
+    this.source = cardData.source || { type: 'manual', metadata: {} };
+
+    this.deleted_at = cardData.deleted_at ? new Date(cardData.deleted_at) : undefined;
+    this.deleted_by = cardData.deleted_by || undefined;
+  }
+
+  generateUrl(): string {
+    // Return a URL that points to the card from the current url
+    const baseUrl = window.location.origin;
+    const workspacePath = `/workspaces/${this.workspace_id}`;
+    const cardPath = `/cards/${this._id}`;
+    return `${baseUrl}${workspacePath}${cardPath}`;
+  }
+
+  async copyUrl(): Promise<void> {
+    await navigator.clipboard.writeText(this.generateUrl());
+  }
+
+  hasActiveReminder(): boolean {
+    return this.reminder_date !== null && !this.reminder_acknowledged;
+  }
+}

@@ -1,0 +1,28 @@
+<div class="app-container">
+  <!-- Top header -->
+  <app-header [workspaceName]="workspaceName$ | async" />
+
+  <!-- Main content -->
+  <div class="main-content">
+    <!-- Changing Panel (left side) -->
+    <div class="changing-panel-container" *ngIf="showChangingPanel$ | async">
+      <app-changing-panel></app-changing-panel>
+    </div>
+
+    <!-- Router & page content -->
+    <div class="content">
+      <router-outlet></router-outlet>
+    </div>
+
+    <!-- Notification Panel -->
+    <div
+      class="notification-panel-overlay"
+      *ngIf="showNotificationPanel$ | async"
+      (click)="hideNotificationPanel()"
+    >
+      <div class="notification-panel-container" (click)="$event.stopPropagation()">
+        <app-notification-panel></app-notification-panel>
+      </div>
+    </div>
+  </div>
+</div>

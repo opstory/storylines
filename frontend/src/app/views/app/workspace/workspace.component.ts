@@ -1,0 +1,415 @@
+import { Component, OnInit, OnDestroy, inject, HostListener } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { ActivatedRoute, Router, NavigationEnd } from '@angular/router';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import {
+  SplitComponent,
+  SplitAreaComponent,
+  SplitGutterDirective,
+  SplitGutterDragHandleDirective,
+  SplitGutterInteractionEvent,
+  SplitAreaSize,
+} from 'angular-split';
+import { CollectionsComponent } from './collections/collections.component';
+import { StorylineComponent } from './storyline/storyline.component';
+import { BacklogComponent } from './backlog/backlog.component';
+import { WorkspaceHeaderComponent } from './workspace-header/workspace-header.component';
+import { TimelinePanelComponent } from './timeline-panel/timeline-panel.component';
+import { NewCardDialogComponent } from './new-card-dialog/new-card-dialog.component';
+import { CardsService } from '../../../services/cards.service';
+import { StorylineService } from '../../../services/storyline.service';
+import { WorkspacePanelsService } from '../../../services/resizable-panels.service';
+import { CardDetailDialogService } from '../../../services/card-detail-dialog.service';
+import { CardCreation, CardCreationWithAttachments } from '../../../models/card';
+import { PendingAttachment } from '../../../components/attachment-manager/pending-attachment-manager.component';
+import { AttachmentService } from '../../../services/attachment.service';
+import { DEFAULT_WORKSPACE_PANEL_SETTINGS } from '../../../config/workspace-panels.config';
+import { MatButtonModule } from '@angular/material/button';
+import { SidenavService } from '../../../services/sidenav.service';
+import { ChangingService } from '../../../services/changing.service';
+import { NotificationService } from '../../../services/notification.service';
+import { KeyboardShortcutService } from '../../../services/keyboard-shortcut.service';
+import { DragStateService } from '../../../services/drag-state.service';
+import { Subscription } from 'rxjs';
+import { filter } from 'rxjs/operators';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { CardParserService, ParsedCardData } from '../../../services/card-parser.service';
+import { PastePreviewDialogComponent } from '../../../components/paste-preview-dialog/paste-preview-dialog.component';
+
+@Component({
+  selector: 'app-workspace',
+  standalone: true,
+  imports: [
+    CommonModule,
+    CollectionsComponent,
+    StorylineComponent,
+    BacklogComponent,
+    WorkspaceHeaderComponent,
+    TimelinePanelComponent,
+    MatButtonModule,
+    SplitComponent,
+    SplitAreaComponent,
+    SplitGutterDirective,
+    SplitGutterDragHandleDirective,
+  ],
+  templateUrl: './workspace.component.html',
+  styleUrls: ['./workspace.component.scss'],
+})
+export class WorkspaceComponent implements OnInit, OnDestroy {
+  // Panel settings - configurable
+  readonly panelSettings = DEFAULT_WORKSPACE_PANEL_SETTINGS;
+  // Panel IDs in order - easily extensible
+  readonly panelIds = ['backlog', 'collections', 'timeline', 'storyline'];
+
+  private addCardDialogRef: MatDialogRef<NewCardDialogComponent> | null = null;
+
+  private sidenavSubscription: Subscription | undefined;
+  private cardsSubscription: Subscription | undefined;
+  private routeParamsSubscription: Subscription | undefined;
+  private routerEventsSubscription: Subscription | undefined;
+
+  private deleteShortcut = 'Delete';
+  private snackBar = inject(MatSnackBar);
+
+  constructor(
+    private route: ActivatedRoute,
+    private router: Router,
+    public CardsService: CardsService,
+    public panelsService: WorkspacePanelsService,
+    private dialog: MatDialog,
+    private sidenavService: SidenavService,
+    private storylineService: StorylineService,
+    private cardDetailDialogService: CardDetailDialogService,
+    private attachmentService: AttachmentService,
+    private changingService: ChangingService,
+    private notificationService: NotificationService,
+    private keyboardShortcutService: KeyboardShortcutService,
+    private dragStateService: DragStateService,
+    private cardParserService: CardParserService
+  ) {}
+
+  /**
+   * Determine which panel should currently be the flexible (*) panel.
+   * In pixel mode, exactly one panel must have size='*'.
+   * - If the designated flexible panel is expanded, use it
+   * - If it's collapsed, the last expanded panel becomes flexible
+   */
+  private getFlexiblePanelId(): string {
+    const designatedFlexId = this.panelIds.find(id => this.panelSettings[id]?.isFlexible);
+    const state = this.panelsService.getState();
+
+    // If designated flexible panel is expanded, use it
+    if (designatedFlexId && !state[designatedFlexId]?.isCollapsed) return designatedFlexId;
+
+    // Otherwise, find the last expanded panel
+    const fallbackId = [...this.panelIds].reverse().find(id => !state[id]?.isCollapsed);
+    return fallbackId || this.panelIds[0];
+  }
+
+  // Get size for a panel
+  getPanelSize(panelId: string): SplitAreaSize {
+    // This panel is currently the flexible one
+    if (panelId === this.getFlexiblePanelId()) return '*';
+
+    const config = this.panelSettings[panelId];
+    if (!config) return 100;
+
+    const state = this.panelsService.getState()[panelId];
+    if (state?.isCollapsed) return config.collapsedSize;
+    return state?.size ?? (config.size as number);
+  }
+
+  // Get minSize for a panel - undefined for the * panel
+  getPanelMinSize(panelId: string): number | undefined {
+    // No min constraint for the flexible panel
+    if (panelId === this.getFlexiblePanelId()) return undefined;
+
+    const config = this.panelSettings[panelId];
+    if (!config) return undefined;
+
+    const state = this.panelsService.getState()[panelId];
+    return state?.isCollapsed ? config.collapsedSize : config.minSize;
+  }
+
+  // Get maxSize for a panel - undefined for the * panel
+  getPanelMaxSize(panelId: string): number | undefined {
+    // No max constraint for the flexible panel
+    if (panelId === this.getFlexiblePanelId()) return undefined;
+
+    const config = this.panelSettings[panelId];
+    if (!config) return undefined;
+
+    // Collapsed panels have a special max size
+    const state = this.panelsService.getState()[panelId];
+    return state?.isCollapsed ? config.collapsedSize : config.maxSize;
+  }
+
+  ngOnInit(): void {
+    // Get the workspace id from the route parameters
+    this.routeParamsSubscription = this.route.paramMap.subscribe(params => {
+      const workspaceId = params.get('workspaceId');
+      if (workspaceId) {
+        // Load workspace
+        this.loadWorkspace(workspaceId);
+        this.changingService.setWorkspaceId(workspaceId);
+        this.notificationService.setWorkspaceId(workspaceId);
+      }
+
+      // Get the card id from the route if available
+      const cardId = params.get('cardId');
+
+      if (cardId) this.handleCardIdFromRoute(cardId);
+      else this.cardDetailDialogService.closeCardDetailDialog();
+
+      // Register delete shortcut to delete grouped cards
+      this.keyboardShortcutService.registerShortcut(this.deleteShortcut, () =>
+        this.handleDeleteShortcut()
+      );
+    });
+
+    // Also subscribe to router events to catch navigation changes within the same component
+    this.routerEventsSubscription = this.router.events
+      .pipe(filter(event => event instanceof NavigationEnd))
+      .subscribe((event: NavigationEnd) => {
+        // Force re-evaluation of route parameters after navigation
+        setTimeout(() => {
+          const currentCardId = this.route.snapshot.paramMap.get('cardId');
+          if (currentCardId) this.handleCardIdFromRoute(currentCardId);
+          else this.cardDetailDialogService.closeCardDetailDialog();
+        }, 100);
+      });
+  }
+
+  ngOnDestroy(): void {
+    this.CardsService.destroy();
+    this.keyboardShortcutService.unregisterShortcut(this.deleteShortcut);
+    this.dragStateService.clearGroup();
+
+    if (this.sidenavSubscription) this.sidenavSubscription.unsubscribe();
+    if (this.cardsSubscription) this.cardsSubscription.unsubscribe();
+    if (this.routeParamsSubscription) this.routeParamsSubscription.unsubscribe();
+    if (this.routerEventsSubscription) this.routerEventsSubscription.unsubscribe();
+
+    // Clear workspace name when leaving
+    this.sidenavService.setWorkspaceName(null);
+
+    // Close and reset the changing panel when leaving the workspace
+    this.changingService.resetSteps();
+    this.changingService.closePanel();
+
+    // Clear notifications workspace when leaving
+    this.notificationService.setWorkspaceId(null);
+    this.notificationService.dismissAllNotifications();
+
+    // Close any open dialogs
+    this.cardDetailDialogService.closeCardDetailDialog();
+    if (this.addCardDialogRef) this.addCardDialogRef.close();
+  }
+
+  // Card detail dialog management
+  openCardDetailDialog(card: any): void {
+    this.cardDetailDialogService.openCardDetailDialog(
+      card,
+      this.CardsService,
+      this.storylineService
+    );
+  }
+
+  /**
+   * Load workspace with all cards and storylines in a single request
+   * This replaces the separate loading of cards and storylines
+   */
+  private loadWorkspace(workspaceId: string): void {
+    // Use the API service to fetch workspace with combined data
+    const apiService = this.CardsService['apiService'];
+    apiService
+      .getWorkspace(workspaceId)
+      .then((workspaceObservable: any) => {
+        workspaceObservable.subscribe((workspace: any) => {
+          // Initialize both services with the combined workspace data
+          this.CardsService.initializeFromWorkspace(workspace);
+          this.storylineService.initializeFromWorkspace(workspace, this.CardsService);
+        });
+      })
+      .catch(error => {
+        console.error('Error loading workspace:', error);
+        this.router.navigate(['']);
+      });
+  }
+
+  private handleCardIdFromRoute(cardId: string): void {
+    // Unsubscribe from previous cards subscription if it exists
+    if (this.cardsSubscription) {
+      this.cardsSubscription.unsubscribe();
+    }
+
+    // Always subscribe to cards observable to handle card loading and changes
+    this.cardsSubscription = this.CardsService.cards$.subscribe(cards => {
+      if (cards.length > 0) {
+        const card = this.CardsService.getCardById(cardId);
+
+        // Open the card detail dialog if a card is found
+        if (card) this.openCardDetailDialog(card);
+
+        // Unsubscribe after handling to avoid multiple openings
+        if (this.cardsSubscription) {
+          this.cardsSubscription.unsubscribe();
+          this.cardsSubscription = undefined;
+        }
+      }
+    });
+  }
+
+  // Panel collapse handling - using size-based collapse to keep header visible
+  // Ensures at least one panel stays expanded
+  onPanelCollapseChange(panelId: string, isCollapsed: boolean): void {
+    if (isCollapsed) {
+      // Check if this collapse would result in all panels being collapsed
+      const state = this.panelsService.getState();
+      const otherExpandedPanels = this.panelIds.filter(
+        id => id !== panelId && !state[id]?.isCollapsed
+      );
+
+      if (otherExpandedPanels.length === 0) {
+        // All other panels are already collapsed - open the next one
+        const currentIndex = this.panelIds.indexOf(panelId);
+        const nextIndex = (currentIndex + 1) % this.panelIds.length;
+        const nextPanelId = this.panelIds[nextIndex];
+
+        // Collapse current and expand next
+        this.panelsService.setCollapsed(panelId, true);
+        this.panelsService.setCollapsed(nextPanelId, false);
+        return;
+      }
+    }
+
+    this.panelsService.setCollapsed(panelId, isCollapsed);
+  }
+
+  // Handle angular-split dragEnd event to persist sizes
+  onDragEnd(event: SplitGutterInteractionEvent): void {
+    this.panelsService.updateSizes(event.sizes, this.panelIds);
+  }
+
+  // Card creation methods
+  openAddCardModal(content: string = ''): void {
+    if (this.addCardDialogRef && this.addCardDialogRef.getState() !== 2) {
+      // Dialog is already open (state 2 = CLOSED)
+      return;
+    }
+
+    this.addCardDialogRef = this.dialog.open(NewCardDialogComponent, {
+      data: { title: content },
+      width: '500px',
+    });
+
+    this.addCardDialogRef.afterClosed().subscribe(result => {
+      this.addCardDialogRef = null;
+      if (result) this.addCardWithAttachments(result);
+    });
+  }
+
+  addCard(newCard: CardCreation): void {
+    this.CardsService.addCard(newCard);
+  }
+
+  addCardWithAttachments(cardData: CardCreationWithAttachments): void {
+    const attachments = (cardData.attachments as PendingAttachment[]) || [];
+
+    // Create the basic card first using the existing service
+    const basicCard: CardCreation = {
+      title: cardData.title,
+      tags: cardData.tags,
+    };
+
+    // If there are no attachments, just create the card normally
+    if (attachments.length === 0) {
+      this.CardsService.addCard(basicCard);
+      return;
+    }
+
+    // For cards with attachments, use the callback version
+    this.CardsService.addCardWithCallback(basicCard, createdCard => {
+      // Upload each attachment
+      for (const attachment of attachments) {
+        this.attachmentService.uploadAttachment(createdCard._id, attachment.file).subscribe({
+          next: progress => {
+            if (progress.type === 'complete') {
+              console.log(`Attachment ${attachment.file.name} uploaded successfully`);
+            }
+          },
+          error: error => {
+            console.error(`Failed to upload ${attachment.file.name}:`, error);
+          },
+        });
+      }
+    });
+  }
+
+  handleCardCreation(cardData: { content?: string }): void {
+    this.openAddCardModal(cardData.content);
+  }
+
+  @HostListener('paste', ['$event'])
+  onPaste(event: ClipboardEvent) {
+    // Get clipboard content as text
+    const clipboardData = event.clipboardData;
+    const pastedText = clipboardData?.getData('text');
+
+    if (pastedText === null || pastedText === undefined || pastedText.trim() === '') return;
+
+    // Parse the pasted content
+    const parsedCards = this.cardParserService.parseContent(pastedText);
+
+    if (parsedCards.length === 0) return;
+
+    // If multiple cards, show preview dialog
+    const previewRef = this.dialog.open(PastePreviewDialogComponent, {
+      data: { cards: parsedCards },
+      width: '600px',
+    });
+  }
+
+  // Shortcuts
+  private handleDeleteShortcut(): void {
+    console.log('Delete shortcut triggered');
+    const groupedCardIds = this.dragStateService.getGroupedCardIds();
+
+    if (groupedCardIds.length === 0) return;
+
+    const dialogRef = this.dialog.open(ConfirmDialogComponent, {
+      data: {
+        title: 'Delete cards',
+        message: `Are you sure you want to delete ${groupedCardIds.length} selected card${
+          groupedCardIds.length > 1 ? 's' : ''
+        }?`,
+        confirmButtonText: 'Delete',
+        cancelButtonText: 'Cancel',
+      },
+    });
+
+    dialogRef.afterClosed().subscribe(async (confirmed: boolean) => {
+      if (confirmed) {
+        try {
+          await this.CardsService.deleteCards(groupedCardIds);
+          this.dragStateService.clearGroup();
+          this.snackBar.open(
+            `${groupedCardIds.length} card${
+              groupedCardIds.length > 1 ? 's' : ''
+            } deleted successfully`,
+            'Close',
+            {
+              duration: 3000,
+            }
+          );
+        } catch (error) {
+          console.error('Error deleting cards:', error);
+          this.snackBar.open('Failed to delete the cards', 'Close', {
+            duration: 3000,
+          });
+        }
+      }
+    });
+  }
+}

@@ -1,0 +1,145 @@
+import os
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from contextlib import asynccontextmanager
+from routes.cards import router as cards_api_router
+from routes.organizations import router as organizations_api_router
+from routes.workspaces import router as workspaces_api_router
+from routes.api_keys import router as api_keys_router
+from routes.websockets import router as websockets_api_router
+from routes.storylines import router as storylines_api_router
+from routes.attachments import router as attachments_api_router
+from routes.audit import router as audit_api_router
+from routes.admin import router as admin_api_router
+from routes.auth import router as auth_api_router
+from utils.config import setup_config
+from utils.auth import setup_keycloak
+from utils.database import connect_to_mongo, close_mongo_connection
+from utils.minio_client import connect_to_minio
+from utils.logging_config import setup_logging, get_logger
+from utils.scheduler import scheduler_service
+
+
+VERSION = "1.33.3"
+
+
+def build_server(
+    is_dev: bool = False,
+    prefix: str = "/api",
+    config_file: str = "config.ini",
+    serve_dist: bool = False,
+    openapi_url: str = "/openapi.json",
+) -> FastAPI:
+    # Display a welcome banner
+    print("\033[1;34m" + "=" * 50 + "\033[0m")
+    print("\033[1;36mStoryLines APP\033[0m \033[1;32mv" + VERSION + "\033[0m")
+    print("\033[1;34m" + "=" * 50 + "\033[0m")
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        # Setup the services
+        setup_config(config_file)
+
+        # Initialize logging
+        setup_logging()
+        logger = get_logger(__name__)
+
+        # Startup
+        logger.info("Starting application...")
+
+        setup_keycloak()
+        connect_to_minio()
+        await connect_to_mongo()
+
+        # Start the background scheduler
+        scheduler_service.start_scheduler()
+
+        logger.info("Application startup complete.")
+
+        # In production mode, check if dist folder exists and log its contents
+        if serve_dist and not os.path.exists("dist") and not os.path.exists("dist/index.html"):
+            logger.error("'dist' folder not found in production mode")
+            raise RuntimeError("'dist' folder not found in production mode")
+
+        logger.info("openapi_url: " + openapi_url)
+        logger.info("Application prefix: " + (prefix if len(prefix) > 0 else "None"))
+
+        yield
+
+        # Shutdown
+        logger.info("Shutting down application...")
+
+        # Stop the scheduler
+        scheduler_service.stop_scheduler()
+
+        await close_mongo_connection()
+        logger.info("Application shutdown complete.")
+
+    app = FastAPI(lifespan=lifespan, openapi_url=openapi_url)
+
+    # Set API version
+    app.version = VERSION
+
+    # Add CORS middleware
+    if is_dev:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=["*"],
+            allow_credentials=True,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
+
+    # Register routes
+    app.include_router(organizations_api_router, prefix=prefix)
+    app.include_router(workspaces_api_router, prefix=prefix)
+    app.include_router(cards_api_router, prefix=prefix)
+    app.include_router(storylines_api_router, prefix=prefix)
+    app.include_router(api_keys_router, prefix=prefix)
+    app.include_router(attachments_api_router, prefix=prefix)
+    app.include_router(audit_api_router, prefix=prefix)
+    app.include_router(admin_api_router, prefix=prefix)
+    app.include_router(auth_api_router, prefix=prefix)
+    app.include_router(websockets_api_router, prefix="/ws")
+
+    # Add tags description
+    app.openapi_tags = [
+        {"name": "Organizations"},
+        {"name": "Cards"},
+        {"name": "Storylines"},
+        {"name": "Collections"},
+        {"name": "Attachments"},
+        {"name": "Audit"},
+        {"name": "Auth"},
+        {"name": "Admin"},
+        {"name": "API Keys"},
+        {
+            "name": "API Key Access",
+            "description": "Endpoints that support API key authentication.",
+        },
+    ]
+
+    # Serve the frontend dist folder if requested
+    if serve_dist:
+        # Root route first
+        @app.get("/")
+        async def serve_root():
+            return FileResponse(path="dist/index.html", media_type="text/html")
+
+        # Catch-all route for SPA
+        @app.get("/{full_path:path}")
+        async def serve_spa(request: Request, full_path: str):
+            # API routes should return 404
+            if full_path.startswith("api/") or full_path.startswith("ws/"):
+                return {"detail": "Not Found"}
+
+            # Serve static files from dist
+            static_file_path = os.path.join("dist", full_path)
+            if os.path.isfile(static_file_path):
+                return FileResponse(static_file_path)
+
+            # Serve index.html for any other route
+            return FileResponse("dist/index.html")
+
+    return app

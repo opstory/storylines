@@ -1,0 +1,226 @@
+import { Component, Input, Output, EventEmitter, inject, ViewChild } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { SharedMaterialModule } from '../../../shared/shared-material.module';
+import { Card } from '../../../models/card';
+import { Collection } from '../../../models/organizations';
+import { Storyline } from '../../../models/storyline';
+import { MatMenu } from '@angular/material/menu';
+import { Observable } from 'rxjs';
+import { StorylineBadgeComponent } from '../storyline-badge/storyline-badge.component';
+
+export interface CardMenuAction {
+  editCard?: () => void;
+  copyContent: () => void;
+  copyUrl?: () => void;
+  toggleReminder?: (event: MouseEvent) => void;
+  toggleHighPriority?: () => void;
+  toggleOnGoing?: () => void;
+  toggleUnread?: () => void;
+  toggleSticky?: () => void;
+  editStorylines?: () => void;
+  editCollection?: () => void;
+  deleteCard: () => void;
+}
+
+@Component({
+  selector: 'app-card-menu',
+  standalone: true,
+  imports: [CommonModule, SharedMaterialModule, StorylineBadgeComponent],
+  template: `
+    <mat-menu #menu="matMenu" [hasBackdrop]="true" xPosition="after" yPosition="below">
+      <!-- Edit card (only shown when not in modal) -->
+      <button mat-menu-item (click)="actions.editCard!()" *ngIf="actions.editCard && !isInModal">
+        <mat-icon>open_in_new</mat-icon>
+        <span>{{ 'cards.menu.openCard' | translate }}</span>
+      </button>
+
+      <!-- Copy content -->
+      <button mat-menu-item (click)="actions.copyContent()">
+        <mat-icon>content_copy</mat-icon>
+        <span>{{ 'cards.menu.copyContent' | translate }}</span>
+        <span class="keyboard-shortcut" *ngIf="showKeyboardShortcuts">[Ctrl+C]</span>
+      </button>
+
+      <!-- Copy URL -->
+      <button mat-menu-item (click)="actions.copyUrl!()" *ngIf="actions.copyUrl">
+        <mat-icon>link</mat-icon>
+        <span>{{ 'cards.menu.copyUrl' | translate }}</span>
+      </button>
+
+      <!-- Notifications -->
+      <button
+        mat-menu-item
+        (click)="actions.toggleReminder!($event)"
+        *ngIf="actions.toggleReminder"
+      >
+        <mat-icon>{{ card.hasActiveReminder() ? 'notifications_off' : 'notifications' }}</mat-icon>
+        <span>{{
+          (card.hasActiveReminder() ? 'cards.menu.removeReminder' : 'cards.menu.addReminder')
+            | translate
+        }}</span>
+      </button>
+
+      <!-- High Priority -->
+      <button
+        mat-menu-item
+        (click)="actions.toggleHighPriority!()"
+        *ngIf="actions.toggleHighPriority"
+      >
+        <mat-icon>priority_high</mat-icon>
+        <span>{{
+          (card.high_priority ? 'cards.menu.removePriority' : 'cards.menu.addPriority') | translate
+        }}</span>
+      </button>
+
+      <!-- Ongoing -->
+      <button mat-menu-item (click)="actions.toggleOnGoing!()" *ngIf="actions.toggleOnGoing">
+        <mat-icon *ngIf="!card.on_going">play_circle</mat-icon>
+        <mat-icon *ngIf="card.on_going">check_circle</mat-icon>
+        <span>{{
+          (card.on_going ? 'cards.menu.markDone' : 'cards.menu.markOngoing') | translate
+        }}</span>
+      </button>
+
+      <!-- Mark as Unread -->
+      <button mat-menu-item (click)="actions.toggleUnread!()" *ngIf="actions.toggleUnread">
+        <mat-icon>{{ card.is_unread ? 'drafts' : 'mail' }}</mat-icon>
+        <span>{{
+          (card.is_unread ? 'cards.menu.markRead' : 'cards.menu.markUnread') | translate
+        }}</span>
+      </button>
+
+      <!-- Sticky -->
+      <button mat-menu-item (click)="actions.toggleSticky!()" *ngIf="actions.toggleSticky">
+        <mat-icon>push_pin</mat-icon>
+        <span>{{ (card.is_sticky ? 'cards.menu.unpin' : 'cards.menu.pin') | translate }}</span>
+      </button>
+
+      <!-- Edit Collection -->
+      <mat-divider></mat-divider>
+      <button mat-menu-item [matMenuTriggerFor]="collectionMenu" *ngIf="actions.editCollection">
+        <mat-icon>category</mat-icon>
+        <span>{{ 'cards.menu.assignCollection' | translate }}</span>
+      </button>
+
+      <!-- Edit Storylines -->
+      <button mat-menu-item [matMenuTriggerFor]="storylineMenu" *ngIf="actions.editStorylines">
+        <mat-icon>timeline</mat-icon>
+        <span>{{ 'cards.menu.assignStoryline' | translate }}</span>
+      </button>
+
+      <!-- Delete card -->
+      <mat-divider></mat-divider>
+      <button mat-menu-item (click)="actions.deleteCard()" [disabled]="isDeleting">
+        <mat-icon>delete</mat-icon>
+        <span>{{ 'cards.menu.deleteCard' | translate }}</span>
+        <span class="keyboard-shortcut" *ngIf="showKeyboardShortcuts">[Del]</span>
+      </button>
+    </mat-menu>
+
+    <!-- Collection selection submenu -->
+    <mat-menu #collectionMenu="matMenu">
+      <button mat-menu-item (click)="selectCollection(null)" *ngIf="(collections$ | async)?.length">
+        <span>{{ 'cards.menu.noCollection' | translate }}</span>
+      </button>
+      <mat-divider *ngIf="(collections$ | async)?.length"></mat-divider>
+      <button
+        mat-menu-item
+        *ngFor="let collection of collections$ | async"
+        (click)="selectCollection(collection._id)"
+      >
+        <mat-icon *ngIf="card.collection_id === collection._id">check</mat-icon>
+        <mat-icon *ngIf="card.collection_id !== collection._id" class="invisible-icon"></mat-icon>
+        <span>{{ collection.name }}</span>
+      </button>
+      <div *ngIf="!(collections$ | async)?.length" class="empty-message">
+        <span>{{ 'cards.menu.noCollectionAvailable' | translate }}</span>
+      </div>
+    </mat-menu>
+
+    <!-- Storyline selection submenu -->
+    <mat-menu #storylineMenu="matMenu">
+      <button
+        mat-menu-item
+        (click)="deselectAllStorylines(); $event.stopPropagation()"
+        *ngIf="(storylines$ | async)?.length"
+      >
+        <span>{{ 'cards.menu.noStoryline' | translate }}</span>
+      </button>
+      <mat-divider *ngIf="(storylines$ | async)?.length"></mat-divider>
+      <button
+        mat-menu-item
+        *ngFor="let storyline of storylines$ | async"
+        (click)="selectStoryline(storyline.id); $event.stopPropagation()"
+      >
+        <mat-icon *ngIf="isStorylineSelected(storyline.id)">check_box</mat-icon>
+        <mat-icon *ngIf="!isStorylineSelected(storyline.id)">check_box_outline_blank</mat-icon>
+        <app-storyline-badge [storyline]="storyline" /> - {{ storyline.name }}
+      </button>
+      <div *ngIf="!(storylines$ | async)?.length" class="empty-message">
+        <span>{{ 'cards.menu.noStorylineAvailable' | translate }}</span>
+      </div>
+    </mat-menu>
+  `,
+  styles: [
+    `
+      .invisible-icon {
+        visibility: hidden;
+      }
+      .empty-message {
+        padding: 16px;
+        color: var(--mat-sys-on-surface);
+      }
+      .keyboard-shortcut {
+        margin-left: auto;
+        padding-left: 16px;
+        font-size: 0.8em;
+        color: var(--mat-sys-on-surface-variant);
+        font-family: monospace;
+        font-weight: 500;
+      }
+    `,
+  ],
+})
+export class CardMenuComponent {
+  @Input() card!: Card;
+  @Input() actions!: CardMenuAction;
+  @Input() isDeleting: boolean = false;
+  @Input() showKeyboardShortcuts: boolean = false;
+  @Input() isInModal: boolean = false;
+  @Input() collections$!: Observable<Collection[]>;
+  @Input() storylines$!: Observable<Storyline[]>;
+  @Input() cardStorylines$!: Observable<Storyline[]>;
+
+  @ViewChild('menu', { static: true }) menu!: MatMenu;
+  @ViewChild('storylineMenu', { static: true }) storylineMenu!: MatMenu;
+  @Output() collectionSelected = new EventEmitter<string | null>();
+  @Output() storylineSelected = new EventEmitter<string>();
+  @Output() unselectAllStorylines = new EventEmitter<void>();
+
+  cardStorylineIds: Set<string> = new Set();
+
+  ngOnInit(): void {
+    // Subscribe to card storylines to track which ones it belongs to
+    if (this.cardStorylines$) {
+      this.cardStorylines$.subscribe((storylines: Storyline[]) => {
+        this.cardStorylineIds = new Set(storylines.map(s => s.id));
+      });
+    }
+  }
+
+  selectCollection(collectionId: string | null): void {
+    this.collectionSelected.emit(collectionId);
+  }
+
+  selectStoryline(storylineId: string): void {
+    this.storylineSelected.emit(storylineId);
+  }
+
+  deselectAllStorylines(): void {
+    this.unselectAllStorylines.emit();
+  }
+
+  isStorylineSelected(storylineId: string): boolean {
+    return this.cardStorylineIds.has(storylineId);
+  }
+}

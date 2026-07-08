@@ -1,0 +1,65 @@
+# See https://docs.github.com/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
+
+# Sonarqube
+.scannerwork/
+
+# Pytest
+.pytest_cache/
+
+# Compiled output
+dist/
+/tmp
+/out-tsc
+/bazel-out
+
+# Node
+node_modules/
+npm-debug.log
+yarn-error.log
+
+# Python
+venv/
+.venv/
+.env/
+.env
+__pycache__/
+config.ini
+config_dev.ini
+/setup.cfg
+
+# Dashboard
+frontend/mat_vs_rte_counter.py
+frontend/.angular/cache
+
+# IDEs and editors
+.idea/
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+.continue/
+.github/instructions/
+
+# Visual Studio Code
+.vscode/
+
+# Miscellaneous
+.sass-cache/
+/connect.lock
+/coverage
+/libpeerconnection.log
+testem.log
+/typings
+
+# System files
+.DS_Store
+Thumbs.db
+
+# Livrables
+storylines_local_setup/
+
+# Docusaurus
+.docusaurus
+documentation/build/

@@ -1,0 +1,7 @@
+organizations:
+  - name: French Control Centers
+    workspaces:
+      - Control Center FR North
+      - Control Center FR South
+      - Control Center FR East
+      - Control Center FR West

@@ -1,0 +1,86 @@
+<div class="workspaceContainer">
+  <h1 *ngIf="loading"></h1>
+  <h1 *ngIf="!loading && userOrganizationName">{{ userOrganizationName }}</h1>
+
+  <app-error-message [errorMessage]="errorMessage" (refreshClick)="loadOrganization()" />
+
+  <!-- No Organization Assigned Message -->
+  <div class="no-organization-message" *ngIf="noOrganizationAssigned && !loading">
+    <mat-card>
+      <mat-card-content>
+        <p>{{ 'workspaces.noOrganizationTitle' | translate }}</p>
+        <p>{{ 'workspaces.noOrganizationMessage' | translate }}</p>
+        <button mat-raised-button color="primary" (click)="refreshOrganization()">
+          <mat-icon>refresh</mat-icon>
+          {{ 'common.refresh' | translate }}
+        </button>
+      </mat-card-content>
+    </mat-card>
+  </div>
+
+  <!-- Preferred workspace not found warning -->
+  <div class="no-organization-message" *ngIf="preferredWorkspaceNotFound && !loading">
+    <mat-card>
+      <mat-card-content>
+        <div style="display: flex; align-items: start; gap: 12px">
+          <mat-icon style="color: var(--mat-sys-warning); flex-shrink: 0">warning</mat-icon>
+          <div>
+            <p style="margin: 0 0 8px 0; font-weight: 500">
+              {{ 'workspaces.defaultUnavailableTitle' | translate }}
+            </p>
+            <p style="margin: 0 0 12px 0; color: var(--mat-sys-on-surface-variant)">
+              {{ 'workspaces.defaultUnavailableMessage' | translate }}
+            </p>
+            <button mat-raised-button color="primary" [routerLink]="['/settings']">
+              <mat-icon>edit</mat-icon>
+              {{ 'workspaces.editSettings' | translate }}
+            </button>
+          </div>
+        </div>
+      </mat-card-content>
+    </mat-card>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading" *ngIf="loading">
+    <mat-spinner diameter="50"></mat-spinner>
+  </div>
+
+  <table
+    mat-table
+    [dataSource]="workspaces"
+    class="mat-elevation-z8"
+    *ngIf="workspaces && workspaces.length > 0"
+  >
+    <!-- Header Row -->
+    <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+    <!-- Data Row -->
+    <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+
+    <!-- Name Column -->
+    <ng-container matColumnDef="name">
+      <th mat-header-cell *matHeaderCellDef>{{ 'workspaces.zones' | translate }}</th>
+      <td mat-cell *matCellDef="let workspace">
+        <a
+          [routerLink]="['/workspaces', workspace._id]"
+          [ngClass]="
+            'workspace-link' +
+            (workspace._id === userPreferredWorkspaceId ? ' default-workspace' : '')
+          "
+          [title]="workspace.name"
+        >
+          <mat-icon class="workspace-icon">workspaces</mat-icon>
+          {{ workspace.name }}
+          <app-counter *ngIf="workspace.nb_cards" [count]="workspace.nb_cards" />
+          <mat-icon
+            *ngIf="workspace._id === userPreferredWorkspaceId"
+            class="default-workspace-icon"
+            [matTooltip]="'workspaces.defaultWorkspace' | translate"
+          >
+            star
+          </mat-icon>
+        </a>
+      </td>
+    </ng-container>
+  </table>
+</div>

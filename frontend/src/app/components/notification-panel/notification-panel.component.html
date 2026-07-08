@@ -1,0 +1,199 @@
+<div class="notification-panel">
+  <div class="panel-header">
+    <mat-icon>schedule</mat-icon>
+    <h3>{{ 'notificationPanel.title' | translate }}</h3>
+    <button
+      mat-icon-button
+      [matTooltip]="'notificationPanel.refresh' | translate"
+      (click)="refreshReminders()"
+    >
+      <mat-icon>refresh</mat-icon>
+    </button>
+    <button mat-icon-button (click)="closePanel()">
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+
+  <div class="panel-content">
+    <!-- Notification status warnings -->
+    <div *ngIf="!notificationsEnabled" class="notification-status-warning">
+      <mat-icon>notifications_off</mat-icon>
+      <div class="status-text">
+        <span>{{ 'settings.notifications.disabled' | translate }}</span>
+        <button mat-button color="primary" (click)="goToSettings()">
+          {{ 'settings.notifications.grantPermission' | translate }}
+        </button>
+      </div>
+    </div>
+    <div
+      *ngIf="notificationsEnabled && notificationPermissionStatus === 'denied'"
+      class="notification-status-warning"
+    >
+      <mat-icon>block</mat-icon>
+      <div class="status-text">
+        <span>{{ 'settings.notifications.permissionDeniedDescription' | translate }}</span>
+        <button mat-button color="primary" (click)="goToSettings()">
+          {{ 'header.settings' | translate }}
+        </button>
+      </div>
+    </div>
+    <div
+      *ngIf="notificationsEnabled && notificationPermissionStatus === 'default'"
+      class="notification-status-info"
+    >
+      <mat-icon>info</mat-icon>
+      <div class="status-text">
+        <span>{{ 'settings.notifications.permissionDefaultDescription' | translate }}</span>
+        <button mat-button color="primary" (click)="goToSettings()">
+          {{ 'header.settings' | translate }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Loading state -->
+    <div *ngIf="isLoading" class="loading">
+      <mat-spinner diameter="24"></mat-spinner>
+      <span>{{ 'notificationPanel.loading' | translate }}</span>
+    </div>
+
+    <!-- Empty state -->
+    <div
+      *ngIf="
+        !isLoading &&
+        upcomingReminders.length === 0 &&
+        toConsiderReminders.length === 0 &&
+        passedReminders.length === 0
+      "
+      class="empty-state"
+    >
+      <mat-icon>schedule</mat-icon>
+      <p>{{ 'notificationPanel.empty' | translate }}</p>
+    </div>
+
+    <!-- To Consider Reminders list -->
+    <div *ngIf="!isLoading && toConsiderReminders.length > 0" class="reminders-section">
+      <h4 class="section-title">{{ 'notificationPanel.toConsider' | translate }}</h4>
+      <div class="reminders-list to-consider">
+        <div
+          *ngFor="let card of toConsiderReminders"
+          class="reminder-item to-consider"
+          (click)="openCard(card)"
+        >
+          <div class="reminder-content">
+            <div class="card-title">{{ card.title }}</div>
+            <!-- <div class="card-workspace">{{ card.workspace_name }}</div> -->
+            <div class="reminder-time">
+              <mat-icon class="time-icon">schedule</mat-icon>
+              <span class="time-text">{{ formatReminderTime(card) }}</span>
+              <span class="datetime-text">{{ card.reminder_date | date: 'dd/MM/yy, HH:mm' }}</span>
+            </div>
+          </div>
+          <div class="reminder-actions">
+            <button
+              mat-button="outlined"
+              class="snooze-button"
+              [matTooltip]="
+                'notificationPanel.snoozeTooltip' | translate: { minutes: getSnoozeDuration() }
+              "
+              (click)="snoozeReminder(card, $event)"
+            >
+              <mat-icon>loop</mat-icon>
+              {{ getSnoozeDuration() }}min
+            </button>
+            <button
+              mat-button="outlined"
+              class="consider-button"
+              [matTooltip]="'notificationPanel.markConsidered' | translate"
+              (click)="considerReminder(card, $event)"
+            >
+              <mat-icon>task_alt</mat-icon>
+              {{ 'notificationPanel.read' | translate }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Upcoming Reminders list -->
+    <div *ngIf="!isLoading && upcomingReminders.length > 0" class="reminders-section">
+      <h4 class="section-title">{{ 'notificationPanel.upcoming' | translate }}</h4>
+      <div class="reminders-list">
+        <div *ngFor="let card of upcomingReminders" class="reminder-item" (click)="openCard(card)">
+          <div class="reminder-content">
+            <div class="card-title">{{ card.title }}</div>
+            <!-- <div class="card-workspace">{{ card.workspace_name }}</div> -->
+            <div class="reminder-time">
+              <mat-icon class="time-icon">schedule</mat-icon>
+              <span class="time-text">{{ formatReminderTime(card) }}</span>
+              <span class="datetime-text">{{ card.reminder_date | date: 'dd/MM/yy, HH:mm' }}</span>
+            </div>
+          </div>
+          <div class="reminder-actions">
+            <button
+              mat-button="outlined"
+              class="snooze-button"
+              [matTooltip]="'notificationPanel.addDelay' | translate"
+              (click)="snoozeReminder(card, $event)"
+            >
+              <mat-icon>alarm_add</mat-icon>
+              {{ getSnoozeDuration() }}min
+            </button>
+            <button
+              mat-button="outlined"
+              class="remove-button"
+              [matTooltip]="'reminders.acknowledge' | translate"
+              (click)="considerReminder(card, $event)"
+            >
+              <mat-icon>task_alt</mat-icon>
+              {{ 'notificationPanel.read' | translate }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Passed Reminders list -->
+    <div *ngIf="!isLoading && passedReminders.length > 0" class="reminders-section">
+      <h4 class="section-title">{{ 'notificationPanel.past' | translate }}</h4>
+      <div class="reminders-list passed">
+        <div
+          *ngFor="let card of passedReminders"
+          class="reminder-item passed"
+          (click)="openCard(card)"
+        >
+          <div class="reminder-content">
+            <div class="card-title">{{ card.title }}</div>
+            <div class="card-workspace">{{ card.workspace_name }}</div>
+            <div class="reminder-time">
+              <mat-icon class="time-icon">schedule</mat-icon>
+              <span class="time-text passed">{{ formatReminderTime(card) }}</span>
+              <span class="datetime-text">{{ card.reminder_date | date: 'dd/MM/yy, HH:mm' }}</span>
+            </div>
+          </div>
+          <div class="reminder-actions">
+            <button
+              mat-button="outlined"
+              class="snooze-button"
+              [matTooltip]="
+                'notificationPanel.snoozeTooltip' | translate: { minutes: getSnoozeDuration() }
+              "
+              (click)="snoozeReminder(card, $event)"
+            >
+              <mat-icon>loop</mat-icon>
+              {{ getSnoozeDuration() }}min
+            </button>
+            <button
+              mat-button="outlined"
+              class="remove-button"
+              [matTooltip]="'notificationPanel.removeReminder' | translate"
+              (click)="removeReminder(card, $event)"
+            >
+              <mat-icon>notifications_off</mat-icon>
+              Supp
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

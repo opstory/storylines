@@ -1,0 +1,341 @@
+import { SharedMaterialModule } from '../../../../shared/shared-material.module';
+import {
+  Component,
+  Output,
+  EventEmitter,
+  inject,
+  ViewChildren,
+  QueryList,
+  AfterViewInit,
+  ElementRef,
+  OnDestroy,
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { Observable, map, combineLatest, BehaviorSubject, Subscription } from 'rxjs';
+import { take } from 'rxjs/operators';
+import { CardsService } from '../../../../services/cards.service';
+import { Card } from '../../../../models/card';
+import { CardComponent } from '../../../../components/card/card.component';
+import { BacklogFilterComponent } from './backlog-filter/backlog-filter.component';
+import { BacklogFilterService } from '../../../../services/backlog-filter.service';
+import { NewCardDialogComponent } from '../new-card-dialog/new-card-dialog.component';
+import { DeletedCardsDialogComponent } from './deleted-cards-dialog/deleted-cards-dialog.component';
+import { BacklogFilter, defaultBacklogFilter } from '../../../../models/backlog-filter';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { CollapsiblePanelComponent } from '../../../../components/collapsible-panel/collapsible-panel.component';
+import { CardHoverService } from '../../../../services/card-hover.service';
+import { WorkspacePanelsService } from '../../../../services/resizable-panels.service';
+import { KeyboardNavigationService } from '../../../../services/keyboard-navigation.service';
+import { StorylineService } from '../../../../services/storyline.service';
+import { KeyboardShortcutService } from '../../../../services/keyboard-shortcut.service';
+import { CardDetailDialogService } from '../../../../services/card-detail-dialog.service';
+import { DragStateService } from '../../../../services/drag-state.service';
+import { CardContentFormatterService } from '../../../../services/card-content-formatter.service';
+import { IconButtonComponent as RteIconButtonComponent } from '@design-system-rte/angular';
+
+@Component({
+  selector: 'app-backlog',
+  imports: [
+    SharedMaterialModule,
+    CommonModule,
+    CardComponent,
+    BacklogFilterComponent,
+    CollapsiblePanelComponent,
+    RteIconButtonComponent,
+  ],
+  templateUrl: './backlog.component.html',
+  styleUrl: './backlog.component.scss',
+})
+export class BacklogComponent implements AfterViewInit, OnDestroy {
+  @ViewChildren('cardItem', { read: ElementRef }) cardElements!: QueryList<ElementRef>;
+
+  allCards$: Observable<Card[]>;
+  filteredCards$: Observable<Card[]>;
+  loading = true;
+  panelCollapsed = false;
+  hoverEnabled = false;
+  selectedCardId$: Observable<string | null>;
+  isNavigationActive$: Observable<boolean>;
+  private addCardDialogRef: MatDialogRef<NewCardDialogComponent> | null = null;
+  private deletedCardsDialogRef: MatDialogRef<DeletedCardsDialogComponent> | null = null;
+
+  // Filter state
+  private filterSubject = new BehaviorSubject<BacklogFilter>(defaultBacklogFilter);
+  currentFilter$ = this.filterSubject.asObservable();
+
+  // Event emitters
+  @Output() createCard = new EventEmitter<{
+    content?: string;
+  }>();
+  @Output() collapseChange = new EventEmitter<boolean>();
+
+  private cardHoverService = inject(CardHoverService);
+  private keyboardNavigationService = inject(KeyboardNavigationService);
+  private storylineService = inject(StorylineService);
+  private keyboardShortcutService = inject(KeyboardShortcutService);
+  private cardDetailDialogService = inject(CardDetailDialogService);
+  private dragStateService = inject(DragStateService);
+  private cardContentFormatterService = inject(CardContentFormatterService);
+  private panelsService = inject(WorkspacePanelsService);
+  private panelStateSubscription?: Subscription;
+
+  constructor(
+    private cardsService: CardsService,
+    private filterService: BacklogFilterService,
+    private dialog: MatDialog
+  ) {
+    // Get all cards from the service
+    this.allCards$ = this.cardsService.getBacklogCards();
+
+    // Get selected card ID and navigation state from keyboard service
+    this.selectedCardId$ = this.keyboardNavigationService.selectedCardId$;
+    this.isNavigationActive$ = this.keyboardNavigationService.isNavigationActive$;
+
+    // Combine cards with current filter to get filtered results
+    this.filteredCards$ = combineLatest([this.allCards$, this.currentFilter$]).pipe(
+      map(([cards, filter]) => this.filterService.filterCards(cards, filter))
+    );
+
+    // Update keyboard navigation service with current cards
+    this.filteredCards$.subscribe(cards => {
+      this.keyboardNavigationService.setCurrentCards(cards);
+    });
+
+    // Subscribe to loading state
+    this.allCards$.subscribe({
+      next: () => {
+        // Only set loading to false if we have a workspaceId set
+        // This prevents the initial empty array emission from stopping the loading state
+        if (this.cardsService.workspaceId) this.loading = false;
+      },
+      error: () => {
+        this.loading = false;
+      },
+    });
+  }
+
+  ngAfterViewInit(): void {
+    // Subscribe to panel state changes
+    this.panelStateSubscription = this.panelsService.panelState$.subscribe(state => {
+      const panelState = state['backlog'];
+      if (panelState && this.panelCollapsed !== panelState.isCollapsed)
+        this.panelCollapsed = panelState.isCollapsed;
+    });
+
+    // Scroll to selected card when it changes
+    this.selectedCardId$.subscribe(selectedId => {
+      if (selectedId) {
+        setTimeout(() => {
+          this.scrollToSelectedCard(selectedId);
+        }, 0);
+      }
+    });
+
+    // Register keyboard shortcuts
+    this.registerKeyboardShortcuts();
+  }
+
+  ngOnDestroy(): void {
+    // Unregister all keyboard shortcuts
+    this.unregisterKeyboardShortcuts();
+    this.panelStateSubscription?.unsubscribe();
+  }
+
+  private registerKeyboardShortcuts(): void {
+    // Arrow Down - Select first card or move to next
+    this.keyboardShortcutService.registerShortcut('down', (event: KeyboardEvent) => {
+      if (this.isDialogOpen()) return;
+      if (!this.keyboardNavigationService.getSelectedCardId()) {
+        this.keyboardNavigationService.selectFirstCard();
+      } else {
+        this.keyboardNavigationService.selectNextCard();
+      }
+    });
+
+    // Arrow Up - Move to previous card
+    this.keyboardShortcutService.registerShortcut('up', (event: KeyboardEvent) => {
+      if (this.isDialogOpen()) return;
+      this.keyboardNavigationService.selectPreviousCard();
+    });
+
+    // Escape - Clear selection and groups
+    this.keyboardShortcutService.registerShortcut('esc', (event: KeyboardEvent) => {
+      if (this.isDialogOpen()) return;
+      this.keyboardNavigationService.clearSelection();
+      this.dragStateService.clearGroup();
+    });
+
+    // Enter - Open selected card details
+    this.keyboardShortcutService.registerShortcut('enter', (event: KeyboardEvent) => {
+      if (this.isDialogOpen()) return;
+      const selectedCard = this.keyboardNavigationService.getSelectedCard();
+      if (selectedCard) {
+        this.openCardDetailsForCard(selectedCard);
+      }
+    });
+
+    // Delete - Delete selected card
+    this.keyboardShortcutService.registerShortcut('del', (event: KeyboardEvent) => {
+      if (this.isDialogOpen()) return;
+      const cardToDelete = this.keyboardNavigationService.getSelectedCard();
+      if (cardToDelete) {
+        this.deleteCardKeyboard(cardToDelete);
+      }
+    });
+
+    // Shift + 0-9 - Assign to storyline by index
+    for (let i = 0; i <= 9; i++) {
+      this.keyboardShortcutService.registerShortcut(`shift+${i}`, (event: KeyboardEvent) => {
+        if (this.isDialogOpen()) return;
+        const selectedCard = this.keyboardNavigationService.getSelectedCard();
+        if (selectedCard) {
+          const index = parseInt(event.key, 10);
+          this.assignCardToStorylineByIndex(selectedCard, index);
+        }
+      });
+    }
+
+    // Ctrl+C - Copy selected card(s) content
+    this.keyboardShortcutService.registerShortcut('ctrl+c', async (event: KeyboardEvent) => {
+      if (this.isDialogOpen()) return;
+      const selectedCardsIds = this.dragStateService.getGroupedCardIds();
+      const cards = this.cardsService.getCardsByIds(selectedCardsIds);
+      if (cards.length > 0) this.cardContentFormatterService.copyMultipleCards(cards);
+    });
+  }
+
+  private unregisterKeyboardShortcuts(): void {
+    this.keyboardShortcutService.unregisterShortcut('down');
+    this.keyboardShortcutService.unregisterShortcut('up');
+    this.keyboardShortcutService.unregisterShortcut('esc');
+    this.keyboardShortcutService.unregisterShortcut('enter');
+    this.keyboardShortcutService.unregisterShortcut('del');
+    this.keyboardShortcutService.unregisterShortcut('ctrl+c');
+    for (let i = 0; i <= 9; i++) {
+      this.keyboardShortcutService.unregisterShortcut(`shift+${i}`);
+    }
+  }
+
+  private isDialogOpen(): boolean {
+    return (
+      (this.addCardDialogRef !== null && this.addCardDialogRef.getState() !== 2) ||
+      (this.deletedCardsDialogRef !== null && this.deletedCardsDialogRef.getState() !== 2)
+    );
+  }
+
+  // TrackBy function to prevent unnecessary re-rendering of cards
+  trackByCardId(index: number, card: Card): string {
+    return card._id;
+  }
+
+  // Separate sticky and regular cards
+  getStickyCards(cards: Card[]): Card[] {
+    return cards.filter(card => card.is_sticky);
+  }
+
+  getRegularCards(cards: Card[]): Card[] {
+    return cards.filter(card => !card.is_sticky);
+  }
+
+  // Filter handling
+  onFilterChange(filter: BacklogFilter): void {
+    this.filterSubject.next(filter);
+  }
+
+  // Get current cards for filter component
+  getCurrentCards(): Observable<Card[]> {
+    return this.allCards$;
+  }
+
+  // Controls
+  openAddCardModal(content: string = ''): void {
+    if (this.addCardDialogRef && this.addCardDialogRef.getState() !== 2) {
+      // Dialog is already open (state 2 = CLOSED)
+      return;
+    }
+
+    this.addCardDialogRef = this.dialog.open(NewCardDialogComponent, {
+      data: { title: content },
+      width: '500px',
+    });
+
+    this.addCardDialogRef.afterClosed().subscribe(result => {
+      this.addCardDialogRef = null;
+      if (result) this.cardsService.addCard(result);
+    });
+  }
+
+  onCollapseChanged(event: boolean) {
+    this.collapseChange.emit(event);
+    this.panelCollapsed = event;
+  }
+
+  openDeletedCardsModal(): void {
+    if (this.deletedCardsDialogRef && this.deletedCardsDialogRef.getState() !== 2) return;
+
+    this.deletedCardsDialogRef = this.dialog.open(DeletedCardsDialogComponent, {
+      width: '700px',
+      maxWidth: '90vw',
+      maxHeight: '80vh',
+      data: { cardsService: this.cardsService },
+    });
+
+    this.deletedCardsDialogRef.afterClosed().subscribe(result => {
+      this.deletedCardsDialogRef = null;
+    });
+  }
+
+  toggleHoverEffect(): void {
+    this.cardHoverService.toggleHoverEffect();
+    this.hoverEnabled = this.cardHoverService.isHoverEnabled();
+  }
+
+  private scrollToSelectedCard(cardId: string): void {
+    const element = document.getElementById(`card-${cardId}`);
+
+    if (element) {
+      element.scrollIntoView({
+        behavior: 'smooth',
+        block: 'nearest',
+        inline: 'nearest',
+      });
+    }
+  }
+
+  private openCardDetailsForCard(card: Card): void {
+    this.cardDetailDialogService.openCardDetailDialog(
+      card,
+      this.cardsService,
+      this.storylineService
+    );
+  }
+
+  private deleteCardKeyboard(card: Card): void {
+    this.keyboardNavigationService.selectNextCard();
+    this.cardsService.deleteCard(card._id);
+  }
+
+  private assignCardToStorylineByIndex(card: Card, index: number): void {
+    // Get all available storylines and toggle the card in the one at the given index
+    this.storylineService
+      .getAllStorylines()
+      .pipe(take(1))
+      .subscribe(storylines => {
+        if (index > 0 && index <= storylines.length) {
+          const storylineId = storylines[index - 1].id;
+          const storyline = storylines[index - 1];
+
+          // Check if card is already in this storyline
+          const isInStoryline = storyline.cards.some(c => c._id === card._id);
+
+          if (isInStoryline) {
+            // Remove card from storyline
+            this.storylineService.removeCardFromStoryline(storylineId, card._id);
+          } else {
+            // Add card to storyline
+            this.storylineService.addCardToStoryline(storylineId, card, this.cardsService);
+          }
+        }
+      });
+  }
+}

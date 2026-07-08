@@ -1,0 +1,233 @@
+---
+sidebar_position: 3
+---
+
+# Release process
+
+## Version numbers
+
+We work with three types of versions:
+
+* X.Y.Z.RELEASE versions are stable versions
+* X.Y.Z-RC.RELEASE versions are release candidates for the next stable version
+* SNAPSHOT version represents the current state of merged developments
+
+Version numbers for X.Y.Z.RELEASE should be understood like this:
+
+* X: Major version, a major version adds new features and breaks compatibility with previous major and minor versions.
+* Y: Minor version, a minor version adds new features and does not break compatibility with previous minor versions for
+the same major version.
+* Z: Patch, a patch version only contains bug fixes of current minor version
+
+## Releasing a Release Candidate 
+
+Before releasing a version, you need to prepare the release.
+
+=== Creating a release branch and preparing the release candidate
+
+Create a branch off the `develop` branch named `X.X.release` if it does not exist  (note the lowercase `release` to distinguish it from `X.X.X.RELEASE` tags).
+```
+git checkout -b X.X.release
+git push --set-upstream origin X.X.release
+```
+
+Create a working branch for the release candidate. This branch will be used to prepare the release candidate :
+```
+git checkout -b X.X.X-RC.release.draft
+```
+
+Use the ./bin/prepare_release_version.sh script to automatically perform all the necessary changes:
+```
+./bin/prepare_release_version.sh -v X.X.X-RC.RELEASE
+```
+
+You should get the following output:
+```
+Current version is SNAPSHOT (based on VERSION file)
+Preparing X.X.X-RC.RELEASE
+Updating version for pipeline in VERSION file
+Replacing SNAPSHOT with X.X.X-RC.RELEASE in swagger.yaml files
+Using X.X.X-RC.RELEASE for lfeOperatorFabric images in dev and docker environment docker compose files
+The following files have been updated:
+ M VERSION
+ M config/dev/docker-compose.yml
+ M config/docker/docker-compose.yml
+```
+
+This script performs the following changes:
+* Replace SNAPSHOT with X.X.X-RC.RELEASE in swagger.yaml files and the VERSION file at the root operator-fabric folder
+* Change the version from SNAPSHOT to X.X.X-RC.RELEASE in the docker compose files for dev and docker deployments
+
+Commit the changes with the template message:
+```
+git add .
+git commit -s -m "[RELEASE] X.X.X-RC.RELEASE"
+```
+
+Push the commit
+```
+git push --set-upstream origin X.X.X-RC.release.draft
+```
+
+Create a pull request from the `X.X.X-RC.release.draft` branch to the `X.X.release` branch and ask for a review.
+
+Once the pull request is approved and merged, create the tag for the release candidate:
+```
+git checkout X.X.release
+git pull
+git tag X.X.X-RC.RELEASE
+git push origin X.X.X-RC.RELEASE
+```
+
+## Publish the release candidate on docker hub and documentation
+
+Once the release branch build is passing, you should trigger the CI-CD tasks associated with a release candidate (Docker images for DockerHub and
+documentation).
+
+To do so, launch the workflow on X.X.release branch with the following options :
+- Build : true 
+- Karate tests : false
+- Cypress tests : false 
+- Build and publish documentation : true
+- Build and publish documentation - Latest : false
+- Docker Push : true
+- Docker Push - Latest : false
+
+Wait for the build to complete and check that all jobs have been successful.
+
+Check that the `X.X.X-RC.RELEASE` images have been generated and pushed to DockerHub.
+
+Check that the documentation has been generated and pushed to the GitHub pages website : check the version and revision date at the top of the documents in the current documentation.
+
+### Publishing the release on GitHub
+
+Draft a new release:
+- Select the existing X.X.X-RC.RELEASE tag
+- The title should be X.X.X-RC.RELEASE
+- In the description field, paste the content from the release_notes_X.X.X.md file RELEASE_NOTE
+- Reformat and correct the content as needed.
+- Check if there is a migration guide for this version, if so, check if the corresponding file has been included in
+docs/asciidoc/resources/index.adoc and include a link to it at the top of the release notes.
+- Click "Publish release"
+
+Create a new release_notes.Y.Y.Y.md file with next version number.
+
+### Updating the version list on the website
+
+Edit versions.yml[/_data/versions.yml] file to add the version being released 
+
+For example:
+
+.Before
+[source,yaml]
+----
+- id: SNAPSHOT
+  type: SNAPSHOT
+  new_api_documentation: true
+- id: D.E.F.RELEASE
+  badge: current
+  new_api_documentation: true
+- id: A.B.C.RELEASE
+  #... end of file omitted
+----
+
+.After
+[source,yaml]
+----
+- id: SNAPSHOT
+  type: SNAPSHOT
+  new_api_documentation: true
+- id: X.X.X-RC.RELEASE
+  new_api_documentation: true
+- id: D.E.F.RELEASE
+  new_api_documentation: true
+  badge: current
+- id: A.B.C.RELEASE
+  #... end of file omitted
+----
+
+NOTE: The `new_api_documentation` property should be set to true for all new versions, so the new API documentation is displayed on the website.
+
+
+### Advertising the new release 
+
+* Advertising on the LFE mailing list via an email to the mailing list with a link to the release notes on GitHub.
+
+* Send a message on slack channel.
+
+
+## Releasing a Major or Minor Version
+
+Before releasing a version, you need to prepare the release.
+
+### Prepare the release branch
+
+Create a branch to prepare the release from the release candidate branch:
+```
+git checkout X.X.release
+git checkout -b X.X.X.release.draft
+```
+
+If there was no release candidate, you need to create the branch first:
+```
+git checkout -b X.X.release
+git push --set-upstream origin X.X.release
+git checkout -b X.X.X.release.draft
+```
+
+Use the ./bin/prepare_release_version.sh script to automatically perform all the necessary changes:
+```
+./bin/prepare_release_version.sh -v X.X.X.RELEASE
+```
+
+You should get the following output:
+```
+Current version is SNAPSHOT (based on VERSION file)
+Preparing X.X.X.RELEASE
+Updating version for pipeline in VERSION file
+
+The following files have been updated:
+ M VERSION
+ M config/docker-compose.yml
+ M src/doc/api/openapi.yml
+```
+
+This script performs the following changes:
+* Change the version to  X.X.X.RELEASE in swagger.yaml files and the VERSION file at the root operator-fabric folder
+* Change the version to X.X.X.RELEASE in the docker compose files for dev and docker deployments
+* Change the version to X.X.X.RELEASE in the package.json for opfab-cli and web-ui
+
+Commit the changes with the template message:
+```
+git add .
+git commit -s -m "[RELEASE] X.X.X.RELEASE"
+```
+
+Push the commit
+```
+git push --set-upstream origin X.X.X.release.draft
+```
+
+Create a pull request from the 'X.X.X.release.draft` branch to the `X.X.release` branch and ask for a review.
+Once the pull request is approved and merged, create the tag for the release :
+```
+git checkout X.X.release
+git pull  
+git tag X.X.X.RELEASE
+git push origin X.X.X.RELEASE
+```
+
+### Checking the docker compose files
+
+While the docker compose files should always point to the SNAPSHOT images while on the `develop` branch, on the `X.X.release`
+branch they should rely on the latest RELEASE version available on DockerHub. Once the CI pipeline triggered by the
+previous steps has completed successfully, and you can see X.X.X.RELEASE images for all services on DockerHub, you should:
+* Remove your locally built X.X.X.RELEASE images if any
+* Run the config/docker docker compose file to make sure it pulls the images from DockerHub and behaves as intended.
+People who want to experiment with OperatorFabric are pointed to this docker compose so it's important to make sure
+that it's working correctly.
+
+### Update supported versions
+
+Update supported version in security policy (SECURITY.md file) via a Pull Request on develop branch 
+

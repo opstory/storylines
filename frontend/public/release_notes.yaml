@@ -1,0 +1,530 @@
+1.33.0:
+  date: '2026-05-07'
+  features:
+    - title: "Ajout de l'internationalisation"
+      description: "L'application est maintenant disponible en français et en anglais, avec une détection automatique de la langue du navigateur et la possibilité de changer de langue dans les paramètres."
+1.32.0:
+  date: '2026-04-03'
+  features:
+    - title: 'Nouvelles interactions pour la timeline'
+      description: "Ajout d'un zoom et déplacement avec la molette de la souris pour naviguer dans le temps."
+  improvements:
+    - title: "Refonte de l'interface graphique des espaces de travail"
+      description: "L'interface graphique des espaces de travail a été complètement refaite pour suivre le design system RTE et offrir une meilleure organisation et une expérience utilisateur améliorée."
+    - title: 'Navigation plus fluide dans la liste des storylines'
+      description: 'La molette de la souris permet maintenant de faire défiler les storylines horizontalement.'
+  bugFixes:
+    - title: 'La sauvegarde de la haute priorité des cartes est de nouveau fonctionnelle'
+1.31.1:
+  date: '2026-03-19'
+  bugFixes:
+    - title: "Résolution d'un crash de l'application lors de la mise à jour du token d'authentification"
+1.31.0:
+  date: '2026-03-10'
+  improvements:
+    - title: 'Le mode édition des cartes a été simplifié.'
+    - title: "La page d'administration et la page des paramètres ont été fusionnées"
+1.30.0:
+  date: '2026-03-04'
+  features:
+    - title: 'Support du markdown dans les contenus des cartes'
+    - title: 'Affichage des fichiers PDF, DOCX, PPTX, txt et markdown dans le visualiseur de pièces jointes'
+      description: "Les documents DOCX, DOC, PPTX et PPT sont convertis en PDF par le serveur avant d'être affichés."
+  improvements:
+    - title: 'Les notifications à considérer sont maintenant en haut de la liste des notifications'
+    - title: "Ajout d'une analyse automatique de la qualité du code de l'application"
+      description: "SonarQube est maintenant intégré dans le pipeline de CI pour analyser la qualité du code et détecter les vulnérabilités de sécurité. Les résultats de l'analyse sont disponibles dans SonarQube et les problèmes critiques sont signalés dans le pipeline."
+  bugFixes:
+    - title: 'Correction des problèmes de sous et de sur expansion des panneaux'
+      description: 'Les panneaux redimensionnables et repliables ont été retravaillés pour utiliser une bibliothèque dédiée.'
+1.29.1:
+  date: '2026-02-26'
+  improvements:
+    - title: 'Création de cartes avec onglet de collage multi-cartes'
+      description: 'Le modal de création de cartes dispose maintenant de deux onglets : un pour créer une seule carte (original) et un second pour coller du texte. Le second onglet permet de coller plusieurs lignes de texte qui seront analysées et créeront plusieurs cartes (une par ligne).'
+  bugFixes:
+    - title: 'Affichage des lignes de storyline dans la chronologie'
+      description: "Correction d'un problème où les lignes de storyline n'étaient pas affichées lorsque les cartes s'étendaient avant la date de début ou après la date de fin de la chronologie visible."
+    - title: 'Correction de la barre de recherche pour les tags'
+      description: "Correction d'un problème où la barre de recherche ne fonctionnait pas dans l'édition des tags dans le détail des cartes."
+1.29.0:
+  date: '2026-02-25'
+  features:
+    - title: 'Espace de travail par défaut'
+      description: "Un espace de travail par défaut est définit après une première ouverture, il est ouvert automatiquement à chaque connexion et indiqué par une icône. L'espace de travail par défaut est configurable dans les paramètres."
+  improvements:
+    - title: "Amélioration des pages d'administration et de paramètres"
+      description: "Groupement des fonctionnalités d'administration et de paramètres en sections distinctes pour une meilleure organisation, amélioration du style."
+    - title: '[CTRL-F] Raccourci de recherche dans les filtres'
+      description: "Ajout d'un raccourci clavier pour entrer rapidement une valeur dans le champ de recherche dans les filtres des cartes du backlog."
+    - title: 'Notifications : Marquer comme lu'
+      description: "Ajout d'un bouton pour marquer les notifications de rappels comme lues à partir de leur message popup."
+    - title: 'Changement des organisations par défaut'
+      description: 'La distribution par défaut des espaces de travail entre les organisations a été mise à jour.'
+  bugFixes:
+    - title: 'Date des notes de version sont maintenant en format français'
+    - title: "L'email des utilisateurs est désormais affiché à la place de leur ID"
+1.28.0:
+  date: '2026-02-12'
+  features:
+    - title: "Suppression d'utilisateurs"
+      description: "Ajout d'une action de suppression d'utilisateurs dans le panneau d'administration."
+    - title: 'Gestion administrative des organisations'
+      description: "Ajout de la possibilité de créer, renommer et supprimer les organisations dans le panneau d'administration."
+1.27.0:
+  date: '2026-02-10'
+  features:
+    - title: 'Édition de cartes rapides'
+      description: "Ajout, dans le modal du détail de carte, de boutons d'édition rapide pour les tags, storylines et collections."
+1.26.0:
+  date: '2026-02-03'
+  features:
+    - title: 'Création multi-cartes au collage'
+      description: 'Lors du collage (Ctrl+V), les contenus multi-lignes sont désormais analysés et créent plusieurs cartes (une par ligne). Formats supportés: tags [tag1, tag2], timestamps [DD/MM/YYYY HHhMM], cases à cocher ([x]). Un aperçu permet de confirmer avant création.'
+    - title: "Création d'une storyline un click-glissé de carte(s)"
+      description: 'Possibilité de créer une nouvelle storyline en glissant une ou plusieurs cartes sur la zone de dépôt dédiée. '
+    - title: 'Création de cartes depuis les storylines'
+      description: "Ajout d'une option pour créer une carte directement depuis une storyline. La nouvelle carte sera automatiquement associée à la storyline sélectionnée."
+  improvements:
+    - title: 'Copie de cartes groupées'
+      description: "Ajout d'une option pour copier les cartes sélectionnées via le menu contextuel de groupe. Le contenu copié inclut désormais les noms des storylines associées et de l'éventuelle collection."
+  fixes:
+    - title: "Status 'En cours' est maintenant persistant"
+      description: "Correction d'un problème où le statut 'En cours' des cartes n'était pas correctement sauvegardé lors de la modification via le bouton dédié."
+1.25.0:
+  date: '2026-01-29'
+  features:
+    - title: 'Clôturer les storylines'
+      description: "Possibilité de clôturer les storylines pour les archiver. Les storylines clôturées sont filtrées et n'apparaissent plus dans la vue principale."
+    - title: 'Bascule de filtre timeline'
+      description: "Ajout d'une option de bascule pour désactiver le filtrage des cartes par plage horaire du timeline. Activée par défaut pour conserver le comportement existant."
+  improvements:
+    - title: 'Compteur de cartes dans les storylines'
+      description: "Le compteur de cartes dans les storylines affiche désormais le nombre total de cartes lorsque des filtres sont appliqués. Par exemple, si une storyline contient 10 cartes et que 4 sont visibles après application des filtres, le compteur affichera '4/10'."
+  bugFixes:
+    - title: 'Résolution problème de cartes non reçues'
+      description: "Correction d'un problème où certaines cartes n'étaient pas reçues en temps réel via WebSocket après avoir sélectionné une carte depuis le panneau de notifications."
+1.24.1:
+  date: '2026-01-28'
+  features:
+    - title: 'Avatars utilisateur automatiques'
+      description: "Ajout d'avatars automatiques générés pour chaque utilisateur dans l'interface. Les avatars sont maintenant affichés dans les paramètres, le journal d'audit, le détail des cartes, le panneau d'administration et le menu de profil, offrant une identification visuelle cohérente et unique pour chaque utilisateur."
+  bugFixes:
+    - title: 'Ordre de tri par défaut du filtre dans les filtres Storyline'
+      description: "Correction d'un problème où la mauvaise valeur de tri était affichée par défaut dans la vue de filtre Storyline. Le filtre affiche maintenant correctement l'ordre de tri par défaut attendu."
+    - title: 'Les tags de filtre ne sont pas appliqués dans les filtres Storyline'
+      description: "Correction d'un problème où les tags sélectionnés dans la vue de filtre Storyline n'étaient pas appliqués pour filtrer les cartes. Les tags sont maintenant correctement utilisés pour filtrer les cartes dans la vue Storyline."
+    - title: 'Les tags peuvent maintenant être effacés dans les filtres'
+      description: "Correction d'un problème où les tags n'étaient pas effacés lors de la réinitialisation des filtres dans les vues des filtres backlog et Storyline."
+1.24.0:
+  date: '2026-01-28'
+  features:
+    - title: 'Notifications 2.0 : Snooze et considération'
+      description: "Ajout d'un bouton de report de notification pour repousser les rappels de cartes d'une durée personnalisable dans les paramètres utilisateur. Les notifications on un état supplémentaire 'Lu' et 'Non lu'. Marquer une notification comme 'Lu' est tracé dans le journal d'audit."
+  improvements:
+    - title: 'Affichage des notifications'
+      description: 'Si plusieurs notifications sont reçues en même temps, elles sont maintenant toutes affichées, au lieu de se remplacer.'
+1.23.0:
+  date: '2026-01-21'
+  features:
+    - title: 'Épinglage des cartes'
+      description: "Possibilité d'épingler les cartes pour les garder visibles en haut de la liste."
+  improvements:
+    - title: 'Amélioration des opérations sur un ensemble de cartes'
+      description: 'Les actions effectuées sur un ensemble de cartes (déplacement, ajout aux storylines/collections) sont maintenant optimisées pour de meilleures performances.'
+  bugFixes:
+    - title: 'Thème sombre'
+      description: 'Problème de thème sombre résolu sur le champ de recherche dans les filtres.'
+1.22.0:
+  date: '2026-01-21'
+  features:
+    - title: 'Affichage des note de version'
+      description: 'Nouvelle boîte de dialogue affichant les notes de version lors des mises à jour.'
+1.21.2:
+  date: '2026-01-15'
+  bugFixes:
+    - title: 'Correction des problèmes WebSocket'
+      description: "Problèmes de sécurité et de stabilité des WebSockets résolus. Les membres d'une organisation ne recevront plus les notifications des autres organisations."
+1.21.1:
+  date: '2026-01-15'
+  improvements:
+    - title: 'Ouverture des cartes en mode édition'
+      description: "Le bouton d'édition ouvre désormais la carte en mode édition directement. Un raccourci clavier (Ctrl + S) permet de sauvegarder les modifications plus rapidement."
+1.21.0:
+  date: '2026-01-14'
+  features:
+    - title: 'Groupement des cartes'
+      description: "Possibilité de grouper les cartes et d'effectuer des déplacements groupées vers les storylines et collections. Ajout d'un nouveau menu contextuel pour les groupes de cartes."
+  bugFixes:
+    - title: "Sauvegarde de l'état du panneau Collection"
+      description: "L'état replié ou déplié du panneau Collection est maintenant correctement sauvegardé dans le stockage local."
+1.20.6:
+  date: '2026-01-07'
+  bugFixes:
+    - title: 'Correction des cartes non lues'
+      description: "Correction d'un problème où les cartes restaient non lues lors du déplacement vers une storyline avec le clavier."
+1.20.5:
+  date: '2026-01-07'
+  improvements:
+    - title: 'Scroll dans les storylines'
+      description: 'Ajout du défilement pour améliorer la navigation dans les storylines.'
+    - title: "Ajustement de la position des boutons d'ajout"
+      description: 'Pour les cartes, collection et storyline'
+1.20.4:
+  date: '2026-01-07'
+  improvements:
+    - title: 'Restauration des filtres de chronologie'
+      description: 'Les filtres de chronologie sont maintenant restaurés lorsque les filtres manuels sont vides.'
+1.20.3:
+  date: '2025-12-12'
+  improvements:
+    - title: 'Optimisation des performances'
+      description: 'Polices et icônes maintenant servies localement pour améliorer les performances et pour avoir une application fonctionnelle hors ligne.'
+1.20.2:
+  date: '2025-12-05'
+  improvements:
+    - title: 'Améliorations de la procédure de déploiement'
+      description: 'Ajout de configuration Keycloak par défaut et de documentation pour faciliter le déploiement.'
+1.20.1:
+  date: '2025-12-04'
+  features:
+    - title: 'Panneau de passation'
+      description: 'Nouveau panneau pour gérer la passation.'
+  improvements:
+    - title: 'Notifications exclusives aux espaces de travail'
+      description: 'Les notifications sont maintenant limitées aux espaces de travail.'
+    - title: 'Valeurs de rappel par défaut'
+      description: 'Ajout des secondes aux valeurs de rappel par défaut.'
+    - title: 'État du panneau des collections'
+      description: 'Le panneau des collections est maintenant réduit par défaut.'
+    - title: 'Admin : date de dernière connexion'
+      description: 'Affichage de la date de dernière connexion utilisateur.'
+  bugFixes:
+    - title: 'Correction du WebSocket des collections'
+      description: 'Problème de synchronisation des collections résolu.'
+1.20.0:
+  date: '2025-12-03'
+  features:
+    - title: 'Actions au clavier pour les cartes'
+      description: 'Navigation et actions sur les cartes via le clavier.'
+    - title: 'Bouton de basculement non lu'
+      description: 'Possibilité de marquer rapidement une carte comme lue ou non lue.'
+  improvements:
+    - title: 'Gestion simplifiée du menu flottant'
+      description: "Menu d'actions des cartes amélioré avec apparition plus fluide."
+    - title: 'Effets de survol des cartes'
+      description: 'Effets visuels améliorés lors du survol des cartes.'
+  bugFixes:
+    - title: 'Correction de la sélection de cartes'
+      description: "Correction d'un problème où les mêmes cartes pouvaient être sélectionnées."
+    - title: 'État après ajout/suppression de cartes'
+      description: "L'état sélectionné des cartes est maintenant correctement préservé après ajout ou suppression."
+1.19.0:
+  date: '2025-12-03'
+  features:
+    - title: 'Lecture/Non lu des cartes'
+      description: 'Système de marquage des cartes comme lues ou non lues.'
+  improvements:
+    - title: 'Basculement du menu flottant des cartes'
+      description: "Amélioration du basculement du menu d'actions au survol."
+    - title: 'Collections par défaut'
+      description: 'Configuration améliorée des collections par défaut.'
+    - title: 'Secondes dans les rappels'
+      description: 'Affichage des secondes dans les horaires de rappel.'
+  bugFixes:
+    - title: "Correction de l'horodatage des pièces jointes"
+      description: "Problème d'horodatage des pièces jointes résolu."
+1.18.3:
+  date: '2025-12-02'
+  features:
+    - title: 'Configuration des administrateurs par défaut'
+      description: 'Possibilité de configurer des administrateurs par défaut.'
+  improvements:
+    - title: 'Option de sélection de storyline'
+      description: 'Option pour ne pas sélectionner de storyline.'
+1.18.2:
+  date: '2025-11-28'
+  features:
+    - title: 'WebSockets de passation'
+      description: 'Implémentation complète des WebSockets pour la passation.'
+  bugFixes:
+    - title: 'Correction de la complétion lors du changement de page'
+      description: 'Problème de complétion de passation lors du changement de page résolu.'
+1.18.1:
+  date: '2025-11-27'
+  features:
+    - title: 'Affichage des passations dans la chronologie'
+      description: 'Les passations sont maintenant visibles dans la chronologie avec indicateurs.'
+    - title: 'Flèches rapides de chronologie'
+      description: 'Navigation plus rapide dans la chronologie avec nouvelles flèches.'
+  bugFixes:
+    - title: "Gestion de l'état des cartes de storylines"
+      description: "Correction du problème où les cartes de storylines n'étaient pas mises à jour."
+    - title: 'Horaire des passations'
+      description: 'Problème du fuseau horaire des passations résolus.'
+1.18.0:
+  date: '2025-11-26'
+  features:
+    - title: 'Panneau de changement de service'
+      description: 'Nouveau panneau dédié à la gestion du changement de service. Les passations sont sauvegardées, implementation des raccourcis clavier.'
+1.17.0:
+  date: '2025-11-26'
+  features:
+    - title: 'Filtrage des cartes de storylines'
+      description: 'Possibilité de filtrer les cartes des storylines par plage horaire.'
+  improvements:
+    - title: 'Changement de temps des storylines'
+      description: 'Interface améliorée pour modifier les horaires des storylines.'
+    - title: 'Position des compteurs'
+      description: 'Compteurs maintenant positionnés plus près des titres.'
+1.16.0:
+  date: '2025-11-25'
+  features:
+    - title: 'Titre des storylines dans la chronologie'
+      description: 'Affichage du titre des storylines dans la chronologie.'
+  improvements:
+    - title: 'Styles des storylines'
+      description: 'Amélioration générale des styles visuels des storylines.'
+    - title: 'Animations des cartes'
+      description: 'Réactivation et amélioration des animations de cartes.'
+    - title: "Menu d'édition des storylines"
+      description: "Possibilité d'éditer les storylines via le menu des cartes."
+    - title: 'Effet de dépôt des collections'
+      description: 'Effet visuel amélioré lors du dépôt de cartes dans les collections.'
+    - title: "Contraste de l'horodatage"
+      description: 'Contraste amélioré pour la lisibilité des horodatages.'
+    - title: "Menu d'édition des collections"
+      description: 'Nouveau menu pour éditer les collections.'
+1.15.1:
+  date: '2025-11-21'
+  bugFixes:
+    - title: "Correction de l'organisation par défaut"
+      description: "Problème avec l'organisation par défaut résolu."
+1.15.0:
+  date: '2025-11-20'
+  features:
+    - title: 'Graduations de chronologie'
+      description: 'Affichage des graduations sur la chronologie.'
+    - title: "Jours sur l'heure de chronologie"
+      description: "Affichage des jours sur l'heure de chronologie."
+    - title: 'Horaires personnalisables'
+      description: 'Possibilité de personnaliser les horaires de début et de fin.'
+  improvements:
+    - title: 'Couleurs des graduations'
+      description: 'Couleurs des graduations corrigées et améliorées.'
+1.14.1:
+  date: '2025-11-19'
+  bugFixes:
+    - title: "Correction de l'image Docker"
+      description: "Problème avec l'image Docker résolu."
+1.14.0:
+  date: '2025-11-19'
+  features:
+    - title: 'Dispositions du composant supérieur'
+      description: "Composant supérieur repositionné dans l'en-tête de l'application."
+  improvements:
+    - title: "Mise à jour de la disposition de l'en-tête"
+      description: "Restructuration complète de l'en-tête pour une meilleure organisation."
+    - title: 'Styles généraux'
+      description: "Amélioration générale de l'apparence et de l'ergonomie."
+    - title: 'Menu vertical des cartes'
+      description: 'Le menu des cartes est maintenant positionné verticalement.'
+    - title: 'Indications de dépôt des storylines'
+      description: 'Amélioration des indications visuelles lors du dépôt de cartes sur les storylines.'
+    - title: 'Bouton de repli des panneaux repliables'
+      description: 'Le bouton de repli est maintenant placé sur le titre des panneaux.'
+1.13.0:
+  date: '2025-11-18'
+  features:
+    - title: 'Données par défaut complétées'
+      description: 'Configuration améliorée des données par défaut pour les organisations.'
+  improvements:
+    - title: 'ID des organisations utilisateurs'
+      description: "Gestion améliorée des identifiants d'organisations pour les utilisateurs."
+1.12.0:
+  date: '2025-11-18'
+  improvements:
+    - title: 'Améliorations générales'
+      description: 'Fusionnement des branches avec améliorations mineures.'
+1.11.0:
+  date: '2025-11-18'
+  features:
+    - title: 'Import/Export de données'
+      description: "Possibilité d'importer et d'exporter les données avec fusion automatique."
+  improvements:
+    - title: "Effacement lors de l'import"
+      description: "Options d'effacement des données lors de l'importation."
+1.10.1:
+  date: '2025-11-18'
+  bugFixes:
+    - title: 'Correction de la sécurité des WebSockets'
+      description: 'Problèmes de sécurité liés aux WebSockets résolus.'
+1.10.0:
+  date: '2025-11-07'
+  features:
+    - title: 'Support Smartpen'
+      description: 'Intégration du support Smartpen pour le traitement des documents.'
+  improvements:
+    - title: 'Traitement JSON MyScript'
+      description: 'Support amélioré du traitement JSON MyScript.'
+1.9.1:
+  date: '2025-10-31'
+  bugFixes:
+    - title: 'Correction de la configuration en production'
+      description: 'Problème avec les variables de configuration en production résolu.'
+1.9.0:
+  date: '2025-10-30'
+  features:
+    - title: 'Édition des espaces de travail'
+      description: "Possibilité d'éditer les espaces de travail."
+    - title: "Page d'administration"
+      description: "Nouvelle page d'administration pour gérer les espaces de travail."
+    - title: 'Statut administrateur'
+      description: "Ajout du statut d'administrateur pour les utilisateurs."
+  improvements:
+    - title: 'Documentation des routes'
+      description: 'Documentation améliorée des routes API.'
+1.8.0:
+  date: '2025-10-29'
+  features:
+    - title: 'Service de traitement'
+      description: "Intégration d'un service de traitement avec Prefect."
+  improvements:
+    - title: 'Gestion de la configuration'
+      description: 'Configuration centralisée pour worker et serveur.'
+    - title: 'Couleurs des logs'
+      description: 'Logs colorisés pour une meilleure lisibilité.'
+1.7.1:
+  date: '2025-10-29'
+  improvements:
+    - title: 'Style et UX'
+      description: "Améliorations générales du style et de l'expérience utilisateur."
+1.7.0:
+  date: '2025-10-29'
+  features:
+    - title: 'Affichage des carrés de storylines'
+      description: 'Nouvelle représentation visuelle des storylines avec carrés.'
+    - title: 'Chronologies multiples'
+      description: "Possibilité d'afficher plusieurs chronologies."
+    - title: 'Groupes de cartes dans les listes'
+      description: 'Les cartes sont maintenant groupées dans les listes de storylines.'
+  improvements:
+    - title: 'Intégration de Prefect'
+      description: 'Utilisation de Prefect pour la gestion des workflows.'
+1.6.0:
+  date: '2025-10-29'
+  features:
+    - title: 'Pièces jointes lors de la création de cartes'
+      description: "Possibilité d'ajouter des pièces jointes directement lors de la création d'une carte."
+  improvements:
+    - title: 'Style des KPI'
+      description: 'Amélioration visuelle du style des KPI.'
+    - title: 'Documentation de Keycloak'
+      description: 'Documentation améliorée pour la configuration de Keycloak.'
+1.5.1:
+  date: '2025-10-28'
+  bugFixes:
+    - title: 'Correction de la configuration en production'
+      description: 'Problème de lecture de la configuration en production résolu.'
+1.5.0:
+  date: '2025-10-28'
+  features:
+    - title: 'Icônes de KPI'
+      description: "Ajout d'icônes personnalisées pour les KPI."
+    - title: 'KPI par défaut'
+      description: 'Configuration des KPI par défaut.'
+1.4.1:
+  date: '2025-10-28'
+  improvements:
+    - title: 'Configuration ignorée'
+      description: 'Le fichier de configuration est maintenant ignoré par git.'
+1.4.0:
+  date: '2025-10-03'
+  features:
+    - title: 'Source des cartes'
+      description: 'Affichage de la source de chaque carte.'
+    - title: 'Types de clés API'
+      description: 'Les clés API ont maintenant un type sélectionnable par utilisateur.'
+    - title: 'Double authentification'
+      description: 'Implémentation de routes avec double authentification.'
+  improvements:
+    - title: "Chargement de la page d'accueil"
+      description: "Amélioration du chargement et de l'affichage des erreurs."
+    - title: 'Documentation des routes'
+      description: 'Documentation améliorée des routes API.'
+1.3.2:
+  date: '2025-10-01'
+  features:
+    - title: 'Édition du profil'
+      description: "Possibilité d'éditer le profil utilisateur."
+  improvements:
+    - title: 'Style et traductions'
+      description: 'Amélioration générale du style et des traductions.'
+    - title: 'Accessibilité'
+      description: "Améliorations d'accessibilité et prévention des bugs de pièces jointes."
+  bugFixes:
+    - title: 'Pièces jointes sur cartes inexistantes'
+      description: "Problème d'ajout de pièces jointes sur cartes inexistantes résolu."
+    - title: 'Style des storylines'
+      description: "Correction d'un problème d'affichage des storylines."
+1.3.1:
+  date: '2025-10-01'
+  improvements:
+    - title: 'Lien vers les cartes de notification'
+      description: 'Les liens vers les cartes dans les notifications fonctionnent désormais correctement.'
+1.3.0:
+  date: '2025-10-01'
+  features:
+    - title: 'Rappels de cartes'
+      description: 'Système complet de rappels pour les cartes avec notifications push.'
+    - title: "Notification dans l'application"
+      description: "Affichage des notifications de rappels dans l'application."
+  improvements:
+    - title: 'Gestion des temps'
+      description: 'Fonctions de temps regroupées dans un fichier utilitaire.'
+  bugFixes:
+    - title: "Problème d'horodatage"
+      description: "Problème d'horodatage des rappels résolu."
+1.2.1:
+  date: '2025-09-25'
+  improvements:
+    - title: 'Arrangement des détails de cartes'
+      description: 'Les détails des cartes sont maintenant au-dessus du contenu.'
+  bugFixes:
+    - title: 'Cartes de storylines non supprimées'
+      description: 'Problème de suppression des cartes de storylines résolu.'
+    - title: "Panneau modal des cartes s'ouvrant sans raison"
+      description: 'Correction du panneau modal des cartes qui apparaissait sans action utilisateur.'
+    - title: "Collection lors de l'édition de cartes"
+      description: "Problème de collection lors de l'édition de cartes résolu."
+1.2.0:
+  date: '2025-09-24'
+  features:
+    - title: 'Entrée de temps personnalisée'
+      description: "Interface personnalisée pour l'entrée de temps des rappels."
+    - title: 'Date de rappel'
+      description: 'Affichage de la date de rappel pour les cartes.'
+  improvements:
+    - title: "Réorganisation de l'en-tête"
+      description: "L'en-tête a été déplacé pour une meilleure organisation."
+1.1.0:
+  date: '2025-09-19'
+  features:
+    - title: 'Archivage des cartes'
+      description: "Les cartes supprimées sont maintenant archivées au lieu d'être supprimées définitivement."
+    - title: 'Suppression automatique'
+      description: 'Planificateur de suppression automatique des cartes archivées.'
+  improvements:
+    - title: 'Déplacement du service de thème'
+      description: 'Réorganisation du service de gestion des thèmes.'
+1.0.6:
+  date: '2025-09-18'
+  features:
+    - title: 'Affichage de la version'
+      description: "Affichage de la version de l'application."
+  improvements:
+    - title: 'Panneaux repliables'
+      description: 'Amélioration complète de la fonctionnalité de repli des panneaux.'
+  bugFixes:
+    - title: 'Pipeline et vérifications'
+      description: 'Ajout de vérifications de qualité de code, construction Docker et montée de version.'

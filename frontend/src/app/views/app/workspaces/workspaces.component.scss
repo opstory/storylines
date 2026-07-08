@@ -1,0 +1,81 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.workspaceContainer {
+  width: 100%;
+  max-width: 800px;
+
+  .workspace-link {
+    text-decoration: none;
+    color: inherit;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+
+    .workspace-icon {
+      vertical-align: middle;
+      margin-right: 8px;
+      height: 20px;
+      width: 20px;
+      font-size: 20px;
+    }
+
+    .default-workspace-icon {
+      height: 18px;
+      width: 18px;
+      font-size: 18px;
+      color: var(--mat-sys-primary);
+      flex-shrink: 0;
+      padding-left: 4px;
+    }
+
+    &.default-workspace {
+      font-weight: 600;
+      color: var(--mat-sys-primary);
+    }
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  .no-organization-message {
+    mat-card {
+      margin-top: 20px;
+      padding: 20px;
+      background-color: var(--mat-sys-surface-container-low);
+      border-left: 4px solid var(--mat-sys-warning);
+
+      mat-card-content {
+        p {
+          margin: 10px 0;
+          color: var(--mat-sys-on-surface);
+          font-size: 16px;
+
+          &:first-child {
+            margin-top: 0;
+          }
+
+          &:last-child {
+            margin-bottom: 0;
+          }
+        }
+
+        button {
+          margin-top: 16px;
+        }
+      }
+    }
+  }
+
+  .loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+  }
+}

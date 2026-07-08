@@ -1,0 +1,79 @@
+<div class="features-dialog-container">
+  <div class="dialog-header">
+    <h2>{{ 'featuresDialog.title' | translate }}</h2>
+    <button mat-icon-button (click)="closeDialog()" class="close-button">
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+
+  <mat-divider></mat-divider>
+
+  <div class="release-notes-list">
+    <div *ngFor="let note of releaseNotes" class="release-note-item">
+      <div class="release-header">
+        <div class="version-container">
+          <h3>{{ 'featuresDialog.version' | translate: { version: note.version } }}</h3>
+          <span *ngIf="isVersionNew(note.version)" class="new-badge">{{
+            'featuresDialog.new' | translate
+          }}</span>
+        </div>
+        <span class="release-date">{{ note.date | date: 'dd/MM/yyyy' }}</span>
+      </div>
+
+      <!-- Features section -->
+      <div *ngIf="note.features && note.features.length > 0" class="section features-section">
+        <div class="section-title">
+          <span>{{ 'featuresDialog.features' | translate }}</span>
+        </div>
+        <ul class="items-list">
+          <li *ngFor="let item of note.features" class="release-item">
+            <div class="item-title">{{ item.title }}</div>
+            <div *ngIf="item.description" class="item-description">{{ item.description }}</div>
+          </li>
+        </ul>
+      </div>
+
+      <!-- Improvements section -->
+      <div
+        *ngIf="note.improvements && note.improvements.length > 0"
+        class="section improvements-section"
+      >
+        <div class="section-title">
+          <span>{{ 'featuresDialog.improvements' | translate }}</span>
+        </div>
+        <ul class="items-list">
+          <li *ngFor="let item of note.improvements" class="release-item">
+            <div class="item-title">{{ item.title }}</div>
+            <div *ngIf="item.description" class="item-description">{{ item.description }}</div>
+          </li>
+        </ul>
+      </div>
+
+      <!-- Bug Fixes section -->
+      <div *ngIf="note.bugFixes && note.bugFixes.length > 0" class="section bugfixes-section">
+        <div class="section-title">
+          <span>{{ 'featuresDialog.fixes' | translate }}</span>
+        </div>
+        <ul class="items-list">
+          <li *ngFor="let item of note.bugFixes" class="release-item">
+            <div class="item-title">{{ item.title }}</div>
+            <div *ngIf="item.description" class="item-description">{{ item.description }}</div>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <div *ngIf="releaseNotes.length === 0" class="empty-state">
+      <mat-icon>celebration</mat-icon>
+      <p>{{ 'featuresDialog.empty' | translate }}</p>
+    </div>
+  </div>
+
+  <mat-divider></mat-divider>
+
+  <div class="dialog-footer">
+    <button mat-raised-button color="primary" (click)="closeDialog()">
+      {{ 'common.close' | translate }}
+    </button>
+  </div>
+</div>

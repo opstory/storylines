@@ -1,0 +1,51 @@
+<div class="collapsible-panel" [class.collapsed]="isCollapsed" [class.vertical-title]="isCollapsed">
+  <!-- Panel Header -->
+  <div class="panel-header">
+    <div class="header-content" [class.vertical]="isCollapsed">
+      <button (click)="toggleCollapse()" class="header-button">
+        <rte-icon
+          *ngIf="icon"
+          [name]="icon"
+          [style.transform]="'rotate(' + iconRotation + 'deg)'"
+        ></rte-icon>
+        <span class="panel-title"> {{ headerTitle }}</span>
+        <app-counter *ngIf="countValue !== null && !isCollapsed" [count]="countValue"></app-counter>
+      </button>
+      <app-counter
+        *ngIf="countValue !== null && isCollapsed"
+        [count]="countValue"
+        class="counter-collapsed"
+      ></app-counter>
+      <rte-icon-button
+        *ngIf="addItemTooltip && addButtonPosition === 'before'"
+        name="add"
+        [matTooltip]="addItemTooltip"
+        (click)="$event.stopPropagation(); onAddItemClicked()"
+        class="add-item-btn"
+        appearance="filled"
+        variant="text"
+        icon
+        size="l"
+      >
+      </rte-icon-button>
+      <ng-content select="[slot=header-actions]"></ng-content>
+      <rte-icon-button
+        *ngIf="addItemTooltip && addButtonPosition === 'after'"
+        name="add"
+        [matTooltip]="addItemTooltip"
+        (click)="$event.stopPropagation(); onAddItemClicked()"
+        class="add-item-btn"
+        appearance="filled"
+        variant="text"
+        icon
+        size="l"
+      >
+      </rte-icon-button>
+    </div>
+  </div>
+
+  <!-- Panel Content -->
+  <div class="panel-content" *ngIf="!isCollapsed">
+    <ng-content></ng-content>
+  </div>
+</div>

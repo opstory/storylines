@@ -1,0 +1,279 @@
+.card {
+  margin: 0px !important;
+
+  ::ng-deep .card {
+    padding: 15px;
+    width: calc(100% - 30px) !important;
+    display: block !important;
+    background: var(--background-default);
+    margin-bottom: 8px;
+  }
+
+  .card-header {
+    font-size: 1rem;
+    display: flex;
+    align-items: center;
+
+    .type-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      width: 1rem;
+      height: 1rem;
+      padding: 2px;
+      margin-right: 0.5rem;
+      font-size: 1rem;
+      color: var(--mat-sys-on-surface);
+      border: 1px solid var(--mat-sys-on-surface);
+      border-radius: 50%;
+      opacity: 0.8;
+    }
+
+    .timestamp {
+      color: var(--content-tertiary);
+      font-weight: var(--heading-2XS-semibold-font-weight);
+      white-space: nowrap;
+    }
+
+    .spacer {
+      flex-grow: 1;
+    }
+
+    .icon {
+      color: var(--mat-sys-primary);
+      transform: scale(0.8);
+      &.high-priority {
+        color: var(--mat-sys-error);
+      }
+      &.not-ongoing {
+        color: green;
+      }
+    }
+  }
+
+  .card-body {
+    padding: 0rem;
+
+    .title {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.5rem;
+      padding: 22px 0 6px 0;
+
+      .text {
+        display: -webkit-box;
+        word-break: break-word;
+        -webkit-line-clamp: 6;
+        line-clamp: 6;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        flex: 1;
+      }
+
+      .reminder {
+        color: #ff9900;
+      }
+    }
+
+    // Tags and storyline badges on same row
+    .tags-and-badges {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 16px;
+
+      &.status-badges {
+        gap: 8px;
+      }
+
+      .tags {
+        display: flex;
+        gap: 4px;
+        flex-wrap: wrap;
+      }
+
+      // Storyline badges
+      .storyline-badges {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex-wrap: wrap;
+      }
+    }
+  }
+
+  &.hovered:not(:hover) {
+    ::ng-deep .card {
+      animation: hovered-effect 1.3s ease-in-out forwards;
+    }
+  }
+
+  &.no-margin {
+    ::ng-deep .card {
+      margin: 0 !important;
+    }
+  }
+
+  &.selected {
+    ::ng-deep .card {
+      background-color: var(--mat-sys-primary-container) !important;
+      border-color: var(--mat-sys-primary) !important;
+    }
+  }
+
+  &.grouped {
+    ::ng-deep .card {
+      background-color: var(--mat-sys-secondary-container) !important;
+      border-color: var(--mat-sys-secondary) !important;
+    }
+  }
+
+  &.draggable {
+    cursor: grab;
+
+    &:active {
+      cursor: grabbing;
+      transform: scale(0.97) rotate(1deg);
+      background-color: var(--mat-sys-surface-variant);
+    }
+  }
+
+  &.unread-card {
+    font-weight: bold;
+    .card-header .timestamp {
+      font-weight: bold;
+    }
+  }
+
+  // Hover menu
+  .hover-menu {
+    display: flex;
+    justify-content: flex-start;
+    gap: 0.25rem;
+    opacity: 0;
+    pointer-events: none;
+    padding-top: 0.5rem;
+
+    .hover-action {
+      mat-icon {
+        color: var(--mat-sys-on-surface-variant);
+        transition: color 0.15s ease;
+      }
+
+      &:hover {
+        mat-icon {
+          color: var(--mat-sys-primary);
+        }
+      }
+
+      // Priority button states
+      &.priority-active {
+        mat-icon {
+          color: var(--mat-sys-error);
+        }
+
+        &:hover {
+          mat-icon {
+            color: var(--mat-sys-error);
+          }
+        }
+      }
+
+      // Status button states (done/ongoing)
+      &.status-active {
+        mat-icon {
+          color: green;
+        }
+
+        &:hover {
+          mat-icon {
+            color: green;
+          }
+        }
+      }
+
+      // Reminder button states
+      &.reminder-active {
+        mat-icon {
+          color: #ff9900;
+        }
+
+        &:hover {
+          mat-icon {
+            color: #ff9900;
+          }
+        }
+      }
+
+      // Delete button
+      &.delete {
+        mat-icon {
+          color: var(--mat-sys-error);
+        }
+
+        &:hover {
+          mat-icon {
+            color: var(--mat-sys-error);
+          }
+        }
+      }
+    }
+  }
+}
+
+@keyframes hovered-effect {
+  0% {
+  }
+  37% {
+    box-shadow:
+      0px 0px 0px var(--border-brand-default) inset,
+      -0px -0px 0px var(--border-brand-default) inset;
+  }
+  100% {
+    background-color: var(--background-brand-unselected-default);
+    box-shadow:
+      3px 3px 0px var(--border-brand-default) inset,
+      -3px -3px 0px var(--border-brand-default) inset;
+  }
+}
+
+@keyframes slideUp {
+  0% {
+    opacity: 0;
+  }
+  60% {
+    opacity: 0;
+    transform: translateY(20%);
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes cardAppear {
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.95);
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}

@@ -1,0 +1,330 @@
+:host {
+  display: flex;
+  width: 936px;
+  height: 600px;
+  background: var(--background-default);
+  position: relative; // For positioning the overlay
+}
+
+// Drag overlay styles
+.drag-overlay {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  right: 3px;
+  bottom: 3px;
+  background: var(--background-brand-default-rgb);
+  backdrop-filter: blur(2px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--background-brand-default);
+  border-radius: 8px;
+
+  .drag-overlay-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    .drag-icon {
+      color: var(--background-brand-default);
+    }
+
+    h3 {
+      margin: 0 0 8px 0;
+      font-size: 24px;
+      font-weight: 500;
+      color: var(--background-brand-default);
+    }
+
+    p {
+      margin: 0;
+      color: var(--content-tertiary);
+    }
+  }
+}
+
+.spacer {
+  flex: 1;
+}
+
+.left-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 2;
+  padding: 32px 24px 32px 32px;
+  overflow-y: auto;
+
+  .breadcrumb {
+    color: var(--content-tertiary);
+    display: flex;
+    align-items: center;
+    margin-bottom: 16px;
+    gap: 8px;
+
+    #card_icon {
+      border: 1px solid var(--border-secondary);
+      border-radius: 50%;
+      padding: 2px;
+    }
+  }
+
+  .priority-controls {
+    display: flex;
+    transform: translateX(-4px);
+    gap: 4px;
+  }
+
+  #card_title {
+    padding: 0px 16px 16px 0px;
+    word-break: break-word;
+    font-weight: 200;
+  }
+
+  .edit-title {
+    margin: 6px 12px 16px 0px;
+
+    .full-width {
+      width: 100%;
+    }
+  }
+
+  .save-controls {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-bottom: 16px;
+    min-height: 32px;
+
+    button {
+      ::ng-deep .rte-button-label {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        margin: 0;
+      }
+    }
+  }
+
+  .edit-actions {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+
+    button {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+  }
+
+  .icon {
+    color: var(--background-brand-default);
+    transform: scale(0.8);
+    &.high-priority {
+      color: var(--background-danger-default);
+    }
+    &.not-ongoing {
+      color: var(--background-success-default);
+    }
+  }
+
+  .comments {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    input {
+      width: 100%;
+      border-radius: 400px;
+      overflow: hidden;
+      padding: 8px 16px;
+      border: 1px solid var(--border-tertiary);
+    }
+  }
+}
+
+.right-panel {
+  flex: 1;
+  background: var(--background-disabled);
+
+  padding: 32px 24px 0px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 200px;
+
+  .controls {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+
+    rte-icon-button {
+      flex-shrink: 0;
+    }
+  }
+
+  .card-details {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    overflow-y: auto;
+    gap: 16px;
+    padding-bottom: 16px;
+
+    .detail-row {
+      display: flex;
+      gap: 8px;
+
+      > div:first-child {
+        white-space: nowrap;
+        flex-shrink: 0;
+        color: var(--content-secondary, #3e3e3d);
+      }
+
+      .item-with-button {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        gap: 8px;
+
+        .item-content {
+          display: flex;
+          gap: 8px;
+          align-items: center;
+          flex: 1;
+
+          .detail-value {
+            color: var(--content-primary);
+            max-width: 170px;
+
+            &.tags {
+              display: flex;
+              flex-wrap: wrap;
+              gap: 4px;
+              align-items: center;
+
+              .tag-chip {
+                background-color: var(--background-brand-unselected-default);
+                color: var(--content-brand-default);
+              }
+            }
+          }
+        }
+      }
+
+      .user-avatar {
+        border-radius: 50%;
+        flex-shrink: 0;
+      }
+
+      .detail-value {
+        color: var(--content-primary);
+      }
+
+      .tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+
+        .tag {
+          background-color: var(--background-brand-unselected-default);
+          color: var(--content-brand-default);
+          padding: 2px 6px;
+          border-radius: 12px;
+          font-size: 0.8em;
+        }
+      }
+    }
+    .source-info {
+      flex-direction: column;
+      align-items: flex-start;
+
+      .source-summary {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+
+        .source-type {
+          padding: 2px 8px;
+          border-radius: 4px;
+          background-color: var(--decorative-neutral);
+          color: var(--content-secondary);
+          font-size: 0.85em;
+          font-weight: 500;
+        }
+      }
+      .metadata-content {
+        max-width: 100%;
+        max-height: 400px;
+        overflow-y: auto;
+
+        .metadata-item {
+          margin-bottom: 8px;
+          font-size: 0.9em;
+          word-break: break-word;
+        }
+      }
+    }
+  }
+
+  .storylines {
+    .title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+
+      .title-content {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--content-secondary, #3e3e3d);
+      }
+
+      .edit-btn {
+        flex-shrink: 0;
+        opacity: 0.6;
+
+        &:hover {
+          opacity: 1;
+        }
+      }
+    }
+    .list {
+      display: flex;
+      gap: 8px;
+    }
+    .storyline {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .empty-message {
+      font-size: 0.9em;
+      color: var(--content-tertiary);
+      padding: 8px 0;
+    }
+  }
+
+  // Styles for pending storyline removals
+  .pending-removal {
+    opacity: 0.6;
+    background-color: var(--background-danger-hover) !important;
+    color: var(--content-danger-inverse) !important;
+  }
+
+  .strikethrough {
+    text-decoration: line-through;
+  }
+}
+
+.empty-message {
+  font-size: 0.9em;
+  color: var(--content-tertiary) !important;
+}

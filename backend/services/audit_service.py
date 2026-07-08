@@ -1,0 +1,180 @@
+from typing import List, Optional, Dict, Any
+from models.audit_log import AuditLog, AuditLogCreation, AuditActionType
+
+
+class AuditService:
+    @staticmethod
+    async def create_audit_log(
+        organization_id: str,
+        workspace_id: str,
+        audit_data: AuditLogCreation,
+    ) -> AuditLog:
+        """Create a new audit log entry"""
+        audit_log = AuditLog(
+            organization_id=organization_id,
+            workspace_id=workspace_id,
+            **audit_data.model_dump(),
+        )
+        await audit_log.insert()
+        return audit_log
+
+    @staticmethod
+    async def get_card_audit_logs(card_id: str, limit: Optional[int] = 50) -> List[AuditLog]:
+        """Get audit logs for a specific card, ordered by timestamp desc"""
+        query = AuditLog.find({"card_id": card_id}).sort([("timestamp", -1)])
+
+        if limit:
+            query = query.limit(limit)
+
+        return await query.to_list()
+
+    @staticmethod
+    async def log_card_edit(
+        organization_id: str,
+        workspace_id: str,
+        card_id: str,
+        user_id: str,
+        previous_values: Dict[str, Any],
+        new_values: Dict[str, Any],
+        changed_fields: List[str],
+    ):
+        """Log a card edit with details of what changed"""
+        details = {"changed_fields": changed_fields, "field_count": len(changed_fields)}
+
+        audit_data = AuditLogCreation(
+            action_type=AuditActionType.CARD_EDITED,
+            card_id=card_id,
+            user_id=user_id,
+            details=details,
+            previous_value=previous_values,
+            new_value=new_values,
+        )
+
+        return await AuditService.create_audit_log(organization_id, workspace_id, audit_data)
+
+    @staticmethod
+    async def log_attachment_added(
+        organization_id: str,
+        workspace_id: str,
+        card_id: str,
+        user_id: str,
+        attachment_name: str,
+        attachment_id: str,
+    ):
+        """Log an attachment being added to a card"""
+        details = {
+            "attachment_name": attachment_name,
+            "attachment_id": attachment_id,
+        }
+
+        audit_data = AuditLogCreation(
+            action_type=AuditActionType.ATTACHMENT_ADDED,
+            card_id=card_id,
+            user_id=user_id,
+            details=details,
+        )
+
+        return await AuditService.create_audit_log(organization_id, workspace_id, audit_data)
+
+    @staticmethod
+    async def log_attachment_removed(
+        organization_id: str,
+        workspace_id: str,
+        card_id: str,
+        user_id: str,
+        attachment_name: str,
+        attachment_id: str,
+    ):
+        """Log an attachment being removed from a card"""
+        details = {
+            "attachment_name": attachment_name,
+            "attachment_id": attachment_id,
+        }
+
+        audit_data = AuditLogCreation(
+            action_type=AuditActionType.ATTACHMENT_REMOVED,
+            card_id=card_id,
+            user_id=user_id,
+            details=details,
+        )
+
+        return await AuditService.create_audit_log(organization_id, workspace_id, audit_data)
+
+    @staticmethod
+    async def log_reminder_change(
+        organization_id: str,
+        workspace_id: str,
+        card_id: str,
+        user_id: str,
+        reminder_set: bool,
+    ):
+        """Log reminder being set or unset"""
+        action_type = AuditActionType.REMINDER_SET if reminder_set else AuditActionType.REMINDER_UNSET
+
+        audit_data = AuditLogCreation(
+            action_type=action_type,
+            card_id=card_id,
+            user_id=user_id,
+            details={"reminder_enabled": reminder_set},
+        )
+
+        return await AuditService.create_audit_log(organization_id, workspace_id, audit_data)
+
+    @staticmethod
+    async def log_reminder_acknowledged(
+        organization_id: str,
+        workspace_id: str,
+        card_id: str,
+        user_id: str,
+    ):
+        """Log reminder being marked as acknowledged (taken into consideration)"""
+        audit_data = AuditLogCreation(
+            action_type=AuditActionType.REMINDER_ACKNOWLEDGED,
+            card_id=card_id,
+            user_id=user_id,
+            details={"reminder_acknowledged": True},
+        )
+
+        return await AuditService.create_audit_log(organization_id, workspace_id, audit_data)
+
+    @staticmethod
+    async def log_completion_change(
+        organization_id: str,
+        workspace_id: str,
+        card_id: str,
+        user_id: str,
+        marked_done: bool,
+    ):
+        """Log card being marked as done or undone"""
+        action_type = AuditActionType.MARKED_DONE if marked_done else AuditActionType.MARKED_UNDONE
+
+        audit_data = AuditLogCreation(
+            action_type=action_type,
+            card_id=card_id,
+            user_id=user_id,
+            details={"completed": marked_done},
+        )
+
+        return await AuditService.create_audit_log(organization_id, workspace_id, audit_data)
+
+    @staticmethod
+    async def log_comment_added(
+        organization_id: str,
+        workspace_id: str,
+        card_id: str,
+        user_id: str,
+        comment_text: str,
+    ):
+        """Log a comment being added to a card"""
+        details = {
+            "comment": comment_text,
+        }
+
+        audit_data = AuditLogCreation(
+            action_type=AuditActionType.COMMENT_ADDED,
+            card_id=card_id,
+            user_id=user_id,
+            details=details,
+        )
+
+        return await AuditService.create_audit_log(organization_id, workspace_id, audit_data)

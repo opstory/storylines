@@ -1,0 +1,147 @@
+<app-collapsible-panel
+  [headerTitle]="'storylinePanel.title' | translate"
+  icon="timeline"
+  panelId="storyline"
+  [countValue]="(storylines$ | async)?.length || 0"
+  [addItemTooltip]="'storylinePanel.createTooltip' | translate"
+  addButtonPosition="after"
+  (collapseChange)="onCollapseChanged($event)"
+  (addItemClicked)="openAddStorylineModal()"
+>
+  <div
+    slot="header-actions"
+    class="header-actions"
+    [ngClass]="{ collapsed: panelCollapsed }"
+    *ngIf="!panelCollapsed"
+  >
+    <div class="header-action">
+      <button
+        rteButton
+        rteButtonVariant="secondary"
+        rteButtonSize="s"
+        (click)="toggleOngoing()"
+        class="storylines-filter-btn"
+        [ngClass]="{ active: (showOngoing$ | async) }"
+        [title]="'storylinePanel.ongoing' | translate"
+      >
+        <rte-icon
+          name="hourglass"
+          [size]="16"
+          [appearance]="(showOngoing$ | async) ? 'filled' : 'outlined'"
+        ></rte-icon>
+        <span class="btn-label">{{ 'storylinePanel.ongoing' | translate }}</span>
+      </button>
+      <app-counter [count]="(ongoingCount$ | async) ?? 0" [hideZeroCount]="false"></app-counter>
+    </div>
+    <div class="header-action">
+      <button
+        rteButton
+        rteButtonVariant="secondary"
+        rteButtonSize="s"
+        (click)="toggleClosed()"
+        class="storylines-filter-btn"
+        [ngClass]="{ active: (showClosed$ | async) }"
+        [title]="'storylinePanel.closed' | translate"
+      >
+        <rte-icon
+          name="check-circle"
+          [size]="16"
+          [appearance]="(showClosed$ | async) ? 'filled' : 'outlined'"
+        ></rte-icon>
+        <span class="btn-label">{{ 'storylinePanel.closed' | translate }}</span>
+      </button>
+      <app-counter [count]="(closedCount$ | async) ?? 0" [hideZeroCount]="false"></app-counter>
+    </div>
+  </div>
+
+  <div class="content">
+    <!-- Filter Component -->
+    <!-- <app-backlog-filter
+      [cards]="(allCards$ | async) || []"
+      [filteredCards]="(filteredCards$ | async) || []"
+      [defaultSortBy]="'timestamp'"
+      [defaultSortDirection]="'asc'"
+      (filterChange)="onFilterChange($event)"
+      id="storyline-backlog-filter"
+    ></app-backlog-filter> -->
+
+    <!-- Storylines -->
+    <div class="storylines-container">
+      <!-- Storylines -->
+      <div class="storylines-group" (wheel)="onMouseWheel($event)">
+        <div
+          class="storyline-group"
+          [class.closed]="storyline.closed"
+          *ngFor="
+            let storyline of filteredStorylines$ | async;
+            let i = index;
+            trackBy: trackByStorylineId
+          "
+          (dragover)="onDragOver($event)"
+          (dragenter)="onDragEnter($event, storyline)"
+          (dragleave)="onDragLeave($event, storyline)"
+          (drop)="onDrop($event, storyline)"
+          [attr.data-id]="storyline.id"
+          [style.borderTop]="'8px solid ' + (storyline.color || '#1976d2')"
+          [style.borderBottom]="'8px solid ' + (storyline.color || '#1976d2')"
+        >
+          <!-- Storyline header -->
+          <div class="storyline-header">
+            <h3 class="storyline-name">{{ storyline.title }} - {{ storyline.name }}</h3>
+            <app-counter
+              *ngIf="storyline.cards as cards"
+              [count]="cards.length"
+              [totalCount]="
+                storyline.totalCardsCount === cards.length ? undefined : storyline.totalCardsCount
+              "
+              [clearBackground]="true"
+            />
+            <div class="spacer" style="flex: 1"></div>
+            <div class="storyline-actions">
+              <div
+                rteDropdown
+                rteDropdownPosition="left"
+                (menuEvent)="onStorylineMenuEvent($event, storyline)"
+              >
+                <rte-icon-button
+                  rteDropdownTrigger
+                  name="more-vert"
+                  [ariaLabel]="'storylinePanel.actions' | translate"
+                  variant="neutral"
+                  size="m"
+                ></rte-icon-button>
+                <rte-dropdown-menu [items]="getStorylineMenuItems(storyline)" />
+              </div>
+            </div>
+          </div>
+
+          <div class="closed-storyline" *ngIf="storyline.closed">
+            <rte-icon name="check-circle" [size]="20"></rte-icon>
+            <span>{{ 'storylinePanel.closedSingular' | translate }}</span>
+          </div>
+
+          <!-- Empty state -->
+          <div class="empty-storyline" *ngIf="storyline.cards.length === 0">
+            <rte-icon name="timeline" [size]="20"></rte-icon>
+            <span>{{ 'storylinePanel.empty' | translate }}</span>
+          </div>
+
+          <!-- Cards list -->
+          <div class="storyline-cards" *ngIf="storyline.cards.length > 0">
+            <app-card *ngFor="let card of storyline.cards" [card]="card" />
+          </div>
+
+          <!-- Close/Reopen button -->
+          <div class="storyline-footer">
+            <button rteButton rteButtonVariant="text" (click)="toggleClotureStoryline(storyline)">
+              {{
+                (storyline.closed ? 'storylinePanel.reopenButton' : 'storylinePanel.closeButton')
+                  | translate
+              }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</app-collapsible-panel>

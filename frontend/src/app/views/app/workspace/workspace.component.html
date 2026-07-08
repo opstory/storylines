@@ -1,0 +1,69 @@
+<!-- Workspace header -->
+<app-workspace-header />
+
+<!-- Workspace with angular-split panels -->
+<as-split
+  class="content"
+  unit="pixel"
+  direction="horizontal"
+  [useTransition]="true"
+  gutterSize="10"
+  (dragEnd)="onDragEnd($event)"
+>
+  <!-- Custom gutter template -->
+  <ng-template asSplitGutter let-isDragged="isDragged">
+    <div class="split-gutter" [class.dragging]="isDragged" asSplitGutterDragHandle>
+      <div class="gutter-handle"></div>
+    </div>
+  </ng-template>
+
+  <!-- Backlog Panel (Left) -->
+  <as-split-area
+    [size]="getPanelSize('backlog')"
+    [minSize]="getPanelMinSize('backlog')"
+    [maxSize]="getPanelMaxSize('backlog')"
+  >
+    <app-backlog
+      class="panel-content"
+      (createCard)="handleCardCreation($event)"
+      (collapseChange)="onPanelCollapseChange('backlog', $event)"
+    />
+  </as-split-area>
+
+  <!-- Collections Panel (Center - Flexible) -->
+  <as-split-area
+    [size]="getPanelSize('collections')"
+    [minSize]="getPanelMinSize('collections')"
+    [maxSize]="getPanelMaxSize('collections')"
+  >
+    <app-collections
+      class="panel-content"
+      (createCard)="handleCardCreation($event)"
+      (collapseChange)="onPanelCollapseChange('collections', $event)"
+    />
+  </as-split-area>
+
+  <!-- Timeline Panel -->
+  <as-split-area
+    [size]="getPanelSize('timeline')"
+    [minSize]="getPanelMinSize('timeline')"
+    [maxSize]="getPanelMaxSize('timeline')"
+  >
+    <app-timeline-panel
+      class="panel-content"
+      (collapseChange)="onPanelCollapseChange('timeline', $event)"
+    />
+  </as-split-area>
+
+  <!-- Storyline Panel (Right) -->
+  <as-split-area
+    [size]="getPanelSize('storyline')"
+    [minSize]="getPanelMinSize('storyline')"
+    [maxSize]="getPanelMaxSize('storyline')"
+  >
+    <app-storyline
+      class="panel-content"
+      (collapseChange)="onPanelCollapseChange('storyline', $event)"
+    />
+  </as-split-area>
+</as-split>

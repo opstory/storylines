@@ -1,0 +1,20 @@
+<mat-card *ngIf="errorMessage" class="error-message">
+  <mat-card-content>
+    <div class="error-content">
+      <div class="error-text">
+        <mat-icon>error_outline</mat-icon>
+        <span>
+          {{ errorMessage }}
+        </span>
+      </div>
+      <button
+        *ngIf="hasRefreshListener"
+        mat-icon-button
+        (click)="onRefresh()"
+        [matTooltip]="'common.refresh' | translate"
+      >
+        <mat-icon>refresh</mat-icon>
+      </button>
+    </div>
+  </mat-card-content>
+</mat-card>

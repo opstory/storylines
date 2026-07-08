@@ -1,0 +1,331 @@
+<div class="settings-page">
+  <!-- Sidebar Navigation -->
+  <app-sidebar-navigation
+    [sections]="sections"
+    [selectedSectionId]="selectedSection"
+    [userInfo]="userInfo"
+    (sectionChanged)="selectedSection = $event"
+  >
+  </app-sidebar-navigation>
+
+  <!-- Main Content Area -->
+  <main class="settings-content">
+    <!-- Header -->
+    <div class="settings-header" *ngIf="!selectedSection.startsWith('admin-')">
+      <h1>
+        <mat-icon>settings</mat-icon>
+        {{ 'settings.title' | translate }}
+      </h1>
+    </div>
+
+    <!-- Profile Section -->
+    <section *ngIf="selectedSection === 'profile'" class="settings-section">
+      <h2 class="section-title">{{ 'settings.profile.title' | translate }}</h2>
+
+      <mat-card appearance="outlined" style="margin-bottom: 24px">
+        <mat-card-content *ngIf="userInfo">
+          <div style="display: flex; align-items: center; gap: 24px">
+            <!-- Avatar -->
+            <div
+              style="
+                width: 96px;
+                height: 96px;
+                border-radius: 50%;
+                background: color-mix(in srgb, var(--mat-sys-on-surface) 10%, transparent);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 40px;
+                box-shadow: 0 2px 8px color-mix(in srgb, var(--mat-sys-on-surface) 10%, transparent);
+                border: 2px solid var(--mat-sys-outline-variant);
+                overflow: hidden;
+              "
+            >
+              <svg width="100" height="100" [data-jdenticon-value]="userInfo.username"></svg>
+            </div>
+
+            <!-- Info -->
+            <div style="display: flex; flex-direction: column; gap: 8px">
+              <span style="font-size: 1.25rem; font-weight: 500">{{ userInfo.name }}</span>
+              <span style="color: var(--mat-sys-outline-variant)">{{ userInfo.email }}</span>
+            </div>
+          </div>
+        </mat-card-content>
+        <mat-card-actions align="end" *ngIf="canEditProfile">
+          <button mat-button (click)="editProfile()">
+            {{ 'settings.profile.edit' | translate }}
+          </button>
+        </mat-card-actions>
+      </mat-card>
+
+      <mat-card appearance="outlined">
+        <mat-card-content>
+          <div class="setting-row">
+            <div class="setting-info">
+              <h3>{{ 'settings.profile.languageTitle' | translate }}</h3>
+              <p>{{ 'settings.profile.languageDescription' | translate }}</p>
+              <p>{{ 'settings.profile.languageHint' | translate }}</p>
+            </div>
+            <div class="setting-control">
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'common.language' | translate }}</mat-label>
+                <mat-select
+                  [(value)]="selectedLanguage"
+                  (selectionChange)="changeLanguage(selectedLanguage)"
+                >
+                  <mat-option *ngFor="let language of availableLanguages" [value]="language">
+                    {{ 'settings.profile.languageOptions.' + language | translate }}
+                  </mat-option>
+                </mat-select>
+              </mat-form-field>
+            </div>
+          </div>
+        </mat-card-content>
+      </mat-card>
+    </section>
+
+    <!-- API Keys Section -->
+    <section *ngIf="selectedSection === 'api-keys'" class="settings-section">
+      <h2 class="section-title">{{ 'settings.apiKeys.title' | translate }}</h2>
+
+      <mat-card appearance="outlined" style="overflow: hidden">
+        <!-- Loading spinner for API keys -->
+        <mat-progress-bar
+          *ngIf="isLoadingKeys || isCreatingKey"
+          mode="indeterminate"
+          color="primary"
+          style="width: 100%"
+        ></mat-progress-bar>
+
+        <mat-card-content>
+          <!-- API keys list -->
+          <ng-container *ngIf="apiKeys && apiKeys.length > 0; else noKeys">
+            <div class="api-keys">
+              <table mat-table [dataSource]="apiKeys" class="mat-elevation-z1 api-keys-table">
+                <!-- Title Column -->
+                <ng-container matColumnDef="title">
+                  <th mat-header-cell *matHeaderCellDef>
+                    {{ 'settings.apiKeys.columns.name' | translate }}
+                  </th>
+                  <td mat-cell *matCellDef="let key">{{ key.title }}</td>
+                </ng-container>
+
+                <!-- Type Column -->
+                <ng-container matColumnDef="type">
+                  <th mat-header-cell *matHeaderCellDef>
+                    {{ 'settings.apiKeys.columns.type' | translate }}
+                  </th>
+                  <td mat-cell *matCellDef="let key">{{ getApiKeyTypeLabel(key.type) }}</td>
+                </ng-container>
+
+                <!-- Organization Column -->
+                <ng-container matColumnDef="organization">
+                  <th mat-header-cell *matHeaderCellDef>
+                    {{ 'settings.apiKeys.columns.organization' | translate }}
+                  </th>
+                  <td mat-cell *matCellDef="let key">
+                    {{ key.organization_name }}
+                  </td>
+                </ng-container>
+
+                <!-- Actions Column -->
+                <ng-container matColumnDef="actions">
+                  <th mat-header-cell *matHeaderCellDef></th>
+                  <td mat-cell *matCellDef="let key">
+                    <button
+                      mat-button
+                      (click)="deleteKey(key)"
+                      [disabled]="isDeletingKey === key.id"
+                    >
+                      <mat-icon *ngIf="isDeletingKey !== key.id">delete</mat-icon>
+                      <mat-spinner *ngIf="isDeletingKey === key.id" diameter="20"></mat-spinner>
+                      {{ 'common.delete' | translate }}
+                    </button>
+                  </td>
+                </ng-container>
+
+                <tr
+                  mat-header-row
+                  *matHeaderRowDef="['title', 'type', 'organization', 'actions']"
+                ></tr>
+                <tr
+                  mat-row
+                  *matRowDef="let row; columns: ['title', 'type', 'organization', 'actions']"
+                ></tr>
+                <tr *ngIf="apiKeys.length === 0">
+                  <td colspan="4" style="text-align: center">No API Keys</td>
+                </tr>
+              </table>
+            </div>
+          </ng-container>
+          <ng-template #noKeys>
+            <p>{{ 'settings.apiKeys.empty' | translate }}</p>
+          </ng-template>
+        </mat-card-content>
+
+        <!-- Actions -->
+        <mat-card-actions align="end">
+          <button
+            mat-button
+            (click)="openAddKeyModal()"
+            [disabled]="isCreatingKey"
+            style="display: flex; align-items: center"
+          >
+            <mat-icon>add</mat-icon>
+            {{ 'settings.apiKeys.create' | translate }}
+          </button>
+          <button mat-button (click)="loadApiKeys()" [disabled]="isLoadingKeys">
+            <mat-icon>refresh</mat-icon>
+            {{ 'common.refresh' | translate }}
+          </button>
+        </mat-card-actions>
+      </mat-card>
+    </section>
+
+    <!-- Notifications Section -->
+    <section *ngIf="selectedSection === 'notifications'" class="settings-section">
+      <h2 class="section-title">{{ 'settings.notifications.title' | translate }}</h2>
+
+      <mat-card appearance="outlined">
+        <mat-card-content>
+          <div class="setting-row">
+            <div class="setting-info">
+              <h3 *ngIf="notificationSettings.enabled">
+                {{ 'settings.notifications.enabled' | translate }}
+              </h3>
+              <h3 *ngIf="!notificationSettings.enabled">
+                {{ 'settings.notifications.disabled' | translate }}
+              </h3>
+              <p>{{ 'settings.notifications.description' | translate }}</p>
+            </div>
+            <div class="setting-control">
+              <mat-slide-toggle
+                [checked]="notificationSettings.enabled"
+                [disabled]="notificationPermissionStatus === 'denied'"
+                (change)="toggleNotifications()"
+              >
+              </mat-slide-toggle>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <h3>{{ 'settings.notifications.snoozeTitle' | translate }}</h3>
+              <p>{{ 'settings.notifications.snoozeDescription' | translate }}</p>
+            </div>
+            <div class="setting-control">
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'settings.notifications.snoozeMinutes' | translate }}</mat-label>
+                <input
+                  matInput
+                  type="number"
+                  min="1"
+                  max="180"
+                  [(ngModel)]="snoozeDuration"
+                  (change)="updateSnoozeDuration()"
+                />
+              </mat-form-field>
+            </div>
+          </div>
+
+          <div
+            *ngIf="notificationPermissionStatus === 'denied'"
+            style="display: flex; align-items: center; gap: 8px; padding-top: 8px"
+          >
+            <mat-icon>warning</mat-icon>
+            <span>{{ 'settings.notifications.permissionDeniedDescription' | translate }}</span>
+            <button mat-button (click)="requestNotificationPermission()">
+              {{ 'settings.notifications.requestAgain' | translate }}
+            </button>
+          </div>
+
+          <div
+            *ngIf="notificationPermissionStatus === 'default'"
+            style="display: flex; align-items: center; gap: 8px; padding-top: 8px"
+          >
+            <mat-icon>info</mat-icon>
+            <span>{{ 'settings.notifications.permissionDefaultDescription' | translate }}</span>
+            <button mat-button (click)="requestNotificationPermission()">
+              {{ 'settings.notifications.grantPermission' | translate }}
+            </button>
+          </div>
+        </mat-card-content>
+      </mat-card>
+    </section>
+
+    <!-- Workspaces Section -->
+    <section *ngIf="selectedSection === 'workspaces'" class="settings-section">
+      <h2 class="section-title">{{ 'settings.workspaces.title' | translate }}</h2>
+
+      <mat-card appearance="outlined">
+        <mat-card-content>
+          <mat-progress-bar
+            *ngIf="isLoadingWorkspaces"
+            mode="indeterminate"
+            color="primary"
+          ></mat-progress-bar>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <h3>{{ 'settings.workspaces.defaultTitle' | translate }}</h3>
+              <p>
+                {{ 'settings.workspaces.defaultDescription' | translate }}
+              </p>
+            </div>
+            <div class="setting-control">
+              <mat-form-field appearance="outline" style="min-width: 200px">
+                <mat-label>{{ 'settings.workspaces.selectLabel' | translate }}</mat-label>
+                <mat-select
+                  [(value)]="preferredWorkspaceId"
+                  (selectionChange)="updatePreferredWorkspace(preferredWorkspaceId)"
+                  [disabled]="isLoadingWorkspaces"
+                >
+                  <mat-option [value]="null">{{
+                    'settings.workspaces.none' | translate
+                  }}</mat-option>
+                  <mat-option *ngFor="let workspace of workspaces" [value]="workspace._id">
+                    {{ workspace.name }}
+                  </mat-option>
+                </mat-select>
+              </mat-form-field>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <h3>{{ 'settings.workspaces.resetLayoutTitle' | translate }}</h3>
+              <p>{{ 'settings.workspaces.resetLayoutDescription' | translate }}</p>
+            </div>
+            <button mat-button (click)="resetLayout()">
+              <mat-icon>restore</mat-icon>
+              {{ 'common.reset' | translate }}
+            </button>
+          </div>
+        </mat-card-content>
+      </mat-card>
+    </section>
+
+    <!-- Admin Section Title -->
+    <div *ngIf="selectedSection.startsWith('admin-')" class="admin-section-header">
+      <h1>
+        <mat-icon>admin_panel_settings</mat-icon>
+        {{ 'settings.adminTitle' | translate }}
+      </h1>
+    </div>
+
+    <!-- Admin Users Section -->
+    <section *ngIf="selectedSection === 'admin-users'" class="settings-section">
+      <app-admin-users></app-admin-users>
+    </section>
+
+    <!-- Admin Organizations Section -->
+    <section *ngIf="selectedSection === 'admin-organizations'" class="settings-section">
+      <app-admin-organizations></app-admin-organizations>
+    </section>
+
+    <!-- Admin Data Section -->
+    <section *ngIf="selectedSection === 'admin-data'" class="settings-section">
+      <app-admin-data></app-admin-data>
+    </section>
+  </main>
+</div>

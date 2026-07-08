@@ -1,0 +1,532 @@
+import { OnDestroy, OnInit, Component, inject, signal } from '@angular/core';
+import { ApiService, ApiKey, ApiKeyCreation } from '../../../services/api.service';
+import { OrganizationStoreService } from '../../../services/organization-store.service';
+import { AuthService } from '../../../services/auth.service';
+import { NotificationService } from '../../../services/notification.service';
+import { WorkspacePanelsService } from '../../../services/resizable-panels.service';
+import { AdminService } from '../../../services/admin.service';
+import { ActivatedRoute } from '@angular/router';
+import { UserInfo } from '../../../models/user';
+import { NotificationSettings } from '../../../models/notification';
+import { Workspace } from '../../../models/organizations';
+import { CommonModule } from '@angular/common';
+import {
+  MAT_DIALOG_DATA,
+  MatDialog,
+  MatDialogActions,
+  MatDialogClose,
+  MatDialogContent,
+  MatDialogRef,
+  MatDialogTitle,
+} from '@angular/material/dialog';
+import { SharedMaterialModule } from '../../../shared/shared-material.module';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { NgxJdenticonModule } from 'ngx-jdenticon';
+import { MatExpansionModule } from '@angular/material/expansion';
+import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { Router } from '@angular/router';
+import {
+  SidebarNavigationComponent,
+  SidebarSection,
+} from '../../../shared/components/sidebar-navigation/sidebar-navigation.component';
+import {
+  ConfirmDialogComponent,
+  ConfirmDialogData,
+} from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { AdminUsersComponent } from './admin/user/admin-users.component';
+import { AdminOrganizationsComponent } from './admin/organization/admin-organizations.component';
+import { AdminDataComponent } from './admin/data/admin-data.component';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { AppLanguage, LanguageService } from '../../../services/language.service';
+import { Subscription } from 'rxjs';
+
+@Component({
+  selector: 'app-settings',
+  templateUrl: './settings.component.html',
+  styleUrls: ['./settings.component.scss'],
+  imports: [
+    SharedMaterialModule,
+    CommonModule,
+    NgxJdenticonModule,
+    SidebarNavigationComponent,
+    MatExpansionModule,
+    ReactiveFormsModule,
+    AdminUsersComponent,
+    AdminOrganizationsComponent,
+    AdminDataComponent,
+  ],
+})
+export class SettingsComponent implements OnInit, OnDestroy {
+  // Page navigation
+  selectedSection: string = 'profile';
+  sections: SidebarSection[] = [];
+  readonly availableLanguages: AppLanguage[] = ['en', 'fr'];
+  selectedLanguage: AppLanguage = 'en';
+  canEditProfile: boolean;
+
+  // Profile
+  userInfo: UserInfo | null = null;
+
+  // API Keys
+  apiKeys: ApiKey[] | null = null;
+  newApiKeyName: string = '';
+  readonly dialog = inject(MatDialog);
+  readonly snackBar = inject(MatSnackBar);
+  isLoadingKeys: boolean = false;
+  isCreatingKey: boolean = false;
+  isDeletingKey: string | null = null;
+
+  // Notifications
+  notificationSettings: NotificationSettings = {
+    enabled: false,
+  };
+  notificationPermissionStatus: NotificationPermission = 'default';
+  snoozeDuration: number = 5;
+
+  // Workspaces
+  workspaces: Workspace[] = [];
+  isLoadingWorkspaces: boolean = false;
+  preferredWorkspaceId: string | null = null;
+  userOrganizationId: string | null = null;
+
+  // For checking self-admin removal (may be used in templates)
+  currentUserId: string | null = null;
+
+  // Admin form properties
+  organizationForm: FormGroup;
+  userForm: FormGroup;
+
+  private readonly activatedRoute = inject(ActivatedRoute);
+  private readonly translate = inject(TranslateService);
+  private readonly languageService = inject(LanguageService);
+  private languageSubscription?: Subscription;
+
+  constructor(
+    private apiService: ApiService,
+    private authService: AuthService,
+    private notificationService: NotificationService,
+    private panelsService: WorkspacePanelsService,
+    private organizationStore: OrganizationStoreService,
+    private adminService: AdminService,
+    private fb: FormBuilder,
+    private router: Router
+  ) {
+    this.canEditProfile = this.authService.isAuthEnabled();
+    this.selectedLanguage = this.languageService.getCurrentLanguage();
+    this.updateSections();
+
+    this.authService.getUserInfo().then(info => {
+      this.userInfo = info;
+      this.snoozeDuration = this.notificationService.snoozeDuration;
+      this.preferredWorkspaceId = info?.preferred_workspace || null;
+    });
+
+    this.notificationSettings = this.notificationService.getSettings();
+    this.notificationPermissionStatus = this.notificationService.getNotificationPermission();
+
+    // Initialize admin forms
+    this.organizationForm = this.fb.group({
+      name: ['', Validators.required],
+    });
+    this.userForm = this.fb.group({
+      user_id: ['', Validators.required],
+    });
+  }
+
+  async ngOnInit() {
+    this.languageSubscription = this.languageService.currentLanguage$.subscribe(language => {
+      this.selectedLanguage = language;
+      this.updateSections();
+    });
+
+    // Check for section query parameter
+    this.activatedRoute.queryParams.subscribe(params => {
+      if (params['section']) {
+        this.selectedSection = params['section'];
+      }
+    });
+
+    this.loadApiKeys();
+    this.loadWorkspaces();
+
+    // Get current user info to check for self-admin removal
+    try {
+      const userInfo = await this.authService.getUserInfo();
+      this.currentUserId = userInfo?.username || null;
+    } catch (error) {
+      console.error('Error getting current user info:', error);
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.languageSubscription?.unsubscribe();
+  }
+
+  async changeLanguage(language: AppLanguage): Promise<void> {
+    await this.languageService.setLanguage(language);
+    this.openTranslatedSnackBar('settings.profile.languageUpdated');
+  }
+
+  getApiKeyTypeLabel(type: ApiKey['type']): string {
+    switch (type) {
+      case 'mockup':
+        return this.translate.instant('settings.apiKeys.types.mockup');
+      case 'data':
+        return this.translate.instant('settings.apiKeys.types.data');
+      case 'smart_pen':
+        return this.translate.instant('settings.apiKeys.types.smartPen');
+      default:
+        return type;
+    }
+  }
+
+  private updateSections(): void {
+    this.sections = [
+      {
+        title: this.translate.instant('settings.nav.settings'),
+        icon: 'settings',
+        links: [
+          { id: 'profile', label: this.translate.instant('settings.nav.profile'), icon: 'person' },
+          {
+            id: 'api-keys',
+            label: this.translate.instant('settings.nav.apiKeys'),
+            icon: 'vpn_key',
+          },
+          {
+            id: 'notifications',
+            label: this.translate.instant('settings.nav.notifications'),
+            icon: 'notifications',
+          },
+          {
+            id: 'workspaces',
+            label: this.translate.instant('settings.nav.workspaces'),
+            icon: 'workspaces',
+          },
+        ],
+      },
+      {
+        title: this.translate.instant('settings.nav.administration'),
+        icon: 'admin_panel_settings',
+        isAdmin: true,
+        links: [
+          {
+            id: 'admin-users',
+            label: this.translate.instant('settings.nav.users'),
+            icon: 'people',
+          },
+          {
+            id: 'admin-organizations',
+            label: this.translate.instant('settings.nav.organizations'),
+            icon: 'business',
+          },
+          { id: 'admin-data', label: this.translate.instant('settings.nav.data'), icon: 'storage' },
+        ],
+      },
+    ];
+  }
+
+  private openTranslatedSnackBar(key: string, params?: Record<string, string>): void {
+    this.snackBar.open(
+      this.translate.instant(key, params),
+      this.translate.instant('common.close'),
+      {
+        duration: 3000,
+      }
+    );
+  }
+
+  loadApiKeys(): void {
+    this.isLoadingKeys = true;
+    this.apiService.getApiKeys().subscribe({
+      next: keys => {
+        this.apiKeys = keys;
+        this.isLoadingKeys = false;
+      },
+      error: error => {
+        console.error('Error loading API keys:', error);
+        this.isLoadingKeys = false;
+        this.openTranslatedSnackBar('settings.apiKeys.loadError');
+      },
+    });
+  }
+
+  loadWorkspaces(): void {
+    this.isLoadingWorkspaces = true;
+    this.organizationStore.getUserOrganizationId().then(orgId => {
+      this.userOrganizationId = orgId;
+      if (!orgId) {
+        this.isLoadingWorkspaces = false;
+        return;
+      }
+
+      this.apiService.getWorkspaces(orgId).subscribe({
+        next: (workspaces: Workspace[]) => {
+          this.workspaces = workspaces;
+          this.isLoadingWorkspaces = false;
+        },
+        error: error => {
+          console.error('Error loading workspaces:', error);
+          this.isLoadingWorkspaces = false;
+        },
+      });
+    });
+  }
+
+  updatePreferredWorkspace(workspaceId: string | null): void {
+    this.apiService.setPreferredWorkspace(workspaceId).subscribe({
+      next: () => {
+        this.preferredWorkspaceId = workspaceId;
+        if (this.userInfo) {
+          this.userInfo.preferred_workspace = workspaceId;
+        }
+        const workspaceName =
+          workspaceId && this.workspaces
+            ? this.workspaces.find(w => w._id === workspaceId)?.name
+            : null;
+        const messageKey = workspaceName
+          ? 'settings.workspaces.updateSuccess'
+          : 'settings.workspaces.clearedSuccess';
+        this.openTranslatedSnackBar(messageKey, workspaceName ? { workspaceName } : undefined);
+      },
+      error: error => {
+        console.error('Error updating preferred workspace:', error);
+        this.openTranslatedSnackBar('settings.workspaces.updateError');
+      },
+    });
+  }
+
+  openAddKeyModal(): void {
+    const dialogRef = this.dialog.open(NewApiKeyDialog, {
+      data: { title: this.translate.instant('settings.apiKeys.newKeyDialog.title') },
+      width: '600px',
+    });
+
+    dialogRef.afterClosed().subscribe(result => {
+      if (result) {
+        result.title = result.title.trim();
+        this.addApiKey(result);
+      }
+    });
+  }
+
+  addApiKey(data: ApiKeyCreation): void {
+    this.isCreatingKey = true;
+    this.apiService.postApiKey(data).subscribe({
+      next: api_key => {
+        this.newApiKeyName = '';
+
+        // Open the dialog to display the API key
+        this.dialog.open(DisplayKeyDialog, {
+          data: api_key,
+          width: '600px',
+        });
+        this.loadApiKeys();
+      },
+      error: error => {
+        console.error('Error creating API key:', error);
+        this.openTranslatedSnackBar('settings.apiKeys.createError');
+        this.isCreatingKey = false;
+      },
+      complete: () => {
+        this.isCreatingKey = false;
+      },
+    });
+  }
+
+  deleteKey(key: ApiKey): void {
+    this.isDeletingKey = key.id;
+    this.apiService.deleteApiKey(key.id).subscribe({
+      next: () => {
+        if (this.apiKeys === null) return;
+        this.apiKeys = this.apiKeys.filter(k => k.id !== key.id);
+        this.isDeletingKey = null;
+
+        // Display success message
+        this.openTranslatedSnackBar('settings.apiKeys.deleteSuccess');
+      },
+      error: error => {
+        console.error('Error deleting API key:', error);
+        this.isDeletingKey = null;
+        this.openTranslatedSnackBar('settings.apiKeys.deleteError');
+      },
+    });
+  }
+
+  // Notification methods
+  async toggleNotifications(): Promise<void> {
+    if (!this.notificationSettings.enabled) {
+      // Turning on notifications - request permission
+      const hasPermission = await this.notificationService.requestNotificationPermission();
+      if (!hasPermission) {
+        this.openTranslatedSnackBar('settings.notifications.permissionDenied');
+        return;
+      }
+      this.notificationPermissionStatus = this.notificationService.getNotificationPermission();
+    }
+
+    this.notificationSettings.enabled = !this.notificationSettings.enabled;
+    this.notificationService.updateSettings(this.notificationSettings);
+
+    const message = this.notificationSettings.enabled
+      ? 'settings.notifications.enabledMessage'
+      : 'settings.notifications.disabledMessage';
+
+    this.openTranslatedSnackBar(message);
+  }
+
+  async requestNotificationPermission(): Promise<void> {
+    const hasPermission = await this.notificationService.requestNotificationPermission();
+    this.notificationPermissionStatus = this.notificationService.getNotificationPermission();
+
+    if (hasPermission) this.openTranslatedSnackBar('settings.notifications.permissionGranted');
+    else this.openTranslatedSnackBar('settings.notifications.permissionRejected');
+  }
+
+  updateSnoozeDuration(): void {
+    if (this.snoozeDuration < 1 || this.snoozeDuration > 180) {
+      this.openTranslatedSnackBar('settings.notifications.snoozeRangeError');
+      return;
+    }
+
+    // Update in service
+    this.notificationService.setSnoozeDuration(this.snoozeDuration);
+
+    // Update in backend
+    this.apiService.updateUserPreferences({ snooze_duration: this.snoozeDuration }).subscribe({
+      next: () => {
+        this.openTranslatedSnackBar('settings.notifications.snoozeUpdateSuccess');
+      },
+      error: error => {
+        console.error('Error updating snooze duration:', error);
+        this.openTranslatedSnackBar('settings.notifications.updateError');
+      },
+    });
+  }
+
+  editProfile(): void {
+    this.authService.openProfile();
+  }
+
+  resetLayout(): void {
+    this.panelsService.resetToDefaults();
+    this.openTranslatedSnackBar('settings.workspaces.resetLayoutSuccess');
+  }
+}
+
+@Component({
+  selector: 'new-key-dialog',
+  templateUrl: 'new-key-dialog.html',
+  imports: [
+    CommonModule,
+    SharedMaterialModule,
+    MatDialogTitle,
+    MatDialogContent,
+    MatDialogActions,
+    MatDialogClose,
+  ],
+})
+export class NewApiKeyDialog {
+  readonly dialogRef = inject(MatDialogRef<NewApiKeyDialog>);
+  readonly data = inject<{ title: string; type: 'mockup' | 'data' | 'smart_pen' | null }>(
+    MAT_DIALOG_DATA
+  );
+  readonly title = signal(this.data.title);
+  organizationId: string | null = null;
+  keyType: 'mockup' | 'data' | 'smart_pen' | null = null;
+
+  constructor(
+    private organizationStore: OrganizationStoreService,
+    private apiService: ApiService
+  ) {
+    this.keyType = this.data.type;
+  }
+
+  ngOnInit() {
+    this.getOrganizationId();
+  }
+
+  onNoClick(): void {
+    this.dialogRef.close();
+  }
+
+  getOrganizationId() {
+    this.organizationStore.getUserOrganizationId().then((userOrganizationId: string | null) => {
+      this.organizationId = userOrganizationId;
+    });
+  }
+
+  isKeyValid(): boolean {
+    return this.title().trim().length > 0 && this.organizationId !== null && this.keyType != null;
+  }
+}
+
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
+
+@Component({
+  selector: 'display-key-dialog',
+  template: `
+    <h2 mat-dialog-title>{{ 'settings.apiKeys.displayDialog.title' | translate }}</h2>
+    <mat-dialog-content>
+      <p>{{ 'settings.apiKeys.displayDialog.description' | translate }}</p>
+      <mat-form-field appearance="fill" class="full-width">
+        <input matInput [value]="apiKey" readonly />
+        <button
+          mat-icon-button
+          matSuffix
+          (click)="copyKey()"
+          [matTooltip]="'settings.apiKeys.displayDialog.tooltip' | translate"
+        >
+          <mat-icon>content_copy</mat-icon>
+        </button>
+      </mat-form-field>
+      <p>
+        <strong>{{ 'settings.apiKeys.displayDialog.noteLabel' | translate }}</strong>
+        {{ 'settings.apiKeys.displayDialog.note' | translate }}
+      </p>
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button mat-button mat-dialog-close>{{ 'common.close' | translate }}</button>
+    </mat-dialog-actions>
+  `,
+  styles: [
+    `
+      .full-width {
+        width: 100%;
+      }
+    `,
+  ],
+  imports: [
+    CommonModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatButtonModule,
+    MatDialogTitle,
+    MatDialogContent,
+    MatDialogActions,
+    MatDialogClose,
+    MatIconModule,
+    MatTooltipModule,
+    TranslatePipe,
+  ],
+})
+export class DisplayKeyDialog {
+  readonly apiKey = inject<string>(MAT_DIALOG_DATA);
+  readonly snackBar = inject(MatSnackBar);
+  readonly translate = inject(TranslateService);
+
+  copyKey() {
+    navigator.clipboard.writeText(this.apiKey).then(() => {
+      this.snackBar.open(
+        this.translate.instant('settings.apiKeys.displayDialog.copied'),
+        this.translate.instant('common.close'),
+        {
+          duration: 2000,
+        }
+      );
+    });
+  }
+}

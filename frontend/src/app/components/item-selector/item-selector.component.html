@@ -1,0 +1,92 @@
+<div class="item-selector-menu">
+  <!-- Title -->
+  <div class="selector-title" *ngIf="selectorTitle">
+    {{ selectorTitle }}
+  </div>
+
+  <!-- Search input -->
+  <div class="search-wrapper">
+    <mat-form-field appearance="outline" class="search-field">
+      <mat-label>{{ 'itemSelector.searchLabel' | translate }}</mat-label>
+      <input
+        matInput
+        [ngModel]="searchTerm()"
+        (ngModelChange)="searchTerm.set($event); onSearchChange()"
+        [placeholder]="'itemSelector.searchPlaceholder' | translate"
+        autofocus
+      />
+      <mat-icon matSuffix>search</mat-icon>
+    </mat-form-field>
+  </div>
+
+  <!-- Items list container with scrolling -->
+  <div class="items-list-container">
+    <!-- No results message -->
+    <div class="no-results" *ngIf="filteredItems().length === 0 && searchTerm() && !showCreateForm">
+      <p>{{ 'itemSelector.noResults' | translate: { term: searchTerm() } }}</p>
+    </div>
+
+    <!-- Items list -->
+    <div class="items-list" *ngIf="filteredItems().length > 0 && !showCreateForm">
+      <button
+        *ngFor="let item of filteredItems()"
+        mat-menu-item
+        [class.selected]="isItemSelected(item.id)"
+        (click)="toggleItemSelection(item.id, $event)"
+        class="selector-item"
+      >
+        <mat-icon class="check-icon" *ngIf="isItemSelected(item.id)">check</mat-icon>
+        <mat-icon class="check-icon" *ngIf="!isItemSelected(item.id)"></mat-icon>
+        <span class="item-text">{{ getItemDisplayInline(item) }}</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Create new section -->
+  <div class="create-section" *ngIf="!showCreateForm && allowCreate">
+    <mat-divider></mat-divider>
+    <div *ngIf="filteredItems().length > 0 || !searchTerm()">
+      <button mat-menu-item (click)="openCreateForm()" class="create-button">
+        <mat-icon>add</mat-icon>
+        <span>{{ createItemLabel || ('itemSelector.createDefault' | translate) }}</span>
+      </button>
+    </div>
+    <button
+      mat-stroked-button
+      color="primary"
+      (click)="openCreateForm()"
+      *ngIf="filteredItems().length === 0 && searchTerm() && !showCreateForm"
+      class="create-button-full"
+    >
+      <mat-icon>add</mat-icon>
+      {{ 'itemSelector.createNamed' | translate: { name: searchTerm() } }}
+    </button>
+  </div>
+
+  <!-- Create form -->
+  <div class="create-form" *ngIf="showCreateForm && itemType !== 'storyline'">
+    <mat-divider></mat-divider>
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>{{ 'itemSelector.nameLabel' | translate }}</mat-label>
+      <input
+        matInput
+        [(ngModel)]="newItemName"
+        (keydown.enter)="submitCreateItem()"
+        (keydown.escape)="cancelCreateForm()"
+        autofocus
+        [placeholder]="'itemSelector.namePlaceholder' | translate"
+      />
+    </mat-form-field>
+    <div class="form-buttons">
+      <button mat-button (click)="cancelCreateForm()">{{ 'common.cancel' | translate }}</button>
+      <button
+        mat-raised-button
+        color="primary"
+        (click)="submitCreateItem()"
+        [disabled]="!newItemName.trim()"
+      >
+        {{ 'common.create' | translate }}
+      </button>
+    </div>
+  </div>
+</div>
