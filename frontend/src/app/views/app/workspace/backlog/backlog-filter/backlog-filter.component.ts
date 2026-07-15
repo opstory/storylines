@@ -12,7 +12,7 @@ import { Observable, map, combineLatest, BehaviorSubject, Subscription } from 'r
 import { CommonModule } from '@angular/common';
 import { SharedMaterialModule } from '../../../../../shared/shared-material.module';
 import { BacklogFilter, defaultBacklogFilter } from '../../../../../models/backlog-filter';
-import { Card } from '../../../../../models/card';
+import { Card, CardStatus } from '../../../../../models/card';
 import { Collection } from '../../../../../models/organizations';
 import { AuthService } from '../../../../../services/auth.service';
 import { CardsService } from '../../../../../services/cards.service';
@@ -43,6 +43,13 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
   availableTags: string[] = [];
   availableUsers: string[] = [];
 
+  // Status filter options
+  statusOptions: { value: CardStatus; labelKey: string }[] = [
+    { value: 'ongoing', labelKey: 'cards.menu.statusOngoing' },
+    { value: 'done', labelKey: 'cards.menu.statusDone' },
+    { value: 'obsolete', labelKey: 'cards.menu.statusObsolete' },
+  ];
+
   constructor(
     private fb: FormBuilder,
     private authService: AuthService,
@@ -59,6 +66,7 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
       withReminder: [null],
       isUnread: [null],
       user: [null],
+      status: [[]],
       sortBy: [this.defaultSortBy],
       sortDirection: [this.defaultSortDirection],
     });
@@ -123,6 +131,7 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
       withReminder: this.filterForm.value.withReminder,
       isUnread: this.filterForm.value.isUnread,
       user: this.filterForm.value.user,
+      status: this.filterForm.value.status || [],
       sortBy: this.filterForm.value.sortBy || this.defaultSortBy,
       sortDirection: this.filterForm.value.sortDirection || this.defaultSortDirection,
     };
@@ -169,6 +178,7 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
       withReminder: null,
       isUnread: null,
       user: null,
+      status: [],
       sortBy: this.defaultSortBy,
       sortDirection: this.defaultSortDirection,
     });
@@ -193,6 +203,7 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
       values.withReminder !== null ||
       values.isUnread !== null ||
       values.user ||
+      (values.status && values.status.length > 0) ||
       values.sortBy !== this.defaultSortBy ||
       values.sortDirection !== this.defaultSortDirection
     );

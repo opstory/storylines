@@ -1,3 +1,5 @@
+import { CardStatus } from './card';
+
 // Filter interface for backlog cards
 export interface BacklogFilter {
   searchText: string;
@@ -10,6 +12,7 @@ export interface BacklogFilter {
   withReminder: boolean | null;
   isUnread: boolean | null;
   user: string | null;
+  status: CardStatus[];
   sortBy: 'timestamp' | 'title';
   sortDirection: 'asc' | 'desc';
 }
@@ -26,6 +29,7 @@ export const defaultBacklogFilter: BacklogFilter = {
   withReminder: null,
   isUnread: null,
   user: null,
+  status: [],
   sortBy: 'timestamp',
   sortDirection: 'desc',
 };

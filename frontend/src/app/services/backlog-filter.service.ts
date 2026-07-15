@@ -80,6 +80,10 @@ export class BacklogFilterService {
     // Filter by user
     if (filter.user) filteredCards = filteredCards.filter(card => card.user_id === filter.user);
 
+    // Filter by status
+    if (filter.status.length > 0)
+      filteredCards = filteredCards.filter(card => filter.status.includes(card.status));
+
     // Sort the filtered cards
     filteredCards = this.sortCards(filteredCards, filter.sortBy, filter.sortDirection);
 
@@ -125,6 +129,7 @@ export class BacklogFilterService {
       filter.withReminder !== null ||
       filter.isUnread !== null ||
       filter.user ||
+      filter.status.length > 0 ||
       filter.sortBy !== 'timestamp' ||
       filter.sortDirection !== 'desc'
     );
