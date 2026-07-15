@@ -72,6 +72,8 @@ export class AuditTrailComponent implements OnInit {
         return 'check-circle';
       case AuditActionType.MARKED_UNDONE:
         return 'checkbox-empty';
+      case AuditActionType.MARKED_OBSOLETE:
+        return 'cancel';
       case AuditActionType.COMMENT_ADDED:
         return 'comment';
       default:
@@ -92,6 +94,7 @@ export class AuditTrailComponent implements OnInit {
         return 'reminder-icon';
       case AuditActionType.MARKED_DONE:
       case AuditActionType.MARKED_UNDONE:
+      case AuditActionType.MARKED_OBSOLETE:
         return 'completion-icon';
       case AuditActionType.COMMENT_ADDED:
         return 'comment-icon';

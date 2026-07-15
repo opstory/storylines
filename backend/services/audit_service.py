@@ -138,21 +138,25 @@ class AuditService:
         return await AuditService.create_audit_log(organization_id, workspace_id, audit_data)
 
     @staticmethod
-    async def log_completion_change(
+    async def log_status_change(
         organization_id: str,
         workspace_id: str,
         card_id: str,
         user_id: str,
-        marked_done: bool,
+        new_status: str,
     ):
-        """Log card being marked as done or undone"""
-        action_type = AuditActionType.MARKED_DONE if marked_done else AuditActionType.MARKED_UNDONE
+        """Log a card's status changing between ongoing, done and obsolete"""
+        action_type = {
+            "done": AuditActionType.MARKED_DONE,
+            "ongoing": AuditActionType.MARKED_UNDONE,
+            "obsolete": AuditActionType.MARKED_OBSOLETE,
+        }[new_status]
 
         audit_data = AuditLogCreation(
             action_type=action_type,
             card_id=card_id,
             user_id=user_id,
-            details={"completed": marked_done},
+            details={"status": new_status},
         )
 
         return await AuditService.create_audit_log(organization_id, workspace_id, audit_data)

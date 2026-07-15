@@ -1,7 +1,7 @@
 import { Injectable, OnDestroy } from '@angular/core';
 import { BehaviorSubject, Observable, Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
-import { Card, CardCreation } from '../models/card';
+import { Card, CardCreation, CardStatus } from '../models/card';
 import { ApiService } from './api.service';
 import { WebsocketService } from './websocket.service';
 import { OrganizationStoreService } from './organization-store.service';
@@ -242,7 +242,7 @@ export class CardsService implements OnDestroy {
       title: parsedCard.title,
       tags: parsedCard.tags && parsedCard.tags.length > 0 ? parsedCard.tags : undefined,
       timestamp: parsedCard.timestamp,
-      on_going: parsedCard.onGoing,
+      status: parsedCard.onGoing ? 'ongoing' : 'done',
     }));
 
     try {
@@ -626,8 +626,8 @@ export class CardsService implements OnDestroy {
     }
   }
 
-  // Ongoing status
-  public toggleCardOngoing(cardId: string): void {
+  // Card status (ongoing/done/obsolete)
+  public setCardStatus(cardId: string, status: CardStatus): void {
     if (!this.workspaceId) return;
 
     const currentCards = this.cardsSubject.value;
@@ -635,19 +635,14 @@ export class CardsService implements OnDestroy {
 
     if (!card) return;
 
-    // Toggle the ongoing state
-    const newOngoingState = !card.on_going;
-
     // Update on server
-    this.apiService
-      .updateCard(this.workspaceId, cardId, { on_going: newOngoingState })
-      .then(updateObservable => {
-        updateObservable.subscribe({
-          error: (error: any) => {
-            console.error('Error updating card ongoing state:', error);
-          },
-        });
+    this.apiService.updateCard(this.workspaceId, cardId, { status }).then(updateObservable => {
+      updateObservable.subscribe({
+        error: (error: any) => {
+          console.error('Error updating card status:', error);
+        },
       });
+    });
   }
 
   // Sticky cards

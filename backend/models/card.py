@@ -11,6 +11,9 @@ class CardSource(BaseModel):
     metadata: Dict[str, Any] = Field(default_factory=dict)
 
 
+CardStatus = Literal["ongoing", "done", "obsolete"]
+
+
 class CardBase(BaseModel):
     title: str
     collection_id: Optional[str] = None
@@ -20,7 +23,7 @@ class CardBase(BaseModel):
     reminder_date: Optional[datetime] = None
     reminder_acknowledged: bool = False
     high_priority: bool = False
-    on_going: bool = True
+    status: CardStatus = "ongoing"
     is_unread: bool = True
     is_sticky: bool = False
     deleted_at: Optional[datetime] = None
@@ -35,7 +38,7 @@ class CardCreation(BaseModel):  # Used for creating new cards
     tags: Optional[List[str]] = None
     timestamp: Optional[datetime] = None
     content: Dict[str, Any] = Field(default_factory=dict)
-    on_going: Optional[bool] = None
+    status: Optional[CardStatus] = None
 
 
 class CardUpdate(BaseModel):  # Used for partial updates
@@ -47,7 +50,7 @@ class CardUpdate(BaseModel):  # Used for partial updates
     reminder_date: Optional[datetime] = None
     reminder_acknowledged: Optional[bool] = None
     high_priority: Optional[bool] = None
-    on_going: Optional[bool] = None
+    status: Optional[CardStatus] = None
     is_unread: Optional[bool] = None
     is_sticky: Optional[bool] = None
     position: Optional[int] = None
@@ -108,7 +111,7 @@ class Card(Document, CardBase):  # Document for MongoDB
             reminder_date=convert_utc_to_paris_iso(self.reminder_date),
             reminder_acknowledged=self.reminder_acknowledged,
             high_priority=self.high_priority,
-            on_going=self.on_going,
+            status=self.status,
             is_unread=self.is_unread,
             is_sticky=self.is_sticky,
             position=self.position,
@@ -134,7 +137,7 @@ class CardResponse(BaseModel):  # Used for API responses
     reminder_date: Optional[str] = None
     reminder_acknowledged: bool = False
     high_priority: bool = False
-    on_going: bool = True
+    status: CardStatus = "ongoing"
     is_unread: bool = True
     is_sticky: bool = False
     deleted_at: Optional[str] = None

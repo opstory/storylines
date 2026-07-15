@@ -65,11 +65,11 @@ export class TopPanelComponent implements OnInit, OnDestroy {
                 break;
 
               case 'done':
-                count = cards.filter(card => card.on_going === false).length;
+                count = cards.filter(card => card.status === 'done').length;
                 break;
 
               case 'ongoing':
-                count = cards.filter(card => card.on_going === true).length;
+                count = cards.filter(card => card.status === 'ongoing').length;
                 break;
 
               case 'storylines':

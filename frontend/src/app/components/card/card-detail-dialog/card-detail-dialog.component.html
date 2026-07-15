@@ -52,10 +52,17 @@
       [size]="24"
     ></rte-icon>
     <rte-icon
-      *ngIf="!card.on_going"
+      *ngIf="card.status === 'done'"
       name="check-circle"
-      class="not-ongoing icon"
+      class="done icon"
       [matTooltip]="'cards.detail.done' | translate"
+      [size]="24"
+    ></rte-icon>
+    <rte-icon
+      *ngIf="card.status === 'obsolete'"
+      name="cancel"
+      class="obsolete icon"
+      [matTooltip]="'cards.detail.obsolete' | translate"
       [size]="24"
     ></rte-icon>
   </div>

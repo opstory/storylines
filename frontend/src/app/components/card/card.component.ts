@@ -15,7 +15,7 @@ import { Subscription, Observable, combineLatest } from 'rxjs';
 import { map, take } from 'rxjs/operators';
 import { CardsService } from '../../services/cards.service';
 import { DragStateService } from '../../services/drag-state.service';
-import { Card } from '../../models/card';
+import { Card, CardStatus } from '../../models/card';
 import { Storyline } from '../../models/storyline';
 import { Collection } from '../../models/organizations';
 import { MatDialog } from '@angular/material/dialog';
@@ -34,6 +34,7 @@ import { Router } from '@angular/router';
 import { StorylineBadgeComponent } from './storyline-badge/storyline-badge.component';
 import { TagBadgeComponent } from './tag-badge/tag-badge.component';
 import { OngoingBadgeComponent } from './ongoing-badge/ongoing-badge.component';
+import { ObsoleteBadgeComponent } from './obsolete-badge/obsolete-badge.component';
 import { HighPriorityBadgeComponent } from './high-priority-badge/high-priority-badge.component';
 import { KeyboardNavigationService } from '../../services/keyboard-navigation.service';
 import { CardContentFormatterService } from '../../services/card-content-formatter.service';
@@ -53,6 +54,7 @@ import { TranslateService } from '@ngx-translate/core';
     StorylineBadgeComponent,
     TagBadgeComponent,
     OngoingBadgeComponent,
+    ObsoleteBadgeComponent,
     HighPriorityBadgeComponent,
     RteCardComponent,
     RteIconComponent,
@@ -97,7 +99,7 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit {
   public cardMenuActions: CardMenuAction = {
     copyContent: () => this.copyCardContent(),
     toggleReminder: (event: MouseEvent) => this.toggleReminder(event),
-    toggleOnGoing: () => this.toggleStatus(),
+    setStatus: (status: CardStatus) => this.setStatus(status),
     toggleHighPriority: () => this.toggleHighPriority(),
     toggleUnread: () => this.toggleUnread(),
     toggleSticky: () => this.toggleSticky(),
@@ -456,8 +458,8 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit {
     this.CardsService.setCardsHighPriority([this.card._id], !this.card.high_priority);
   }
 
-  toggleStatus(): void {
-    this.CardsService.toggleCardOngoing(this.card._id);
+  setStatus(status: CardStatus): void {
+    this.CardsService.setCardStatus(this.card._id, status);
   }
 
   toggleUnread(): void {

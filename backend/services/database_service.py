@@ -410,11 +410,11 @@ class CardService:
                 new_values["reminder_acknowledged"] = card_data.reminder_acknowledged
                 changed_fields.append("reminder_acknowledged")
 
-        if "on_going" in update_fields and card_data.on_going is not None:
-            if card.on_going != card_data.on_going:
-                original_values["on_going"] = card.on_going
-                new_values["on_going"] = card_data.on_going
-                changed_fields.append("on_going")
+        if "status" in update_fields and card_data.status is not None:
+            if card.status != card_data.status:
+                original_values["status"] = card.status
+                new_values["status"] = card_data.status
+                changed_fields.append("status")
 
         if "is_unread" in update_fields and card_data.is_unread is not None:
             if card.is_unread != card_data.is_unread:
@@ -481,8 +481,8 @@ class CardService:
             card.reminder_acknowledged = card_data.reminder_acknowledged
         if "high_priority" in update_fields and card_data.high_priority is not None:
             card.high_priority = card_data.high_priority
-        if "on_going" in update_fields and card_data.on_going is not None:
-            card.on_going = card_data.on_going
+        if "status" in update_fields and card_data.status is not None:
+            card.status = card_data.status
         if "position" in new_values:
             card.position = new_values["position"]
         if "is_unread" in update_fields and card_data.is_unread is not None:
@@ -515,18 +515,17 @@ class CardService:
                     user_id=user_id,
                 )
 
-            if "on_going" in changed_fields:
-                await AuditService.log_completion_change(
+            if "status" in changed_fields:
+                await AuditService.log_status_change(
                     organization_id=card.organization_id,
                     workspace_id=card.workspace_id,
                     card_id=card_id,
                     user_id=user_id,
-                    # on_going=False means done
-                    marked_done=not new_values["on_going"],
+                    new_status=new_values["status"],
                 )
 
             # Log general card edit for other fields
-            excluded_fields = ["reminder_date", "reminder_acknowledged", "on_going"]
+            excluded_fields = ["reminder_date", "reminder_acknowledged", "status"]
             other_fields = [f for f in changed_fields if f not in excluded_fields]
             if other_fields:
                 await AuditService.log_card_edit(
@@ -583,7 +582,7 @@ class CardService:
             user_id=user_info.id,
             collection_id=card_data.collection_id,
             source=source,
-            on_going=card_data.on_going if card_data.on_going is not None else True,
+            status=card_data.status if card_data.status is not None else "ongoing",
         )
 
         await card.insert()

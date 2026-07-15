@@ -4,7 +4,7 @@ import { SharedMaterialModule } from '../../../shared/shared-material.module';
 import { FormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef, MatDialog } from '@angular/material/dialog';
 import { KeyboardShortcutService } from '../../../services/keyboard-shortcut.service';
-import { Card } from '../../../models/card';
+import { Card, CardStatus } from '../../../models/card';
 import { OrganizationStoreService } from '../../../services/organization-store.service';
 import { ApiService } from '../../../services/api.service';
 import { CardsService } from '../../../services/cards.service';
@@ -112,7 +112,7 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     deleteCard: () => this.deleteCard(),
     toggleReminder: () => this.toggleReminder(),
     toggleHighPriority: () => this.toggleHighPriority(),
-    toggleOnGoing: () => this.toggleOnGoing(),
+    setStatus: (status: CardStatus) => this.setStatus(status),
     toggleUnread: () => this.toggleUnread(),
     toggleSticky: () => this.toggleSticky(),
     editCollection: () => {},
@@ -426,22 +426,26 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     }
   }
 
-  async toggleOnGoing(): Promise<void> {
+  async setStatus(status: CardStatus): Promise<void> {
     try {
-      const newOnGoingState = !this.card.on_going;
-
       const updateObservable = await this.apiService.updateCard(
         this.card.workspace_id,
         this.card._id,
-        { on_going: newOnGoingState } as any
+        { status } as any
       );
 
       updateObservable.subscribe(() => {
-        this.card.on_going = newOnGoingState;
-        const message = newOnGoingState
-          ? this.translate.instant('cards.detail.markedOngoing')
-          : this.translate.instant('cards.detail.markedDone');
-        this.snackBar.open(message, this.translate.instant('common.close'), { duration: 3000 });
+        this.card.status = status;
+        const messages: { [key in CardStatus]: string } = {
+          ongoing: 'cards.detail.markedOngoing',
+          done: 'cards.detail.markedDone',
+          obsolete: 'cards.detail.markedObsolete',
+        };
+        this.snackBar.open(
+          this.translate.instant(messages[status]),
+          this.translate.instant('common.close'),
+          { duration: 3000 }
+        );
       });
     } catch (error) {
       console.error('Error updating status:', error);

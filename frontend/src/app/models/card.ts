@@ -1,3 +1,5 @@
+export type CardStatus = 'ongoing' | 'done' | 'obsolete';
+
 export interface CardSource {
   type: 'manual' | 'mockup' | 'data' | 'smart_pen';
   metadata: { [key: string]: any };
@@ -13,13 +15,13 @@ export class CardCreation {
   title: string;
   tags?: string[];
   timestamp?: Date;
-  on_going?: boolean;
+  status?: CardStatus;
 
-  constructor(title: string, tags?: string[], timestamp?: Date, on_going?: boolean) {
+  constructor(title: string, tags?: string[], timestamp?: Date, status?: CardStatus) {
     this.title = title;
     this.tags = tags;
     this.timestamp = timestamp;
-    this.on_going = on_going;
+    this.status = status;
   }
 }
 
@@ -37,7 +39,7 @@ export class Card extends CardCreation {
   reminder_date: Date | null = null;
   reminder_acknowledged: boolean = false;
   high_priority: boolean = false;
-  override on_going: boolean = true;
+  override status: CardStatus = 'ongoing';
   override tags: string[] = [];
   is_unread: boolean = true;
   is_sticky: boolean = false;
@@ -76,7 +78,7 @@ export class Card extends CardCreation {
     if (this.reminder_date) this.reminder_date = new Date(this.reminder_date);
     this.reminder_acknowledged = cardData.reminder_acknowledged ?? false;
     this.high_priority = cardData.high_priority ?? false;
-    this.on_going = cardData.on_going ?? true;
+    this.status = cardData.status ?? 'ongoing';
     this.is_unread = cardData.is_unread ?? false;
     this.is_sticky = cardData.is_sticky ?? false;
     this.source = cardData.source || { type: 'manual', metadata: {} };

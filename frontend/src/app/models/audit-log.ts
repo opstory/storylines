@@ -7,6 +7,7 @@ export enum AuditActionType {
   REMINDER_ACKNOWLEDGED = 'reminder_acknowledged',
   MARKED_DONE = 'marked_done',
   MARKED_UNDONE = 'marked_undone',
+  MARKED_OBSOLETE = 'marked_obsolete',
   COMMENT_ADDED = 'comment_added',
 }
 
@@ -77,6 +78,9 @@ export class AuditLog {
 
       case AuditActionType.MARKED_UNDONE:
         return 'marked as ongoing';
+
+      case AuditActionType.MARKED_OBSOLETE:
+        return 'marked as obsolete';
 
       case AuditActionType.COMMENT_ADDED:
         return '';

@@ -1,7 +1,7 @@
 import { Component, Input, Output, EventEmitter, inject, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { SharedMaterialModule } from '../../../shared/shared-material.module';
-import { Card } from '../../../models/card';
+import { Card, CardStatus } from '../../../models/card';
 import { Collection } from '../../../models/organizations';
 import { Storyline } from '../../../models/storyline';
 import { MatMenu } from '@angular/material/menu';
@@ -14,7 +14,7 @@ export interface CardMenuAction {
   copyUrl?: () => void;
   toggleReminder?: (event: MouseEvent) => void;
   toggleHighPriority?: () => void;
-  toggleOnGoing?: () => void;
+  setStatus?: (status: CardStatus) => void;
   toggleUnread?: () => void;
   toggleSticky?: () => void;
   editStorylines?: () => void;
@@ -72,13 +72,12 @@ export interface CardMenuAction {
         }}</span>
       </button>
 
-      <!-- Ongoing -->
-      <button mat-menu-item (click)="actions.toggleOnGoing!()" *ngIf="actions.toggleOnGoing">
-        <mat-icon *ngIf="!card.on_going">play_circle</mat-icon>
-        <mat-icon *ngIf="card.on_going">check_circle</mat-icon>
-        <span>{{
-          (card.on_going ? 'cards.menu.markDone' : 'cards.menu.markOngoing') | translate
-        }}</span>
+      <!-- Status -->
+      <button mat-menu-item [matMenuTriggerFor]="statusMenu" *ngIf="actions.setStatus">
+        <mat-icon *ngIf="card.status === 'ongoing'">play_circle</mat-icon>
+        <mat-icon *ngIf="card.status === 'done'">check_circle</mat-icon>
+        <mat-icon *ngIf="card.status === 'obsolete'">block</mat-icon>
+        <span>{{ 'cards.menu.status' | translate }}</span>
       </button>
 
       <!-- Mark as Unread -->
@@ -159,6 +158,25 @@ export interface CardMenuAction {
       <div *ngIf="!(storylines$ | async)?.length" class="empty-message">
         <span>{{ 'cards.menu.noStorylineAvailable' | translate }}</span>
       </div>
+    </mat-menu>
+
+    <!-- Status selection submenu -->
+    <mat-menu #statusMenu="matMenu">
+      <button mat-menu-item (click)="actions.setStatus!('ongoing')">
+        <mat-icon *ngIf="card.status === 'ongoing'">check</mat-icon>
+        <mat-icon *ngIf="card.status !== 'ongoing'" class="invisible-icon"></mat-icon>
+        <span>{{ 'cards.menu.statusOngoing' | translate }}</span>
+      </button>
+      <button mat-menu-item (click)="actions.setStatus!('done')">
+        <mat-icon *ngIf="card.status === 'done'">check</mat-icon>
+        <mat-icon *ngIf="card.status !== 'done'" class="invisible-icon"></mat-icon>
+        <span>{{ 'cards.menu.statusDone' | translate }}</span>
+      </button>
+      <button mat-menu-item (click)="actions.setStatus!('obsolete')">
+        <mat-icon *ngIf="card.status === 'obsolete'">check</mat-icon>
+        <mat-icon *ngIf="card.status !== 'obsolete'" class="invisible-icon"></mat-icon>
+        <span>{{ 'cards.menu.statusObsolete' | translate }}</span>
+      </button>
     </mat-menu>
   `,
   styles: [

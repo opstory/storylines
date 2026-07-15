@@ -68,9 +68,14 @@
       </div>
     </div>
 
-    <div class="tags-and-badges status-badges" *ngIf="!card.on_going || card.high_priority">
-      <!-- Ongoing display -->
-      <app-ongoing-badge *ngIf="!card.on_going" />
+    <div
+      class="tags-and-badges status-badges"
+      *ngIf="card.status !== 'ongoing' || card.high_priority"
+    >
+      <!-- Done display -->
+      <app-ongoing-badge *ngIf="card.status === 'done'" />
+      <!-- Obsolete display -->
+      <app-obsolete-badge *ngIf="card.status === 'obsolete'" />
       <!-- High priority display -->
       <app-high-priority-badge *ngIf="card.high_priority" />
     </div>

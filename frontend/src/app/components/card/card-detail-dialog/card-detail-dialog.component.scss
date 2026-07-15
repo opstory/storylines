@@ -126,8 +126,11 @@
     &.high-priority {
       color: var(--background-danger-default);
     }
-    &.not-ongoing {
+    &.done {
       color: var(--background-success-default);
+    }
+    &.obsolete {
+      color: var(--content-tertiary);
     }
   }
 

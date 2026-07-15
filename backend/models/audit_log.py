@@ -16,6 +16,7 @@ class AuditActionType(str, Enum):
     REMINDER_ACKNOWLEDGED = "reminder_acknowledged"
     MARKED_DONE = "marked_done"
     MARKED_UNDONE = "marked_undone"
+    MARKED_OBSOLETE = "marked_obsolete"
     COMMENT_ADDED = "comment_added"
 
 
