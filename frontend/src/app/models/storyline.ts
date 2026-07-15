@@ -19,6 +19,7 @@ export interface StorylineApi {
   created_at: string;
   updated_at: string;
   closed: boolean;
+  color_index: number;
 }
 
 export class Storyline {
@@ -28,6 +29,7 @@ export class Storyline {
   title: string;
   cards: Card[];
   color?: string;
+  colorIndex: number;
   closed: boolean = false;
   totalCardsCount?: number;
 
@@ -36,7 +38,8 @@ export class Storyline {
     index: number,
     name: string,
     cards: Card[] = [],
-    closed: boolean = false
+    closed: boolean = false,
+    colorIndex: number = index
   ) {
     this.id = id;
     this.index = index;
@@ -44,11 +47,11 @@ export class Storyline {
     this.title = 'S' + (index + 1);
     this.cards = cards;
     this.closed = closed;
+    this.colorIndex = colorIndex;
 
-    // Get a color based on index, or neutral if closed
-
+    // Get a color based on the persisted color index, or neutral if closed
     if (closed) this.color = 'var(--chart-neutral)';
-    else this.color = colors[index % colors.length];
+    else this.color = colors[colorIndex % colors.length];
   }
 
   addCard(card: Card): void {
@@ -61,7 +64,7 @@ export class Storyline {
 
   updateColor(): void {
     if (this.closed) this.color = 'var(--chart-neutral)';
-    else this.color = colors[this.index % colors.length];
+    else this.color = colors[this.colorIndex % colors.length];
   }
 
   close(): void {

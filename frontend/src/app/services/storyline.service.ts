@@ -142,7 +142,8 @@ export class StorylineService implements OnDestroy {
             currentStorylines.length,
             data.name,
             cards,
-            data.closed
+            data.closed,
+            data.color_index
           );
           this.storylinesSubject.next([...currentStorylines, newStoryline]);
         }
@@ -184,7 +185,8 @@ export class StorylineService implements OnDestroy {
         index,
         storylineData.name,
         cards,
-        storylineData.closed
+        storylineData.closed,
+        storylineData.color_index
       );
     });
 
@@ -241,7 +243,10 @@ export class StorylineService implements OnDestroy {
             const newStoryline = new Storyline(
               createdStoryline._id,
               currentStorylines.length,
-              createdStoryline.name
+              createdStoryline.name,
+              [],
+              false,
+              createdStoryline.color_index
             );
             this.storylinesSubject.next([...currentStorylines, newStoryline]);
             if (callback) callback(createdStoryline);

@@ -25,6 +25,7 @@ class StorylineUpdate(BaseModel):
 class Storyline(Document, StorylineBase):
     workspace_id: str
     organization_id: str
+    color_index: Optional[int] = None
     created_at: datetime = Field(default_factory=paris_now)
     updated_at: datetime = Field(default_factory=paris_now)
 
@@ -46,6 +47,7 @@ class StorylineResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     closed: bool
+    color_index: int
 
     class Config:
         populate_by_name = True

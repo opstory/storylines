@@ -960,24 +960,45 @@ class StorylineService:
 
         storylines = await Storyline.find(Storyline.workspace_id == workspace_id).to_list()
 
-        return [
-            StorylineResponse(
-                _id=str(storyline.id),
-                name=storyline.name,
-                card_ids=storyline.card_ids,
-                workspace_id=storyline.workspace_id,
-                organization_id=storyline.organization_id,
-                created_at=storyline.created_at,
-                updated_at=storyline.updated_at,
-                closed=storyline.closed,
+        result = []
+        for storyline in storylines:
+            await StorylineService._ensure_color_index(storyline)
+            result.append(
+                StorylineResponse(
+                    _id=str(storyline.id),
+                    name=storyline.name,
+                    card_ids=storyline.card_ids,
+                    workspace_id=storyline.workspace_id,
+                    organization_id=storyline.organization_id,
+                    created_at=storyline.created_at,
+                    updated_at=storyline.updated_at,
+                    closed=storyline.closed,
+                    color_index=storyline.color_index,
+                )
             )
-            for storyline in storylines
-        ]
+        return result
 
     @staticmethod
     def get_max_storylines() -> int:
         """Maximum number of storylines allowed per workspace (configurable, default 5)"""
         return int(get_config().get("app", "MAX_STORYLINES", default="5"))
+
+    @staticmethod
+    async def _get_next_color_index(workspace_id: str) -> int:
+        """Smallest non-negative color index not currently used in the workspace"""
+        storylines = await Storyline.find(Storyline.workspace_id == workspace_id).to_list()
+        used_indexes = {s.color_index for s in storylines if s.color_index is not None}
+        index = 0
+        while index in used_indexes:
+            index += 1
+        return index
+
+    @staticmethod
+    async def _ensure_color_index(storyline: "Storyline") -> None:
+        """Backfill color_index for storylines created before this field existed"""
+        if storyline.color_index is None:
+            storyline.color_index = await StorylineService._get_next_color_index(storyline.workspace_id)
+            await storyline.save()
 
     @staticmethod
     async def create_storyline(
@@ -1009,11 +1030,14 @@ class StorylineService:
                 detail=f"Storyline with name '{storyline_data.name}' already exists in this workspace",  # noqa: E501
             )
 
+        color_index = await StorylineService._get_next_color_index(workspace_id)
+
         storyline = Storyline(
             name=storyline_data.name,
             card_ids=[],
             workspace_id=workspace_id,
             organization_id=organization_id,
+            color_index=color_index,
         )
 
         await storyline.insert()
@@ -1027,6 +1051,7 @@ class StorylineService:
             created_at=storyline.created_at,
             updated_at=storyline.updated_at,
             closed=storyline.closed,
+            color_index=storyline.color_index,
         )
 
     @staticmethod
@@ -1111,6 +1136,8 @@ class StorylineService:
                     updated_card_response = card.to_response(organization.name, workspace.name)
                     await websocket_manager.send_update_card_event(updated_card_response, organization_id)
 
+        await StorylineService._ensure_color_index(storyline)
+
         storyline_response = StorylineResponse(
             _id=str(storyline.id),
             name=storyline.name,
@@ -1120,6 +1147,7 @@ class StorylineService:
             created_at=storyline.created_at,
             updated_at=storyline.updated_at,
             closed=storyline.closed,
+            color_index=storyline.color_index,
         )
 
         if update_data:
