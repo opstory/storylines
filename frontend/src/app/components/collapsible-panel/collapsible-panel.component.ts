@@ -31,6 +31,8 @@ export class CollapsiblePanelComponent implements OnInit, OnDestroy {
   @Input() panelId: string = '';
   @Input() addItemTooltip: string | null = null;
   @Input() addButtonPosition: 'before' | 'after' = 'before';
+  @Input() addItemDisabled: boolean = false;
+  @Input() addItemDisabledTooltip: string | null = null;
 
   @Output() collapseChange = new EventEmitter<boolean>();
   @Output() addItemClicked = new EventEmitter<void>();
@@ -59,6 +61,12 @@ export class CollapsiblePanelComponent implements OnInit, OnDestroy {
   }
 
   onAddItemClicked(): void {
+    if (this.addItemDisabled) return;
     this.addItemClicked.emit();
+  }
+
+  get resolvedAddItemTooltip(): string | null {
+    if (this.addItemDisabled && this.addItemDisabledTooltip) return this.addItemDisabledTooltip;
+    return this.addItemTooltip;
   }
 }

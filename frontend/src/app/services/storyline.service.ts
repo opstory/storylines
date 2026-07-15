@@ -1,5 +1,5 @@
 import { Injectable, OnDestroy } from '@angular/core';
-import { BehaviorSubject, Observable, firstValueFrom, Subject } from 'rxjs';
+import { BehaviorSubject, Observable, combineLatest, firstValueFrom, Subject } from 'rxjs';
 import { Storyline, StorylineApi } from '../models/storyline';
 import { Card } from '../models/card';
 import { CardsService } from './cards.service';
@@ -7,6 +7,7 @@ import { ApiService } from './api.service';
 import { WebsocketService } from './websocket.service';
 import { Workspace } from '../models/organizations';
 import { map, filter, take, takeUntil } from 'rxjs/operators';
+import { HttpErrorResponse } from '@angular/common/http';
 
 interface StorylineUpdatedPayload extends StorylineApi {
   workspace_id: string;
@@ -21,6 +22,13 @@ export class StorylineService implements OnDestroy {
   private destroy$ = new Subject<void>();
 
   public workspaceId: string | null = null;
+
+  private maxStorylinesSubject = new BehaviorSubject<number>(5);
+  public maxStorylines$ = this.maxStorylinesSubject.asObservable();
+  public canAddStoryline$: Observable<boolean> = combineLatest([
+    this.storylines$,
+    this.maxStorylines$,
+  ]).pipe(map(([storylines, max]) => storylines.length < max));
 
   constructor(
     private apiService: ApiService,
@@ -162,6 +170,7 @@ export class StorylineService implements OnDestroy {
    */
   public initializeFromWorkspace(workspace: Workspace, cardsService: CardsService): void {
     this.workspaceId = workspace._id;
+    this.maxStorylinesSubject.next(workspace.max_storylines);
 
     // Transform the pre-loaded storylines
     const storylines = workspace.storylines.map((storylineData: StorylineApi, index: number) => {
@@ -201,7 +210,22 @@ export class StorylineService implements OnDestroy {
     return this.storylines$;
   }
 
-  public addStoryline(name: string, callback?: (createdStoryline: any) => void): void {
+  /**
+   * Synchronous check against the last known storyline count/limit
+   */
+  public hasCapacityForNewStoryline(): boolean {
+    return this.storylinesSubject.value.length < this.maxStorylinesSubject.value;
+  }
+
+  public get maxStorylines(): number {
+    return this.maxStorylinesSubject.value;
+  }
+
+  public addStoryline(
+    name: string,
+    callback?: (createdStoryline: any) => void,
+    onError?: (message: string) => void
+  ): void {
     if (!this.workspaceId) {
       console.error('Cannot create storyline: workspace ID is not set');
       return;
@@ -210,20 +234,27 @@ export class StorylineService implements OnDestroy {
     this.apiService
       .createStoryline(this.workspaceId, { name })
       .then(storylineObservable => {
-        storylineObservable.subscribe(createdStoryline => {
-          // Add the new storyline to the local state
-          const currentStorylines = this.storylinesSubject.value;
-          const newStoryline = new Storyline(
-            createdStoryline._id,
-            currentStorylines.length,
-            createdStoryline.name
-          );
-          this.storylinesSubject.next([...currentStorylines, newStoryline]);
-          if (callback) callback(createdStoryline);
+        storylineObservable.subscribe({
+          next: createdStoryline => {
+            // Add the new storyline to the local state
+            const currentStorylines = this.storylinesSubject.value;
+            const newStoryline = new Storyline(
+              createdStoryline._id,
+              currentStorylines.length,
+              createdStoryline.name
+            );
+            this.storylinesSubject.next([...currentStorylines, newStoryline]);
+            if (callback) callback(createdStoryline);
+          },
+          error: (error: HttpErrorResponse) => {
+            console.error('Error creating storyline:', error);
+            if (onError) onError(error.error?.detail || 'Error creating storyline');
+          },
         });
       })
       .catch(error => {
         console.error('Error creating storyline:', error);
+        if (onError) onError(error?.error?.detail || 'Error creating storyline');
       });
   }
 

@@ -975,6 +975,11 @@ class StorylineService:
         ]
 
     @staticmethod
+    def get_max_storylines() -> int:
+        """Maximum number of storylines allowed per workspace (configurable, default 5)"""
+        return int(get_config().get("app", "MAX_STORYLINES", default="5"))
+
+    @staticmethod
     async def create_storyline(
         storyline_data: StorylineCreation,
         workspace_id: str,
@@ -983,6 +988,15 @@ class StorylineService:
         """Create a new storyline"""
         # Verify workspace exists
         await OrganizationService.get_workspace_by_id(organization_id, workspace_id)
+
+        # Enforce the max storylines per workspace limit
+        max_storylines = StorylineService.get_max_storylines()
+        storyline_count = await Storyline.find(Storyline.workspace_id == workspace_id).count()
+        if storyline_count >= max_storylines:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Maximum number of storylines ({max_storylines}) reached for this workspace",
+            )
 
         # Check if storyline name already exists in workspace
         existing_storyline = await Storyline.find_one(

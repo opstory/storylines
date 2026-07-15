@@ -272,6 +272,17 @@ export class StorylineComponent implements OnInit, OnDestroy {
 
   // Controls
   openAddStorylineModal(title: string = '', description: string = ''): void {
+    if (!this.storylineService.hasCapacityForNewStoryline()) {
+      this.snackBar.open(
+        this.translate.instant('storylinePanel.maxReachedTooltip', {
+          max: this.storylineService.maxStorylines,
+        }),
+        this.translate.instant('common.close'),
+        { duration: 3000 }
+      );
+      return;
+    }
+
     const dialogRef = this.dialog.open(AddStorylineDialogComponent, {
       data: { title: title, description: description },
       width: '500px',
@@ -280,7 +291,9 @@ export class StorylineComponent implements OnInit, OnDestroy {
     dialogRef.afterClosed().subscribe(result => {
       if (result) {
         // Handle the creation of the storyline
-        this.storylineService.addStoryline(result);
+        this.storylineService.addStoryline(result, undefined, message => {
+          this.snackBar.open(message, this.translate.instant('common.close'), { duration: 3000 });
+        });
       }
     });
   }

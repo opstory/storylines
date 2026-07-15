@@ -523,6 +523,17 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
   }
 
   onSelectorOpenStorylineDialog(name: string): void {
+    if (!this.storylineService.hasCapacityForNewStoryline()) {
+      this.snackBar.open(
+        this.translate.instant('storylinePanel.maxReachedTooltip', {
+          max: this.storylineService.maxStorylines,
+        }),
+        this.translate.instant('common.close'),
+        { duration: 3000 }
+      );
+      return;
+    }
+
     const dialogRef = this.dialog.open(AddStorylineDialogComponent, {
       width: '400px',
       data: {},
@@ -530,17 +541,25 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
 
     dialogRef.afterClosed().subscribe(result => {
       if (result) {
-        this.storylineService.addStoryline(result, (created: any) => {
-          // Add the card to the newly created storyline
-          this.storylineService.addCardToStoryline(created._id, this.card, this.cardsService);
-          this.snackBar.open(
-            this.translate.instant('cards.detail.storylineCreatedAssigned', { name: result }),
-            this.translate.instant('common.close'),
-            {
+        this.storylineService.addStoryline(
+          result,
+          (created: any) => {
+            // Add the card to the newly created storyline
+            this.storylineService.addCardToStoryline(created._id, this.card, this.cardsService);
+            this.snackBar.open(
+              this.translate.instant('cards.detail.storylineCreatedAssigned', { name: result }),
+              this.translate.instant('common.close'),
+              {
+                duration: 3000,
+              }
+            );
+          },
+          message => {
+            this.snackBar.open(message, this.translate.instant('common.close'), {
               duration: 3000,
-            }
-          );
-        });
+            });
+          }
+        );
       }
     });
   }

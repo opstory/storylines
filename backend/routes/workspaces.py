@@ -94,6 +94,7 @@ async def api_get_workspace_by_id(
         nb_storylines=len(storylines),
         collections=workspace.collections,
         completed_passings=[passing.model_dump() for passing in completed_passings],
+        max_storylines=StorylineService.get_max_storylines(),
     )
 
 

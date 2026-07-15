@@ -24,6 +24,7 @@ class WorkspaceResponse(WorkspaceDisplay):  # Full details of a workspace
     storylines: List[StorylineResponse] = Field(default_factory=list)
     collections: List[Collection] = Field(default_factory=list)
     completed_passings: List[dict] = Field(default_factory=list)
+    max_storylines: int
 
 
 class Workspace(Document):

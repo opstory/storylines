@@ -13,6 +13,8 @@ import { DragStateService } from '../../../../services/drag-state.service';
 import { CollapsiblePanelComponent } from '../../../../components/collapsible-panel/collapsible-panel.component';
 import { TimelineComponent } from '../storyline/timeline/timeline.component';
 import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { TranslateService } from '@ngx-translate/core';
 import { SharedMaterialModule } from '../../../../shared/shared-material.module';
 import { AddStorylineDialogComponent } from '../storyline/add-storyline-dialog/add-storyline-dialog.component';
 import { StorylineVisibilityService } from '../../../../services/storyline-visibility.service';
@@ -56,6 +58,8 @@ export class TimelinePanelComponent implements OnInit, OnDestroy {
   private dragStateService = inject(DragStateService);
   private visibilityService = inject(StorylineVisibilityService);
   private dialog = inject(MatDialog);
+  private snackBar = inject(MatSnackBar);
+  private translate = inject(TranslateService);
   private panelStateSubscription?: Subscription;
   private dragStateSub: Subscription | null = null;
 
@@ -166,6 +170,17 @@ export class TimelinePanelComponent implements OnInit, OnDestroy {
     this.isCardDragging = false;
 
     try {
+      if (!this.storylineService.hasCapacityForNewStoryline()) {
+        this.snackBar.open(
+          this.translate.instant('storylinePanel.maxReachedTooltip', {
+            max: this.storylineService.maxStorylines,
+          }),
+          this.translate.instant('common.close'),
+          { duration: 3000 }
+        );
+        return;
+      }
+
       const cardData = event.dataTransfer?.getData('application/json');
       if (!cardData) return;
       const data = JSON.parse(cardData);
@@ -180,10 +195,18 @@ export class TimelinePanelComponent implements OnInit, OnDestroy {
       dialogRef.afterClosed().subscribe((result: any) => {
         if (result) {
           // Create storyline and when created, add cards to it
-          this.storylineService.addStoryline(result, (created: any) => {
-            if (cardIds.length === 0) return;
-            this.storylineService.addCardsToStoryline(created._id, cardIds, this.cardsService);
-          });
+          this.storylineService.addStoryline(
+            result,
+            (created: any) => {
+              if (cardIds.length === 0) return;
+              this.storylineService.addCardsToStoryline(created._id, cardIds, this.cardsService);
+            },
+            message => {
+              this.snackBar.open(message, this.translate.instant('common.close'), {
+                duration: 3000,
+              });
+            }
+          );
         }
       });
     } catch (error) {

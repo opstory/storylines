@@ -4,6 +4,10 @@
   panelId="storyline"
   [countValue]="(storylines$ | async)?.length || 0"
   [addItemTooltip]="'storylinePanel.createTooltip' | translate"
+  [addItemDisabled]="!(storylineService.canAddStoryline$ | async)"
+  [addItemDisabledTooltip]="
+    'storylinePanel.maxReachedTooltip' | translate: { max: storylineService.maxStorylines }
+  "
   addButtonPosition="after"
   (collapseChange)="onCollapseChanged($event)"
   (addItemClicked)="openAddStorylineModal()"

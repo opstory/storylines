@@ -29,6 +29,7 @@ export interface Workspace {
   storylines: any[];
   collections: Collection[];
   completed_passings: CompletedPassing[];
+  max_storylines: number;
 }
 
 export interface Organization {

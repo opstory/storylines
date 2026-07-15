@@ -25,3 +25,4 @@ AUTH_ENABLED = true
 DEFAULT_ADMIN_USERNAME = admin
 DEFAULT_USER_ID = user@storylines.com
 ORGANIZATIONS = config/organizations_default.yaml
+MAX_STORYLINES = 5
