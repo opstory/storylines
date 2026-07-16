@@ -21,7 +21,7 @@ from utils.logging_config import setup_logging, get_logger
 from utils.scheduler import scheduler_service
 
 
-VERSION = "1.34.0"
+VERSION = "1.35.0"
 
 
 def build_server(

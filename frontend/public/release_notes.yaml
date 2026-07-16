@@ -1,4 +1,16 @@
-1.34.0:
+1.35.0:
+  date: '2026-07-15'
+  improvements:
+    - title: "Ajout d'un status 'Obsolète' pour les cartes"
+    - title: "Le filtre des cartes par status est maintenant disponible"
+    - title: 'Limitation du nombre maximum de storylines'
+      description: "Le nombre maximum de storylines dans un espace de travail est maintenant configurable dans les paramètres."
+  bugFixes:
+    - title: 'Couleurs des storylines'
+      description: "Les couleurs des storylines sont désormais assignées et conservées de façon stable dès leur création. La suppression d'une storyline ne modifie plus les couleurs des autres."
+    - title: 'Mise à jour des cartes ouvertes'
+      description: "Les cartes modifiées et leurs commentaires sont maintenant mis à jour en temps réel quand le détail est ouvert."
+1.35.0:
   date: '2026-07-08'
   improvements:
     - title: "Retrait de cartes groupées d'une storyline"
