@@ -50,12 +50,12 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
     { value: 'obsolete', labelKey: 'cards.menu.statusObsolete' },
   ];
 
-  // Card type (source) filter options
-  cardTypeOptions: { value: CardSourceType; labelKey: string }[] = [
-    { value: 'manual', labelKey: 'backlogFilter.cardTypeManual' },
-    { value: 'mockup', labelKey: 'backlogFilter.cardTypeMockup' },
-    { value: 'data', labelKey: 'backlogFilter.cardTypeData' },
-    { value: 'smart_pen', labelKey: 'backlogFilter.cardTypeSmartPen' },
+  // Source filter options
+  sourceOptions: { value: CardSourceType; labelKey: string }[] = [
+    { value: 'manual', labelKey: 'backlogFilter.sourceManual' },
+    { value: 'mockup', labelKey: 'backlogFilter.sourceMockup' },
+    { value: 'data', labelKey: 'backlogFilter.sourceData' },
+    { value: 'smart_pen', labelKey: 'backlogFilter.sourceSmartPen' },
   ];
 
   constructor(
@@ -70,7 +70,7 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
       tags: [[]],
       dateStart: [null],
       dateEnd: [null],
-      cardTypes: [[]],
+      source: [[]],
       withReminder: [null],
       isUnread: [null],
       user: [null],
@@ -140,7 +140,7 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
       isUnread: this.filterForm.value.isUnread,
       user: this.filterForm.value.user,
       status: this.filterForm.value.status || [],
-      cardTypes: this.filterForm.value.cardTypes || [],
+      source: this.filterForm.value.source || [],
       sortBy: this.filterForm.value.sortBy || this.defaultSortBy,
       sortDirection: this.filterForm.value.sortDirection || this.defaultSortDirection,
     };
@@ -183,7 +183,7 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
       tags: [],
       dateStart: null,
       dateEnd: null,
-      cardTypes: [],
+      source: [],
       withReminder: null,
       isUnread: null,
       user: null,
@@ -208,7 +208,7 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
       (values.tags && values.tags.length > 0) ||
       values.dateStart ||
       values.dateEnd ||
-      (values.cardTypes && values.cardTypes.length > 0) ||
+      (values.source && values.source.length > 0) ||
       values.withReminder !== null ||
       values.isUnread !== null ||
       values.user ||

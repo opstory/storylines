@@ -721,4 +721,13 @@ export class CardsService implements OnDestroy {
         return 'Unknown';
     }
   }
+
+  public static getCardTypeLabel(type: string): string {
+    switch (type) {
+      case 'note':
+        return 'Note';
+      default:
+        return 'Unknown';
+    }
+  }
 }

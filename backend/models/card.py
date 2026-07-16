@@ -13,9 +13,12 @@ class CardSource(BaseModel):
 
 CardStatus = Literal["ongoing", "done", "obsolete"]
 
+CardType = Literal["note"]
+
 
 class CardBase(BaseModel):
     title: str
+    type: CardType = "note"
     collection_id: Optional[str] = None
     tags: List[str] = Field(default_factory=list)
     timestamp: datetime = Field(default_factory=paris_now)
@@ -99,6 +102,7 @@ class Card(Document, CardBase):  # Document for MongoDB
         return CardResponse(
             _id=str(self.id),
             title=self.title,
+            type=self.type,
             collection_id=self.collection_id,
             tags=self.tags,
             timestamp=convert_utc_to_paris_iso_not_none(self.timestamp),
@@ -124,6 +128,7 @@ class Card(Document, CardBase):  # Document for MongoDB
 class CardResponse(BaseModel):  # Used for API responses
     id: str = Field(alias="_id")
     title: str
+    type: CardType = "note"
     timestamp: str
     organization_id: str
     workspace_id: str

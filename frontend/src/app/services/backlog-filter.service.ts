@@ -84,9 +84,9 @@ export class BacklogFilterService {
     if (filter.status.length > 0)
       filteredCards = filteredCards.filter(card => filter.status.includes(card.status));
 
-    // Filter by card type (source)
-    if (filter.cardTypes.length > 0)
-      filteredCards = filteredCards.filter(card => filter.cardTypes.includes(card.source.type));
+    // Filter by source
+    if (filter.source.length > 0)
+      filteredCards = filteredCards.filter(card => filter.source.includes(card.source.type));
 
     // Sort the filtered cards
     filteredCards = this.sortCards(filteredCards, filter.sortBy, filter.sortDirection);
@@ -134,7 +134,7 @@ export class BacklogFilterService {
       filter.isUnread !== null ||
       filter.user ||
       filter.status.length > 0 ||
-      filter.cardTypes.length > 0 ||
+      filter.source.length > 0 ||
       filter.sortBy !== 'timestamp' ||
       filter.sortDirection !== 'desc'
     );

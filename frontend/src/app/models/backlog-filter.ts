@@ -13,7 +13,7 @@ export interface BacklogFilter {
   isUnread: boolean | null;
   user: string | null;
   status: CardStatus[];
-  cardTypes: CardSourceType[];
+  source: CardSourceType[];
   sortBy: 'timestamp' | 'title';
   sortDirection: 'asc' | 'desc';
 }
@@ -31,7 +31,7 @@ export const defaultBacklogFilter: BacklogFilter = {
   isUnread: null,
   user: null,
   status: [],
-  cardTypes: [],
+  source: [],
   sortBy: 'timestamp',
   sortDirection: 'desc',
 };

@@ -40,7 +40,9 @@ import {
   LinkComponent as RteLinkComponent,
   IconButtonComponent as RteIconButtonComponent,
   TagComponent as RteTagComponent,
+  TabComponent as RteTabComponent,
 } from '@design-system-rte/angular';
+import { TabItemProps } from '@design-system-rte/core/components/tab/tab.interface';
 
 interface CardDetailDialogData {
   card: Card;
@@ -67,6 +69,7 @@ interface CardDetailDialogData {
     RteLinkComponent,
     RteIconButtonComponent,
     RteTagComponent,
+    RteTabComponent,
   ],
 })
 export class CardDetailDialogComponent implements OnInit, OnDestroy {
@@ -146,6 +149,10 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
   storylineSelectorItems: ItemSelectorItem[] = [];
   storylineSelectedIds: Set<string> = new Set();
 
+  // Tab navigation
+  selectedTabId = 'title';
+  tabOptions: TabItemProps[] = [];
+
   // Markdown rendering
   renderedTitle: SafeHtml | null = null;
   private md = new MarkdownIt().use(markdownItTaskLists);
@@ -170,6 +177,9 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
 
     // Get available collections
     this.availableCollections = this.collectionService.getCollections();
+
+    // Initialize tab options if card has test content
+    this.initTabOptions();
   }
 
   async ngOnInit(): Promise<void> {
@@ -211,21 +221,23 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     });
 
     // Keep the local card in sync with WebSocket-driven updates from CardsService
-    this.cardsService.cards$.pipe(
-      takeUntil(this.destroy$),
-      map(cards => cards.find(c => c._id === this.card._id)),
-      filter((card): card is Card => !!card)
-    ).subscribe(updatedCard => {
-      // Preserve unsaved title edits; update everything else
-      const savedTitle = this.titleChanged ? this.card.title : updatedCard.title;
-      Object.assign(this.card, updatedCard);
-      if (!this.titleChanged) {
-        this.editedTitle = updatedCard.title;
-        this.renderTitle();
-      } else {
-        this.card.title = savedTitle;
-      }
-    });
+    this.cardsService.cards$
+      .pipe(
+        takeUntil(this.destroy$),
+        map(cards => cards.find(c => c._id === this.card._id)),
+        filter((card): card is Card => !!card)
+      )
+      .subscribe(updatedCard => {
+        // Preserve unsaved title edits; update everything else
+        const savedTitle = this.titleChanged ? this.card.title : updatedCard.title;
+        Object.assign(this.card, updatedCard);
+        if (!this.titleChanged) {
+          this.editedTitle = updatedCard.title;
+          this.renderTitle();
+        } else {
+          this.card.title = savedTitle;
+        }
+      });
   }
 
   ngOnDestroy(): void {
@@ -237,6 +249,22 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
 
     // Restore previous URL
     this.location.go(`/workspaces/${this.card.workspace_id}`);
+  }
+
+  hasTestContent(): boolean {
+    return !!this.card.content?.['test'];
+  }
+
+  initTabOptions(): void {
+    if (!this.hasTestContent()) return;
+    this.tabOptions = [
+      { id: 'title', panelId: 'panel-title', label: this.translate.instant('cards.detail.tabTitle') },
+      { id: 'test', panelId: 'panel-test', label: this.translate.instant('cards.detail.tabTest') },
+    ];
+  }
+
+  onTabChange(tabId: string): void {
+    this.selectedTabId = tabId;
   }
 
   closeDialog(): void {
@@ -372,6 +400,10 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
 
   getSourceLabel(type: string): string {
     return CardsService.getTypeLabel(type);
+  }
+
+  getCardTypeLabel(type: string): string {
+    return CardsService.getCardTypeLabel(type);
   }
 
   hasSourceMetadata(): boolean {

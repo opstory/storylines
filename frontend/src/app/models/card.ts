@@ -1,5 +1,7 @@
 export type CardStatus = 'ongoing' | 'done' | 'obsolete';
 
+export type CardType = 'note';
+
 export type CardSourceType = 'manual' | 'mockup' | 'data' | 'smart_pen';
 
 export interface CardSource {
@@ -45,7 +47,9 @@ export class Card extends CardCreation {
   override tags: string[] = [];
   is_unread: boolean = true;
   is_sticky: boolean = false;
+  type: CardType = 'note';
   source: CardSource;
+  content: { [key: string]: any } = {};
 
   deleted_at?: Date;
   deleted_by?: string;
@@ -83,7 +87,9 @@ export class Card extends CardCreation {
     this.status = cardData.status ?? 'ongoing';
     this.is_unread = cardData.is_unread ?? false;
     this.is_sticky = cardData.is_sticky ?? false;
+    this.type = cardData.type ?? 'note';
     this.source = cardData.source || { type: 'manual', metadata: {} };
+    this.content = cardData.content || {};
 
     this.deleted_at = cardData.deleted_at ? new Date(cardData.deleted_at) : undefined;
     this.deleted_by = cardData.deleted_by || undefined;
