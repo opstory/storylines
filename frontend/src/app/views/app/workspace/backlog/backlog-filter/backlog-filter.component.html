@@ -37,7 +37,7 @@
       </button>
     </div>
 
-    <!-- Collections, tags & status  -->
+    <!-- Collections, tags, status & card type  -->
     <div class="filter-row">
       <mat-form-field appearance="outline" class="collections-field">
         <mat-label>{{ 'backlogFilter.collections' | translate }}</mat-label>
@@ -67,6 +67,16 @@
           </mat-option>
         </mat-select>
         <mat-icon matSuffix>task_alt</mat-icon>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="card-type-field">
+        <mat-label>{{ 'backlogFilter.cardType' | translate }}</mat-label>
+        <mat-select formControlName="cardTypes" multiple>
+          <mat-option *ngFor="let option of cardTypeOptions" [value]="option.value">
+            {{ option.labelKey | translate }}
+          </mat-option>
+        </mat-select>
+        <mat-icon matSuffix>info</mat-icon>
       </mat-form-field>
     </div>
 

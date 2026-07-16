@@ -1,4 +1,4 @@
-import { CardStatus } from './card';
+import { CardStatus, CardSourceType } from './card';
 
 // Filter interface for backlog cards
 export interface BacklogFilter {
@@ -13,6 +13,7 @@ export interface BacklogFilter {
   isUnread: boolean | null;
   user: string | null;
   status: CardStatus[];
+  cardTypes: CardSourceType[];
   sortBy: 'timestamp' | 'title';
   sortDirection: 'asc' | 'desc';
 }
@@ -30,6 +31,7 @@ export const defaultBacklogFilter: BacklogFilter = {
   isUnread: null,
   user: null,
   status: [],
+  cardTypes: [],
   sortBy: 'timestamp',
   sortDirection: 'desc',
 };

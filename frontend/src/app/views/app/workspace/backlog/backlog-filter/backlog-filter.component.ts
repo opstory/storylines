@@ -12,7 +12,7 @@ import { Observable, map, combineLatest, BehaviorSubject, Subscription } from 'r
 import { CommonModule } from '@angular/common';
 import { SharedMaterialModule } from '../../../../../shared/shared-material.module';
 import { BacklogFilter, defaultBacklogFilter } from '../../../../../models/backlog-filter';
-import { Card, CardStatus } from '../../../../../models/card';
+import { Card, CardStatus, CardSourceType } from '../../../../../models/card';
 import { Collection } from '../../../../../models/organizations';
 import { AuthService } from '../../../../../services/auth.service';
 import { CardsService } from '../../../../../services/cards.service';
@@ -48,6 +48,14 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
     { value: 'ongoing', labelKey: 'cards.menu.statusOngoing' },
     { value: 'done', labelKey: 'cards.menu.statusDone' },
     { value: 'obsolete', labelKey: 'cards.menu.statusObsolete' },
+  ];
+
+  // Card type (source) filter options
+  cardTypeOptions: { value: CardSourceType; labelKey: string }[] = [
+    { value: 'manual', labelKey: 'backlogFilter.cardTypeManual' },
+    { value: 'mockup', labelKey: 'backlogFilter.cardTypeMockup' },
+    { value: 'data', labelKey: 'backlogFilter.cardTypeData' },
+    { value: 'smart_pen', labelKey: 'backlogFilter.cardTypeSmartPen' },
   ];
 
   constructor(
@@ -132,6 +140,7 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
       isUnread: this.filterForm.value.isUnread,
       user: this.filterForm.value.user,
       status: this.filterForm.value.status || [],
+      cardTypes: this.filterForm.value.cardTypes || [],
       sortBy: this.filterForm.value.sortBy || this.defaultSortBy,
       sortDirection: this.filterForm.value.sortDirection || this.defaultSortDirection,
     };

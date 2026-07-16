@@ -1,7 +1,9 @@
 export type CardStatus = 'ongoing' | 'done' | 'obsolete';
 
+export type CardSourceType = 'manual' | 'mockup' | 'data' | 'smart_pen';
+
 export interface CardSource {
-  type: 'manual' | 'mockup' | 'data' | 'smart_pen';
+  type: CardSourceType;
   metadata: { [key: string]: any };
 }
 

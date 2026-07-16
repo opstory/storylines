@@ -58,7 +58,8 @@
       }
 
       mat-form-field {
-        flex: 1;
+        flex: 1 1;
+        min-width: 130px;
       }
 
       .quick-actions {
