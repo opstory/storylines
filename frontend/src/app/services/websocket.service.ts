@@ -15,7 +15,8 @@ type MessageType =
   | 'passingCreated'
   | 'userOrganizationUpdated'
   | 'storylineUpdated'
-  | 'storylineDeleted';
+  | 'storylineDeleted'
+  | 'commentAdded';
 
 interface WebSocketMessage {
   type: MessageType;

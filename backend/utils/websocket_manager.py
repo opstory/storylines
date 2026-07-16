@@ -154,5 +154,15 @@ class WebSocketManager:
         }
         await self.broadcast_to_organization(organization_id, message)
 
+    async def send_comment_added_event(self, card_id: str, audit_log, organization_id: str):
+        message = {
+            "type": "commentAdded",
+            "data": {
+                "card_id": card_id,
+                "audit_log": audit_log.model_dump(mode="json", by_alias=True),
+            },
+        }
+        await self.broadcast_to_organization(organization_id, message)
+
 
 websocket_manager = WebSocketManager()

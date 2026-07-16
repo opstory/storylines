@@ -83,4 +83,8 @@ async def api_add_comment(
         comment_data.comment.strip(),
     )
 
-    return audit_log.to_response()
+    # Broadcast live update to all clients in the organisation
+    audit_log_response = audit_log.to_response()
+    await websocket_manager.send_comment_added_event(card_id, audit_log_response, organization_id)
+
+    return audit_log_response

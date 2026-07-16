@@ -1,11 +1,12 @@
-import { Component, Input, OnInit, inject } from '@angular/core';
+import { Component, Input, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { SharedMaterialModule } from '../../shared/shared-material.module';
-import { Observable, EMPTY, BehaviorSubject, of } from 'rxjs';
-import { switchMap, tap, mergeMap, startWith, catchError, finalize } from 'rxjs/operators';
+import { BehaviorSubject, Subject } from 'rxjs';
+import { filter, takeUntil } from 'rxjs/operators';
 import { AuditService } from '../../services/audit.service';
 import { AuditLog, AuditActionType } from '../../models/audit-log';
+import { WebsocketService } from '../../services/websocket.service';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { NgxJdenticonModule } from 'ngx-jdenticon';
 import { TranslateService } from '@ngx-translate/core';
@@ -17,16 +18,18 @@ import { TranslateService } from '@ngx-translate/core';
   templateUrl: './audit-trail.component.html',
   styleUrl: './audit-trail.component.scss',
 })
-export class AuditTrailComponent implements OnInit {
+export class AuditTrailComponent implements OnInit, OnDestroy {
   @Input() cardId!: string;
   @Input() workspaceId!: string;
 
   private auditService = inject(AuditService);
+  private websocketService = inject(WebsocketService);
   private snackBar = inject(MatSnackBar);
   private translate = inject(TranslateService);
+  private destroy$ = new Subject<void>();
 
-  auditLogs$: Observable<AuditLog[]> = EMPTY;
-  private refreshSubject = new BehaviorSubject<void>(undefined);
+  private auditLogsSubject = new BehaviorSubject<AuditLog[]>([]);
+  auditLogs$ = this.auditLogsSubject.asObservable();
 
   // Loading state
   isLoading = false;
@@ -37,20 +40,42 @@ export class AuditTrailComponent implements OnInit {
 
   async ngOnInit() {
     if (this.cardId && this.workspaceId) {
-      // Set up reactive audit logs that refresh when refreshSubject emits
-      this.auditLogs$ = this.refreshSubject.pipe(
-        tap(() => (this.isLoading = true)),
-        mergeMap(
-          async () => await this.auditService.getCardAuditLogs(this.workspaceId, this.cardId)
-        ),
-        switchMap(obs => obs),
-        tap(() => (this.isLoading = false)),
-        catchError(error => {
-          console.error('Error loading audit logs:', error);
+      await this.loadAuditLogs();
+
+      // Listen for live comment additions via WebSocket
+      this.websocketService
+        .onMessage('commentAdded')
+        .pipe(
+          takeUntil(this.destroy$),
+          filter((data: any) => data.card_id === this.cardId)
+        )
+        .subscribe((data: any) => {
+          const newLog = new AuditLog(data.audit_log);
+          this.auditLogsSubject.next([newLog, ...this.auditLogsSubject.value]);
+        });
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+
+  private async loadAuditLogs(): Promise<void> {
+    this.isLoading = true;
+    try {
+      const obs = await this.auditService.getCardAuditLogs(this.workspaceId, this.cardId);
+      obs.pipe(takeUntil(this.destroy$)).subscribe({
+        next: (logs: AuditLog[]) => {
+          this.auditLogsSubject.next(logs);
           this.isLoading = false;
-          return of([]);
-        })
-      );
+        },
+        error: () => {
+          this.isLoading = false;
+        },
+      });
+    } catch {
+      this.isLoading = false;
     }
   }
 
@@ -125,8 +150,7 @@ export class AuditTrailComponent implements OnInit {
               duration: 3000,
             }
           );
-          // Refresh the audit logs to show the new comment
-          this.refreshSubject.next();
+          // The WS 'commentAdded' event will prepend the new entry to the list
         },
         error: error => {
           console.error('Error adding comment:', error);

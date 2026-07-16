@@ -12,7 +12,8 @@ import { StorylineService } from '../../../services/storyline.service';
 import { CollectionService } from '../../../services/collections.service';
 import { Storyline } from '../../../models/storyline';
 import { Collection } from '../../../models/organizations';
-import { firstValueFrom, Observable, take } from 'rxjs';
+import { firstValueFrom, Observable, Subject, take, takeUntil } from 'rxjs';
+import { filter, map } from 'rxjs/operators';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { CardMenuComponent, CardMenuAction } from '../card-menu/card-menu.component';
@@ -148,6 +149,7 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
   // Markdown rendering
   renderedTitle: SafeHtml | null = null;
   private md = new MarkdownIt().use(markdownItTaskLists);
+  private destroy$ = new Subject<void>();
 
   constructor() {
     this.card = this.dialogData.card;
@@ -207,9 +209,28 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     this.keyboardShortcutService.registerShortcut(this.saveShortcut, async () => {
       if (this.titleChanged) this.saveChanges();
     });
+
+    // Keep the local card in sync with WebSocket-driven updates from CardsService
+    this.cardsService.cards$.pipe(
+      takeUntil(this.destroy$),
+      map(cards => cards.find(c => c._id === this.card._id)),
+      filter((card): card is Card => !!card)
+    ).subscribe(updatedCard => {
+      // Preserve unsaved title edits; update everything else
+      const savedTitle = this.titleChanged ? this.card.title : updatedCard.title;
+      Object.assign(this.card, updatedCard);
+      if (!this.titleChanged) {
+        this.editedTitle = updatedCard.title;
+        this.renderTitle();
+      } else {
+        this.card.title = savedTitle;
+      }
+    });
   }
 
   ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
     this.keyboardShortcutService.unregisterShortcut(this.deleteCardShortcut);
     this.keyboardShortcutService.unregisterShortcut(this.copyCardContentShortcut);
     this.keyboardShortcutService.unregisterShortcut(this.saveShortcut);
