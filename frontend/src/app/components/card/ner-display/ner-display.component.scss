@@ -1,0 +1,104 @@
+// ViewEncapsulation.None — styles are global but clearly namespaced under .ner-*
+
+.ner-body {
+  line-height: 2;
+  color: var(--content-primary);
+  min-height: 200px;
+}
+
+.ner-display {
+    word-break: break-word;
+}
+
+.ner-entity {
+  font-weight: normal;
+  padding: 1px 4px;
+  border-radius: 10px;
+
+  &.ner-entity-datetime {
+    background-color: rgb(255, 122, 69);
+    color: black;
+  }
+  &.ner-entity-duration {
+    background-color: rgb(250, 140, 22);
+    color: black;
+  }
+  &.ner-entity-location {
+    background-color: rgb(115, 209, 61);
+    color: black;
+  }
+  &.ner-entity-country {
+    background-color: rgb(186, 230, 55);
+    color: black;
+  }
+  &.ner-entity-organization {
+    background-color: rgb(146, 84, 222);
+    color: white;
+  }
+  &.ner-entity-network_organization {
+    background-color: rgb(89, 126, 247);
+    color: white;
+  }
+  &.ner-entity-power {
+    background-color: rgb(255, 77, 79);
+    color: black;
+  }
+  &.ner-entity-voltage_level {
+    background-color: rgb(255, 236, 61);
+    color: black;
+  }
+  &.ner-entity-voltage_measure {
+    background-color: rgb(255, 214, 102);
+    color: black;
+  }
+  &.ner-entity-line_transfer {
+    background-color: rgb(64, 169, 255);
+    color: black;
+  }
+  &.ner-entity-power_equipment {
+    background-color: rgb(54, 207, 201);
+    color: black;
+  }
+  &.ner-entity-power_line {
+    background-color: rgb(36, 161, 215);
+    color: black;
+  }
+  &.ner-entity-station {
+    background-color: rgb(22, 184, 90);
+    color: black;
+  }
+  &.ner-entity-center {
+    background-color: rgb(247, 89, 171);
+    color: black;
+  }
+  &.ner-entity-software {
+    background-color: rgb(200, 200, 200);
+    color: black;
+  }
+}
+
+.ner-tooltip {
+  position: relative;
+  display: inline-block;
+  cursor: pointer;
+
+  .ner-tooltiptext {
+    visibility: hidden;
+    min-width: 80px;
+    text-align: center;
+    padding: 3px 6px;
+    border-radius: 6px;
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    font-size: 0.75em;
+    white-space: nowrap;
+    margin-top: 4px;
+  }
+
+  &:hover .ner-tooltiptext {
+    visibility: visible;
+  }
+}

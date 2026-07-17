@@ -365,7 +365,28 @@
       "tagCreatedAdded": "Tag \"{{name}}\" created and added successfully.",
       "collectionUpdated": "Collection updated successfully.",
       "collectionCreatedAssigned": "Collection \"{{name}}\" created and assigned successfully.",
-      "storylinesUpdated": "Storylines updated successfully."
+      "storylinesUpdated": "Storylines updated successfully.",
+      "tabTitle": "Title",
+      "tabNer": "NER",
+      "ner": {
+        "labels": {
+          "datetime": "Date",
+          "duration": "Duration",
+          "location": "Geographic Area",
+          "country": "Country",
+          "organization": "Third-party Actor",
+          "network_organization": "Network Actor",
+          "power": "Power",
+          "voltage_level": "Voltage Level",
+          "voltage_measure": "Voltage Measure",
+          "line_transfer": "Transit",
+          "power_equipment": "Infrastructure",
+          "power_line": "Line",
+          "station": "Station",
+          "center": "Center",
+          "software": "Tool"
+        }
+      }
     },
     "menu": {
       "openCard": "Open card",

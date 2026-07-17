@@ -67,8 +67,17 @@
     ></rte-icon>
   </div>
 
+  <!-- Tabs (only when NER content is present) -->
+  <rte-tab
+    *ngIf="hasNerContent()"
+    [options]="tabOptions"
+    [selectedTabId]="selectedTabId"
+    (change)="onTabChange($event)"
+    [compactSpacing]="true"
+  ></rte-tab>
+
   <!-- Title -->
-  <div class="edit-title">
+  <div class="edit-title" *ngIf="selectedTabId === 'title'">
     <mat-form-field appearance="outline" class="full-width">
       <textarea
         matInput
@@ -115,6 +124,11 @@
         <span>{{ 'cards.detail.saved' | translate }}</span>
       </div>
     </div>
+  </div>
+
+  <!-- NER content panel -->
+  <div class="ner-content" *ngIf="selectedTabId === 'ner' && hasNerContent()">
+    <app-ner-display [text]="card.title" [entities]="card.content['ner']"></app-ner-display>
   </div>
 
   <!-- Content, comments & audit -->
@@ -170,10 +184,19 @@
       <span class="detail-value">{{ card.timestamp | date: 'dd/MM/yy, HH:mm' }}</span>
     </div>
 
+    <!-- Type -->
+    <div class="detail-row" *ngIf="card.type">
+      <div style="display: flex; gap: 8px; align-items: center">
+        <rte-icon name="info" [size]="16"></rte-icon> {{ 'cards.detail.type' | translate }}
+      </div>
+      <span class="detail-value">{{ getCardTypeLabel(card.type) }}</span>
+    </div>
+
     <!-- Source  -->
     <div class="detail-row" *ngIf="card.source">
       <div style="display: flex; gap: 8px; align-items: center">
-        <rte-icon name="info" [size]="16"></rte-icon> {{ 'cards.detail.type' | translate }}
+        <rte-icon [name]="getTypeIcon(card)" [size]="16"></rte-icon>
+        {{ 'cards.detail.source' | translate }}
       </div>
       <span class="detail-value">{{ getSourceLabel(card.source.type) }}</span>
     </div>

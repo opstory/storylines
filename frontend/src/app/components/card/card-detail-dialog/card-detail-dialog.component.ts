@@ -43,6 +43,7 @@ import {
   TabComponent as RteTabComponent,
 } from '@design-system-rte/angular';
 import { TabItemProps } from '@design-system-rte/core/components/tab/tab.interface';
+import { NerDisplayComponent } from '../ner-display/ner-display.component';
 
 interface CardDetailDialogData {
   card: Card;
@@ -70,6 +71,7 @@ interface CardDetailDialogData {
     RteIconButtonComponent,
     RteTagComponent,
     RteTabComponent,
+    NerDisplayComponent,
   ],
 })
 export class CardDetailDialogComponent implements OnInit, OnDestroy {
@@ -178,7 +180,7 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     // Get available collections
     this.availableCollections = this.collectionService.getCollections();
 
-    // Initialize tab options if card has test content
+    // Initialize tab options if card has NER content
     this.initTabOptions();
   }
 
@@ -251,15 +253,16 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     this.location.go(`/workspaces/${this.card.workspace_id}`);
   }
 
-  hasTestContent(): boolean {
-    return !!this.card.content?.['test'];
+  hasNerContent(): boolean {
+    const ner = this.card.content?.['ner'];
+    return Array.isArray(ner) && ner.length > 0;
   }
 
   initTabOptions(): void {
-    if (!this.hasTestContent()) return;
+    if (!this.hasNerContent()) return;
     this.tabOptions = [
       { id: 'title', panelId: 'panel-title', label: this.translate.instant('cards.detail.tabTitle') },
-      { id: 'test', panelId: 'panel-test', label: this.translate.instant('cards.detail.tabTest') },
+      { id: 'ner', panelId: 'panel-ner', label: this.translate.instant('cards.detail.tabNer') },
     ];
   }
 

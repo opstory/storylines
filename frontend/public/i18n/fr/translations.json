@@ -365,7 +365,28 @@
       "tagCreatedAdded": "Tag \"{{name}}\" créé et ajouté avec succès.",
       "collectionUpdated": "Collection mise à jour avec succès.",
       "collectionCreatedAssigned": "Collection \"{{name}}\" créée et assignée avec succès.",
-      "storylinesUpdated": "Storylines mises à jour avec succès."
+      "storylinesUpdated": "Storylines mises à jour avec succès.",
+      "tabTitle": "Titre",
+      "tabNer": "NER",
+      "ner": {
+        "labels": {
+          "datetime": "Date",
+          "duration": "Durée",
+          "location": "Zone géographique",
+          "country": "Pays",
+          "organization": "Acteur tiers",
+          "network_organization": "Acteur réseau",
+          "power": "Puissance",
+          "voltage_level": "Niveau de tension",
+          "voltage_measure": "Mesure de tension",
+          "line_transfer": "Transit",
+          "power_equipment": "Infrastructure",
+          "power_line": "Ligne",
+          "station": "Poste",
+          "center": "Centre",
+          "software": "Outil"
+        }
+      }
     },
     "menu": {
       "openCard": "Ouvrir la carte",
