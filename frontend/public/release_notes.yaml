@@ -1,28 +1,33 @@
-1.35.0:
-  date: '2026-07-15'
+1.36.0:
+  date: '2026-07-22'
+  features:
+    - title: "Support de l'affichage des NER (Name entity recognition) dans les cartes"
+    - title: 'Collections dynamiques'
+      description: "Possibilité de créer des collections dynamiques à partir de filtres (tags, statut, source, utilisateur, rappel, lecture, plage de dates). Les cartes correspondant aux filtres y apparaissent et en disparaissent automatiquement."
   improvements:
-    - title: "Ajout d'un status 'Obsolète' pour les cartes"
-    - title: "Le filtre des cartes par status est maintenant disponible"
-    - title: 'Limitation du nombre maximum de storylines'
-      description: "Le nombre maximum de storylines dans un espace de travail est maintenant configurable dans les paramètres."
-  bugFixes:
-    - title: 'Couleurs des storylines'
-      description: "Les couleurs des storylines sont désormais assignées et conservées de façon stable dès leur création. La suppression d'une storyline ne modifie plus les couleurs des autres."
-    - title: 'Mise à jour des cartes ouvertes'
-      description: "Les cartes modifiées et leurs commentaires sont maintenant mis à jour en temps réel quand le détail est ouvert."
+    - title: 'Menu des cartes groupées réorganisé'
+      description: "Les actions similaires (priorité, statut de lecture, épinglage) sont désormais regroupées dans des sous-menus. Ajout d'une action pour changer le statut des cartes sélectionnées. Le menu d'actions groupées permet maintenant aussi de retirer les cartes sélectionnées d'une ou plusieurs storylines, une case à cocher indique les storylines déjà associées au groupe."
+    - title: 'Les collections peuvent êtres repliées'
 1.35.0:
   date: '2026-07-08'
+  features:
+    - title: "Ajout d'un status 'Obsolète' pour les cartes"
+    - title: "Le filtre des cartes par status est maintenant possible"
   improvements:
-    - title: "Retrait de cartes groupées d'une storyline"
-      description: "Le menu d'actions groupées permet maintenant de retirer les cartes sélectionnées d'une ou plusieurs storylines, une case à cocher indique les storylines déjà associées au groupe."
     - title: "Extension de l'authentification par clé API"
       description: "Les clés API permettent désormais d'accéder aux storylines, espaces de travail, collections, passations de service et connexions WebSocket, facilitant l'intégration d'applications tierces comme Companion."
     - title: 'Synchronisation temps réel des storylines'
       description: "Les créations, modifications et suppressions de storylines sont désormais propagées en temps réel à tous les utilisateurs de l'organisation."
     - title: "Fluidification du chargement de l'espace de travail avec des animations"
+    - title: 'Limitation du nombre maximum de storylines'
+      description: "Le nombre maximum de storylines dans un espace de travail est maintenant configurable dans les paramètres."
   bugFixes:
     - title: 'Export et import des données au format ZIP'
       description: "Correction de l'export et l'import de données depuis le panneau d'administration pour utiliser un ZIP plutôt qu'un JSON."
+    - title: 'Couleurs des storylines'
+      description: "Les couleurs des storylines sont désormais assignées et conservées de façon stable dès leur création. La suppression d'une storyline ne modifie plus les couleurs des autres."
+    - title: 'Mise à jour des cartes ouvertes'
+      description: "Les cartes modifiées et leurs commentaires sont maintenant mis à jour en temps réel quand le détail est ouvert."
 1.33.0:
   date: '2026-05-07'
   features:
