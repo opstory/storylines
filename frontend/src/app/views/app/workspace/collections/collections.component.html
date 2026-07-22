@@ -11,26 +11,32 @@
     <div
       class="collection"
       [class.dynamic-collection]="collection.is_dynamic"
+      [class.collapsed]="isCollectionCollapsed(collection._id)"
       *ngFor="let collection of collections"
     >
       <!-- Name, counter & menu -->
       <div class="name">
-        <mat-icon
-          *ngIf="collection.is_dynamic"
-          class="dynamic-icon"
-          [matTooltip]="'collections.dynamicTooltip' | translate"
-        >
-          bolt
-        </mat-icon>
-        <span>
-          {{ collection.name }}
-        </span>
+        <button class="collapse-toggle" (click)="toggleCollectionCollapse(collection._id)">
+          <mat-icon class="chevron">
+            {{ isCollectionCollapsed(collection._id) ? 'chevron_right' : 'expand_more' }}
+          </mat-icon>
+          <mat-icon
+            *ngIf="collection.is_dynamic"
+            class="dynamic-icon"
+            [matTooltip]="'collections.dynamicTooltip' | translate"
+          >
+            bolt
+          </mat-icon>
+          <span>
+            {{ collection.name }}
+          </span>
+        </button>
+        <div class="spacer" style="flex-grow: 1"></div>
         <app-counter
           *ngIf="getCardFromCollection(collection) as cards"
           [count]="cards.length"
           [clearBackground]="true"
         />
-        <div class="spacer" style="flex-grow: 1"></div>
         <button
           mat-icon-button
           [matMenuTriggerFor]="collectionMenu"
@@ -43,6 +49,7 @@
 
       <!-- Cards -->
       <div
+        *ngIf="!isCollectionCollapsed(collection._id)"
         [attr.data-collection]="collection"
         class="card-list"
         (dragenter)="onDragEnter($event, collection)"

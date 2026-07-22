@@ -58,6 +58,9 @@ export class CollectionsComponent implements OnInit, OnDestroy {
   // Selected collection for context menu
   selectedCollection: Collection | null = null;
 
+  // Individually folded collections
+  collapsedCollectionIds: Set<string> = new Set();
+
   // Event emitters
   @Output() createCard = new EventEmitter<{
     content: string;
@@ -239,6 +242,18 @@ export class CollectionsComponent implements OnInit, OnDestroy {
   // Collection management methods
   setSelectedCollection(collection: Collection): void {
     this.selectedCollection = collection;
+  }
+
+  isCollectionCollapsed(collectionId: string): boolean {
+    return this.collapsedCollectionIds.has(collectionId);
+  }
+
+  toggleCollectionCollapse(collectionId: string): void {
+    if (this.collapsedCollectionIds.has(collectionId)) {
+      this.collapsedCollectionIds.delete(collectionId);
+    } else {
+      this.collapsedCollectionIds.add(collectionId);
+    }
   }
 
   openCreateCollectionDialog(): void {

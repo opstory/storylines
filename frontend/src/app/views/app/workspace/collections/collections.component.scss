@@ -26,7 +26,9 @@
   display: flex;
   flex-wrap: wrap;
   overflow-y: auto;
-  flex: 1;
+  align-content: flex-start;
+  justify-content: flex-start;  
+  // flex: 1;
 
   .collection {
     display: flex;
@@ -44,6 +46,25 @@
       display: flex;
       align-items: center;
       gap: 4px;
+
+      .collapse-toggle {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        background: none;
+        border: none;
+        padding: 0;
+        cursor: pointer;
+        color: inherit;
+        min-width: 0;
+
+        .chevron {
+          font-size: 18px;
+          height: 18px;
+          width: 18px;
+          opacity: 0.7;
+        }
+      }
 
       span {
         font-weight: 500;
@@ -67,11 +88,16 @@
       }
     }
 
+    &.collapsed {
+      flex: 0 1 auto !important;
+      min-width: 220px;
+    }
+
     &.dynamic-collection {
       background-color: var(--background-brand-unselected-default);
       .card-list {
         gap: 8px;
-      min-height: 0px;
+        min-height: 0px;
       }
     }
 
