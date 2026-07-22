@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { environment } from '../../environments/environment';
 import { Observable } from 'rxjs';
 import { Card, CardCreation } from '../models/card';
+import { DynamicCollectionFilters } from '../models/backlog-filter';
 import { StorylineCreation } from '../models/storyline';
 import {
   Organization,
@@ -219,19 +220,24 @@ export class ApiService {
   // Collections
   async createCollection(
     workspaceId: string,
-    collectionName: string
+    collectionName: string,
+    dynamic?: { filters: DynamicCollectionFilters }
   ): Promise<Observable<Collection>> {
     const userOrganizationId = await this.organizationStore.getUserOrganizationId();
     return this.http.post<Collection>(
       `${this.apiUrl}/organizations/${userOrganizationId}/workspaces/${workspaceId}/collections`,
-      { name: collectionName }
+      {
+        name: collectionName,
+        is_dynamic: !!dynamic,
+        filters: dynamic ? dynamic.filters : null,
+      }
     );
   }
 
   async updateCollection(
     workspaceId: string,
     collectionId: string,
-    collectionUpdate: { name?: string }
+    collectionUpdate: { name?: string; filters?: DynamicCollectionFilters }
   ): Promise<Observable<Collection>> {
     const userOrganizationId = await this.organizationStore.getUserOrganizationId();
     return this.http.patch<Collection>(

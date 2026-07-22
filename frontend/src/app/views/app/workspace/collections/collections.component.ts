@@ -17,11 +17,17 @@ import { KeyboardShortcutService } from '../../../../services/keyboard-shortcut.
 import { DragStateService } from '../../../../services/drag-state.service';
 import { CollectionService } from '../../../../services/collections.service';
 import { CardsService } from '../../../../services/cards.service';
+import { BacklogFilterService } from '../../../../services/backlog-filter.service';
 import { Card } from '../../../../models/card';
+import { DynamicCollectionFilters } from '../../../../models/backlog-filter';
 import { CounterComponent } from '../../../../components/counter/counter.component';
 import { CardComponent } from '../../../../components/card/card.component';
-import { CreateCollectionDialogComponent } from '../../../../components/create-collection-dialog/create-collection-dialog.component';
+import {
+  CreateCollectionDialogComponent,
+  CreateCollectionDialogResult,
+} from '../../../../components/create-collection-dialog/create-collection-dialog.component';
 import { RenameCollectionDialogComponent } from '../../../../components/rename-collection-dialog/rename-collection-dialog.component';
+import { EditCollectionFiltersDialogComponent } from '../../../../components/edit-collection-filters-dialog/edit-collection-filters-dialog.component';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { Collection } from '../../../../models/organizations';
 import { CollapsiblePanelComponent } from '../../../../components/collapsible-panel/collapsible-panel.component';
@@ -68,7 +74,8 @@ export class CollectionsComponent implements OnInit, OnDestroy {
     private dialog: MatDialog,
     private snackBar: MatSnackBar,
     private dragStateService: DragStateService,
-    private translate: TranslateService
+    private translate: TranslateService,
+    private backlogFilterService: BacklogFilterService
   ) {
     // Subscribe to cards changes
     this.CardsService.cards$.subscribe(cards => {
@@ -100,7 +107,13 @@ export class CollectionsComponent implements OnInit, OnDestroy {
     return card._id;
   }
 
-  getCardFromCollection(collection: Collection) {
+  getCardFromCollection(collection: Collection): Card[] {
+    if (collection.is_dynamic) {
+      return this.getDynamicCollectionCards(collection).sort(
+        (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+      );
+    }
+
     return this.cards
       .filter(card => card.collection_id === collection._id)
       .sort((a, b) => {
@@ -111,19 +124,30 @@ export class CollectionsComponent implements OnInit, OnDestroy {
       });
   }
 
+  // Cards displayed in a dynamic collection are computed from its filters, not from
+  // an explicit collection_id, so they move in and out automatically as cards change.
+  private getDynamicCollectionCards(collection: Collection): Card[] {
+    if (!collection.filters) return [];
+    const filters = collection.filters;
+    return this.cards.filter(card => this.backlogFilterService.cardMatchesFilters(card, filters));
+  }
+
   // Handle drag
-  onDragEnter(event: DragEvent): void {
+  onDragEnter(event: DragEvent, collection: Collection): void {
+    if (collection.is_dynamic) return;
     event.preventDefault();
     (event.target as HTMLElement).classList.add('drag-over');
   }
 
-  onDragOver(event: DragEvent) {
+  onDragOver(event: DragEvent, collection: Collection) {
+    if (collection.is_dynamic) return;
     event.preventDefault();
     event.stopPropagation();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
   }
 
   onDragOverPosition(event: DragEvent, collection: Collection, position: number): void {
+    if (collection.is_dynamic) return;
     event.preventDefault();
     event.stopPropagation();
 
@@ -133,6 +157,7 @@ export class CollectionsComponent implements OnInit, OnDestroy {
   }
 
   onDropInCollection(event: DragEvent, collection: Collection): void {
+    if (collection.is_dynamic) return;
     event.preventDefault();
     event.stopPropagation();
     this.dragOverPosition = null;
@@ -165,6 +190,7 @@ export class CollectionsComponent implements OnInit, OnDestroy {
   }
 
   onDropAtPosition(event: DragEvent, collection: Collection, position: number): void {
+    if (collection.is_dynamic) return;
     event.preventDefault();
     event.stopPropagation();
     this.dragOverPosition = null;
@@ -217,19 +243,20 @@ export class CollectionsComponent implements OnInit, OnDestroy {
 
   openCreateCollectionDialog(): void {
     const dialogRef = this.dialog.open(CreateCollectionDialogComponent, {
-      width: '400px',
+      width: '480px',
       data: { existingCollections: this.collections },
     });
 
-    dialogRef.afterClosed().subscribe(async (collectionName: string) => {
-      if (collectionName && this.CardsService.workspaceId) {
+    dialogRef.afterClosed().subscribe(async (result: CreateCollectionDialogResult) => {
+      if (result?.name && this.CardsService.workspaceId) {
         try {
           await this.collectionService.createCollection(
             this.CardsService.workspaceId,
-            collectionName
+            result.name,
+            result.isDynamic ? { filters: result.filters! } : undefined
           );
           this.snackBar.open(
-            this.translate.instant('collections.createSuccess', { name: collectionName }),
+            this.translate.instant('collections.createSuccess', { name: result.name }),
             this.translate.instant('common.close'),
             {
               duration: 3000,
@@ -238,6 +265,44 @@ export class CollectionsComponent implements OnInit, OnDestroy {
         } catch (error) {
           this.snackBar.open(
             this.translate.instant('collections.createError'),
+            this.translate.instant('common.close'),
+            {
+              duration: 3000,
+            }
+          );
+        }
+      }
+    });
+  }
+
+  editCollectionFilters(collection: Collection): void {
+    if (!collection || !this.CardsService.workspaceId) return;
+
+    const dialogRef = this.dialog.open(EditCollectionFiltersDialogComponent, {
+      width: '480px',
+      data: { collection },
+    });
+
+    dialogRef.afterClosed().subscribe(async (filters: DynamicCollectionFilters | undefined) => {
+      if (filters && this.CardsService.workspaceId) {
+        try {
+          await this.collectionService.updateCollection(
+            this.CardsService.workspaceId,
+            collection._id,
+            {
+              filters,
+            }
+          );
+          this.snackBar.open(
+            this.translate.instant('collections.editFiltersSuccess', { name: collection.name }),
+            this.translate.instant('common.close'),
+            {
+              duration: 3000,
+            }
+          );
+        } catch (error) {
+          this.snackBar.open(
+            this.translate.instant('collections.editFiltersError'),
             this.translate.instant('common.close'),
             {
               duration: 3000,
@@ -290,15 +355,19 @@ export class CollectionsComponent implements OnInit, OnDestroy {
   deleteCollection(collection: Collection): void {
     if (!collection || !this.CardsService.workspaceId) return;
 
-    const cardsInCollection = this.getCardFromCollection(collection);
     let confirmMessage = this.translate.instant('collections.deleteConfirm', {
       name: collection.name,
     });
 
-    if (cardsInCollection.length > 0)
-      confirmMessage += ` ${this.translate.instant('collections.deleteMoveBacklog', {
-        count: cardsInCollection.length,
-      })}`;
+    // Dynamic collections don't own cards (membership is filter-based), so deleting one
+    // never moves cards back to the backlog.
+    if (!collection.is_dynamic) {
+      const cardsInCollection = this.getCardFromCollection(collection);
+      if (cardsInCollection.length > 0)
+        confirmMessage += ` ${this.translate.instant('collections.deleteMoveBacklog', {
+          count: cardsInCollection.length,
+        })}`;
+    }
 
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
       data: {

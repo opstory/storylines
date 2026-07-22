@@ -92,7 +92,8 @@
     "content": "Contenu",
     "direction": "Direction",
     "oldestFirst": "Anciennes d'abord",
-    "newestFirst": "Récentes d'abord"
+    "newestFirst": "Récentes d'abord",
+    "createDynamicCollection": "Créer une collection dynamique à partir de ces filtres"
   },
   "backlog": {
     "title": "Cartes",
@@ -125,7 +126,11 @@
     "deleteConfirm": "Êtes-vous sûr de vouloir supprimer la collection \"{{name}}\" ?",
     "deleteMoveBacklog": "Cette collection contient {{count}} carte(s) qui seront déplacées vers le backlog.",
     "deleteSuccess": "La collection \"{{name}}\" a été supprimée avec succès.",
-    "deleteError": "Échec de la suppression de la collection."
+    "deleteError": "Échec de la suppression de la collection.",
+    "dynamicTooltip": "Collection dynamique – les cartes sont ajoutées et retirées automatiquement selon les filtres.",
+    "editFiltersAction": "Modifier les filtres",
+    "editFiltersSuccess": "Les filtres de \"{{name}}\" ont été mis à jour avec succès.",
+    "editFiltersError": "Échec de la mise à jour des filtres de la collection."
   },
   "collectionDialogs": {
     "createTitle": "Créer une nouvelle collection",
@@ -135,7 +140,14 @@
     "renamePlaceholder": "Entrez le nouveau nom de la collection",
     "nameRequired": "Le nom de la collection est requis",
     "nameDuplicate": "Une collection avec ce nom existe déjà",
-    "renameAction": "Renommer"
+    "renameAction": "Renommer",
+    "dynamicToggleLabel": "Collection dynamique",
+    "dynamicToggleHint": "Les cartes correspondant aux filtres ci-dessous seront automatiquement ajoutées à cette collection ou en seront retirées.",
+    "filtersRequired": "Sélectionnez au moins un filtre pour la collection dynamique.",
+    "editFiltersTitle": "Modifier les filtres de la collection dynamique",
+    "editFiltersAction": "Mettre à jour les filtres",
+    "titleContainsLabel": "Le titre contient",
+    "titleContainsPlaceholder": "ex : Erreur, Avertissement, etc."
   },
   "storylineDialogs": {
     "renameTitle": "Renommer la storyline",

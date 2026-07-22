@@ -8,9 +8,20 @@
 >
   <!-- Display collections -->
   <div id="collections">
-    <div class="collection" *ngFor="let collection of collections">
+    <div
+      class="collection"
+      [class.dynamic-collection]="collection.is_dynamic"
+      *ngFor="let collection of collections"
+    >
       <!-- Name, counter & menu -->
       <div class="name">
+        <mat-icon
+          *ngIf="collection.is_dynamic"
+          class="dynamic-icon"
+          [matTooltip]="'collections.dynamicTooltip' | translate"
+        >
+          bolt
+        </mat-icon>
         <span>
           {{ collection.name }}
         </span>
@@ -34,8 +45,8 @@
       <div
         [attr.data-collection]="collection"
         class="card-list"
-        (dragenter)="onDragEnter($event)"
-        (dragover)="onDragOver($event)"
+        (dragenter)="onDragEnter($event, collection)"
+        (dragover)="onDragOver($event, collection)"
         (drop)="onDropInCollection($event, collection)"
         (dragleave)="onDragLeave($event)"
       >
@@ -45,7 +56,7 @@
           [class.active]="dragOverPosition === collection._id + '-0'"
           (dragover)="onDragOverPosition($event, collection, 0)"
           (drop)="onDropAtPosition($event, collection, 0)"
-          *ngIf="getCardFromCollection(collection).length > 0"
+          *ngIf="!collection.is_dynamic && getCardFromCollection(collection).length > 0"
         ></div>
 
         <ng-container
@@ -63,7 +74,7 @@
             [class.active]="dragOverPosition === collection._id + '-' + (i + 1)"
             (dragover)="onDragOverPosition($event, collection, i + 1)"
             (drop)="onDropAtPosition($event, collection, i + 1)"
-            *ngIf="i < getCardFromCollection(collection).length - 1"
+            *ngIf="!collection.is_dynamic && i < getCardFromCollection(collection).length - 1"
           ></div>
         </ng-container>
       </div>
@@ -76,6 +87,14 @@
   <button mat-menu-item (click)="renameCollection(selectedCollection)" *ngIf="selectedCollection">
     <mat-icon>edit</mat-icon>
     <span>{{ 'collections.renameAction' | translate }}</span>
+  </button>
+  <button
+    mat-menu-item
+    (click)="editCollectionFilters(selectedCollection)"
+    *ngIf="selectedCollection && selectedCollection.is_dynamic"
+  >
+    <mat-icon>tune</mat-icon>
+    <span>{{ 'collections.editFiltersAction' | translate }}</span>
   </button>
   <button mat-menu-item (click)="deleteCollection(selectedCollection)" *ngIf="selectedCollection">
     <mat-icon color="warn">delete</mat-icon>

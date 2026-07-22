@@ -10,14 +10,26 @@ import {
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Observable, map, combineLatest, BehaviorSubject, Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
+import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { TranslateService } from '@ngx-translate/core';
 import { SharedMaterialModule } from '../../../../../shared/shared-material.module';
-import { BacklogFilter, defaultBacklogFilter } from '../../../../../models/backlog-filter';
+import {
+  BacklogFilter,
+  defaultBacklogFilter,
+  DynamicCollectionFilters,
+} from '../../../../../models/backlog-filter';
 import { Card, CardStatus, CardSourceType } from '../../../../../models/card';
+import { CARD_STATUS_OPTIONS, CARD_SOURCE_OPTIONS } from '../../../../../models/filter-options';
 import { Collection } from '../../../../../models/organizations';
 import { AuthService } from '../../../../../services/auth.service';
 import { CardsService } from '../../../../../services/cards.service';
 import { CollectionService } from '../../../../../services/collections.service';
 import { BacklogFilterService } from '../../../../../services/backlog-filter.service';
+import {
+  CreateCollectionDialogComponent,
+  CreateCollectionDialogResult,
+} from '../../../../../components/create-collection-dialog/create-collection-dialog.component';
 
 @Component({
   selector: 'app-backlog-filter',
@@ -44,26 +56,20 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
   availableUsers: string[] = [];
 
   // Status filter options
-  statusOptions: { value: CardStatus; labelKey: string }[] = [
-    { value: 'ongoing', labelKey: 'cards.menu.statusOngoing' },
-    { value: 'done', labelKey: 'cards.menu.statusDone' },
-    { value: 'obsolete', labelKey: 'cards.menu.statusObsolete' },
-  ];
+  statusOptions: { value: CardStatus; labelKey: string }[] = CARD_STATUS_OPTIONS;
 
   // Source filter options
-  sourceOptions: { value: CardSourceType; labelKey: string }[] = [
-    { value: 'manual', labelKey: 'backlogFilter.sourceManual' },
-    { value: 'mockup', labelKey: 'backlogFilter.sourceMockup' },
-    { value: 'data', labelKey: 'backlogFilter.sourceData' },
-    { value: 'smart_pen', labelKey: 'backlogFilter.sourceSmartPen' },
-  ];
+  sourceOptions: { value: CardSourceType; labelKey: string }[] = CARD_SOURCE_OPTIONS;
 
   constructor(
     private fb: FormBuilder,
     private authService: AuthService,
     private CardsService: CardsService,
     private collectionService: CollectionService,
-    private backlogFilterService: BacklogFilterService
+    private backlogFilterService: BacklogFilterService,
+    private dialog: MatDialog,
+    private snackBar: MatSnackBar,
+    private translate: TranslateService
   ) {
     this.filterForm = this.fb.group({
       collection_ids: [[]],
@@ -220,5 +226,63 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
 
   setMyFilter() {
     if (this.currentUser) this.filterForm.patchValue({ user: this.currentUser });
+  }
+
+  // Dynamic collections don't support filtering by collection (that would be
+  // circular), so collection_ids is dropped when converting from the backlog filter.
+  private buildDynamicCollectionFiltersFromCurrent(): DynamicCollectionFilters {
+    const values = this.filterForm.value;
+    return {
+      titleContains: this.backlogFilterService.getSearchText(),
+      tags: values.tags || [],
+      status: values.status || [],
+      source: values.source || [],
+      user: values.user || null,
+      withReminder: values.withReminder,
+      isUnread: values.isUnread,
+      dateRange: {
+        start: values.dateStart,
+        end: values.dateEnd,
+      },
+    };
+  }
+
+  canCreateDynamicCollectionFromFilters(): boolean {
+    return this.backlogFilterService.hasActiveDynamicFilters(
+      this.buildDynamicCollectionFiltersFromCurrent()
+    );
+  }
+
+  openCreateDynamicCollectionDialog(): void {
+    const dialogRef = this.dialog.open(CreateCollectionDialogComponent, {
+      width: '480px',
+      data: {
+        existingCollections: this.collectionService.getCollections(),
+        initialFilters: this.buildDynamicCollectionFiltersFromCurrent(),
+      },
+    });
+
+    dialogRef.afterClosed().subscribe(async (result: CreateCollectionDialogResult) => {
+      if (result?.name && this.CardsService.workspaceId) {
+        try {
+          await this.collectionService.createCollection(
+            this.CardsService.workspaceId,
+            result.name,
+            result.isDynamic ? { filters: result.filters! } : undefined
+          );
+          this.snackBar.open(
+            this.translate.instant('collections.createSuccess', { name: result.name }),
+            this.translate.instant('common.close'),
+            { duration: 3000 }
+          );
+        } catch (error) {
+          this.snackBar.open(
+            this.translate.instant('collections.createError'),
+            this.translate.instant('common.close'),
+            { duration: 3000 }
+          );
+        }
+      }
+    });
   }
 }

@@ -174,11 +174,11 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     // Get all available storylines
     this.allStorylines$ = this.storylineService.getAllStorylines();
 
-    // Get collections observable
-    this.collections$ = this.collectionService.collections$;
+    // Get collections observable (excludes dynamic collections: their membership can't be edited by hand)
+    this.collections$ = this.collectionService.manualCollections$;
 
     // Get available collections
-    this.availableCollections = this.collectionService.getCollections();
+    this.availableCollections = this.collectionService.getManualCollections();
 
     // Initialize tab options if card has NER content
     this.initTabOptions();
@@ -261,7 +261,11 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
   initTabOptions(): void {
     if (!this.hasNerContent()) return;
     this.tabOptions = [
-      { id: 'title', panelId: 'panel-title', label: this.translate.instant('cards.detail.tabTitle') },
+      {
+        id: 'title',
+        panelId: 'panel-title',
+        label: this.translate.instant('cards.detail.tabTitle'),
+      },
       { id: 'ner', panelId: 'panel-ner', label: this.translate.instant('cards.detail.tabNer') },
     ];
   }
@@ -691,7 +695,7 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
       this.collectionService
         .createCollection(this.cardsService.workspaceId, collectionName)
         .then(() => {
-          this.availableCollections = this.collectionService.getCollections();
+          this.availableCollections = this.collectionService.getManualCollections();
           const newCollection = this.availableCollections.find(c => c.name === collectionName);
           if (newCollection) {
             this.cardsService.updateCard(this.card._id, { collection_id: newCollection._id });

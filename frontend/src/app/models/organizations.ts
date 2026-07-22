@@ -1,4 +1,5 @@
 import { Card } from './card';
+import { DynamicCollectionFilters } from './backlog-filter';
 
 export interface PassingStep {
   step_id: string;
@@ -18,6 +19,8 @@ export interface CompletedPassing {
 export interface Collection {
   _id: string;
   name: string;
+  is_dynamic?: boolean;
+  filters?: DynamicCollectionFilters | null;
 }
 
 export interface Workspace {

@@ -1,0 +1,9 @@
+.dynamic-filters-fields {
+  display: flex;
+  flex-direction: column;
+
+  .date-range {
+    display: flex;
+    gap: 8px;
+  }
+}

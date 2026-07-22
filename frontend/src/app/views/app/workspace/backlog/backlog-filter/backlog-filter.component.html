@@ -35,6 +35,14 @@
       >
         <mat-icon>clear_all</mat-icon>
       </button>
+      <button
+        mat-icon-button
+        [matTooltip]="'backlogFilter.createDynamicCollection' | translate"
+        (click)="openCreateDynamicCollectionDialog()"
+        [disabled]="!canCreateDynamicCollectionFromFilters()"
+      >
+        <mat-icon>bolt</mat-icon>
+      </button>
     </div>
 
     <!-- Collections, tags, status & source  -->

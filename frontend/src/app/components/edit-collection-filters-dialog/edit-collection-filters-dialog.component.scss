@@ -1,0 +1,12 @@
+mat-dialog-content {
+  display: flex;
+  flex-direction: column;
+  padding-top: 10px !important;
+}
+
+.filters-error {
+  padding: 0px 24px;
+  color: var(--mat-sys-error);
+  font-size: 0.8em;
+  margin-top: 4px;
+}

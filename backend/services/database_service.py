@@ -161,7 +161,12 @@ class OrganizationService:
 
         # Generate a unique ID for the collection
         collection_id = str(ObjectId())
-        new_collection = Collection(_id=collection_id, name=collection_data.name)
+        new_collection = Collection(
+            _id=collection_id,
+            name=collection_data.name,
+            is_dynamic=collection_data.is_dynamic,
+            filters=collection_data.filters,
+        )
 
         workspace.collections.append(new_collection)
         await workspace.save()
@@ -189,6 +194,8 @@ class OrganizationService:
         # Update collection
         if collection_data.name is not None:
             collection.name = collection_data.name
+        if collection_data.filters is not None:
+            collection.filters = collection_data.filters
 
         await workspace.save()
         return collection

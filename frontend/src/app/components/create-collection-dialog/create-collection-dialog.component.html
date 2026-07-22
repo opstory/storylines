@@ -1,0 +1,43 @@
+<h2 mat-dialog-title>{{ 'collectionDialogs.createTitle' | translate }}</h2>
+<mat-dialog-content>
+  <mat-form-field class="full-width">
+    <mat-label>{{ 'collectionDialogs.nameLabel' | translate }}</mat-label>
+    <input
+      matInput
+      [formControl]="collectionNameControl"
+      [placeholder]="'collectionDialogs.createPlaceholder' | translate"
+      (keydown.enter)="onConfirm()"
+    />
+    <mat-error *ngIf="collectionNameControl.hasError('required')">
+      {{ 'collectionDialogs.nameRequired' | translate }}
+    </mat-error>
+    <mat-error *ngIf="collectionNameControl.hasError('duplicate')">
+      {{ 'collectionDialogs.nameDuplicate' | translate }}
+    </mat-error>
+  </mat-form-field>
+
+  <!-- Dynamic checkbox -->
+  <mat-checkbox [formControl]="isDynamicControl" class="dynamic-toggle">
+    <mat-icon class="bolt-icon">bolt</mat-icon>
+    {{ 'collectionDialogs.dynamicToggleLabel' | translate }}
+  </mat-checkbox>
+  
+  <ng-container *ngIf="isDynamicControl.value">
+    <p class="dynamic-hint">{{ 'collectionDialogs.dynamicToggleHint' | translate }}</p>
+    <app-dynamic-collection-filters-fields [filtersForm]="filtersForm" />
+  </ng-container>
+</mat-dialog-content>
+<p class="filters-error" *ngIf="filtersError">
+  {{ 'collectionDialogs.filtersRequired' | translate }}
+</p>
+<mat-dialog-actions>
+  <button mat-button (click)="onCancel()">{{ 'common.cancel' | translate }}</button>
+  <button
+    mat-raised-button
+    color="primary"
+    (click)="onConfirm()"
+    [disabled]="collectionNameControl.invalid"
+  >
+    {{ 'common.create' | translate }}
+  </button>
+</mat-dialog-actions>

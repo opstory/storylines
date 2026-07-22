@@ -1,0 +1,13 @@
+<h2 mat-dialog-title>{{ 'collectionDialogs.editFiltersTitle' | translate }}</h2>
+<mat-dialog-content>
+  <app-dynamic-collection-filters-fields [filtersForm]="filtersForm" />
+</mat-dialog-content>
+<p class="filters-error" *ngIf="filtersError">
+  {{ 'collectionDialogs.filtersRequired' | translate }}
+</p>
+<mat-dialog-actions>
+  <button mat-button (click)="onCancel()">{{ 'common.cancel' | translate }}</button>
+  <button mat-raised-button color="primary" (click)="onConfirm()">
+    {{ 'collectionDialogs.editFiltersAction' | translate }}
+  </button>
+</mat-dialog-actions>

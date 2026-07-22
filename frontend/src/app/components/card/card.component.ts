@@ -151,7 +151,7 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit {
 
   constructor() {
     this.cardStorylines$ = new Observable<Storyline[]>();
-    this.collections$ = this.collectionService.collections$;
+    this.collections$ = this.collectionService.manualCollections$;
     this.allStorylines$ = this.storylineService.getAllStorylines();
     this.isSelected$ = new Observable<boolean>();
     this.isGrouped$ = new Observable<boolean>();

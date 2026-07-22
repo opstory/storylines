@@ -1,7 +1,11 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { Card } from '../models/card';
-import { BacklogFilter } from '../models/backlog-filter';
+import {
+  BacklogFilter,
+  defaultBacklogFilter,
+  DynamicCollectionFilters,
+} from '../models/backlog-filter';
 
 @Injectable({
   providedIn: 'root',
@@ -120,6 +124,33 @@ export class BacklogFilterService {
     });
 
     return sortedCards;
+  }
+
+  // Checks whether a single card matches a dynamic collection's filters.
+  // Reuses filterCards so membership rules stay identical to the backlog filter behavior.
+  cardMatchesFilters(card: Card, filters: DynamicCollectionFilters): boolean {
+    const { titleContains, ...rest } = filters;
+    const fullFilter: BacklogFilter = {
+      ...defaultBacklogFilter,
+      ...rest,
+      searchText: titleContains || '',
+    };
+    return this.filterCards([card], fullFilter).length > 0;
+  }
+
+  // Check if a dynamic collection's filters would match anything (i.e. at least one is set)
+  hasActiveDynamicFilters(filters: DynamicCollectionFilters): boolean {
+    return !!(
+      (filters.titleContains || '').trim() ||
+      filters.tags.length > 0 ||
+      filters.status.length > 0 ||
+      filters.source.length > 0 ||
+      filters.user ||
+      filters.withReminder !== null ||
+      filters.isUnread !== null ||
+      filters.dateRange.start ||
+      filters.dateRange.end
+    );
   }
 
   // Check if any filters are active (different from default)

@@ -92,7 +92,8 @@
     "content": "Content",
     "direction": "Direction",
     "oldestFirst": "Oldest first",
-    "newestFirst": "Newest first"
+    "newestFirst": "Newest first",
+    "createDynamicCollection": "Create a dynamic collection from these filters"
   },
   "backlog": {
     "title": "Cards",
@@ -125,7 +126,11 @@
     "deleteConfirm": "Are you sure you want to delete the collection \"{{name}}\"?",
     "deleteMoveBacklog": "This collection contains {{count}} card(s) that will be moved back to the backlog.",
     "deleteSuccess": "Collection \"{{name}}\" deleted successfully.",
-    "deleteError": "Failed to delete the collection."
+    "deleteError": "Failed to delete the collection.",
+    "dynamicTooltip": "Dynamic collection – cards are added and removed automatically based on filters.",
+    "editFiltersAction": "Edit filters",
+    "editFiltersSuccess": "Filters for \"{{name}}\" updated successfully.",
+    "editFiltersError": "Failed to update the collection filters."
   },
   "collectionDialogs": {
     "createTitle": "Create a new collection",
@@ -135,7 +140,14 @@
     "renamePlaceholder": "Enter the new collection name",
     "nameRequired": "The collection name is required.",
     "nameDuplicate": "A collection with this name already exists.",
-    "renameAction": "Rename"
+    "renameAction": "Rename",
+    "dynamicToggleLabel": "Dynamic collection",
+    "dynamicToggleHint": "Cards matching the filters below will be added to and removed from this collection automatically.",
+    "filtersRequired": "Select at least one filter for the dynamic collection.",
+    "editFiltersTitle": "Edit dynamic collection filters",
+    "editFiltersAction": "Update filters",
+    "titleContainsLabel": "Title contains",
+    "titleContainsPlaceholder": "e.g. Error, Warning, etc."
   },
   "storylineDialogs": {
     "renameTitle": "Rename storyline",
