@@ -427,6 +427,8 @@
       "selectionCountPlural": "{{count}} cartes sélectionnées",
       "clearSelection": "Désélectionner",
       "copyCards": "Copier les cartes",
+      "priority": "Priorité",
+      "readStatus": "Statut de lecture",
       "removePriorityBulk": "Retirer la priorité",
       "addPriorityBulk": "Ajouter la priorité",
       "pinBulk": "Épingler",

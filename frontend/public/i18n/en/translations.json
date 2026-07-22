@@ -427,6 +427,8 @@
       "selectionCountPlural": "{{count}} selected cards",
       "clearSelection": "Clear selection",
       "copyCards": "Copy cards",
+      "priority": "Priority",
+      "readStatus": "Read status",
       "removePriorityBulk": "Remove priority",
       "addPriorityBulk": "Add priority",
       "pinBulk": "Pin",

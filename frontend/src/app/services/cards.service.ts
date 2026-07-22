@@ -573,6 +573,17 @@ export class CardsService implements OnDestroy {
     this.updateCardsInBatch(updates);
   }
 
+  public setCardsStatus(cardIds: string[], status: CardStatus): void {
+    if (!this.workspaceId) return;
+
+    const updates = cardIds.map(cardId => ({
+      cardId,
+      update: { status },
+    }));
+
+    this.updateCardsInBatch(updates);
+  }
+
   public setCardsReadState(cardIds: string[], isUnread: boolean): void {
     if (!this.workspaceId) return;
 

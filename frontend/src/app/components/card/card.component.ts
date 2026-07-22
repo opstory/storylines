@@ -123,6 +123,7 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit {
     markAsRead: () => this.markGroupedCardsAsRead(),
     markAsUnread: () => this.markGroupedCardsAsUnread(),
     setSticky: (value: boolean) => this.setGroupedCardsSticky(value),
+    setStatus: (status: CardStatus) => this.setGroupedCardsStatus(status),
     setCollection: () => {},
     addToStorylines: () => {},
     copyCards: () => this.copyGroupedCards(),
@@ -513,6 +514,13 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit {
     const groupedCardIds = this.dragStateService.getGroupedCardIds();
     if (groupedCardIds.length > 0) {
       this.CardsService.setCardsSticky(groupedCardIds, sticky);
+    }
+  }
+
+  setGroupedCardsStatus(status: CardStatus): void {
+    const groupedCardIds = this.dragStateService.getGroupedCardIds();
+    if (groupedCardIds.length > 0) {
+      this.CardsService.setCardsStatus(groupedCardIds, status);
     }
   }
 

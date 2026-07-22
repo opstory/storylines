@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { SharedMaterialModule } from '../../../shared/shared-material.module';
 import { Collection } from '../../../models/organizations';
 import { Storyline } from '../../../models/storyline';
+import { CardStatus } from '../../../models/card';
 import { MatMenu } from '@angular/material/menu';
 import { Observable } from 'rxjs';
 import { StorylineBadgeComponent } from '../storyline-badge/storyline-badge.component';
@@ -13,6 +14,7 @@ export interface CardsMenuAction {
   markAsRead?: () => void;
   markAsUnread?: () => void;
   setSticky?: (value: boolean) => void;
+  setStatus?: (status: CardStatus) => void;
   setCollection?: (collectionId: string | null) => void;
   addToStorylines?: (storylineIds: string[]) => void;
   copyCards?: () => void;
@@ -44,45 +46,32 @@ export interface CardsMenuAction {
         <span>{{ 'cards.menu.copyCards' | translate }}</span>
       </button>
 
-      <!-- Set Priority -->
+      <!-- Priority -->
+      <button mat-menu-item [matMenuTriggerFor]="priorityMenu" *ngIf="actions.setHighPriority">
+        <mat-icon>priority_high</mat-icon>
+        <span>{{ 'cards.menu.priority' | translate }}</span>
+      </button>
+
+      <!-- Read status -->
       <button
         mat-menu-item
-        (click)="actions.setHighPriority!(true)"
-        *ngIf="actions.setHighPriority"
+        [matMenuTriggerFor]="readStatusMenu"
+        *ngIf="actions.markAsRead || actions.markAsUnread"
       >
-        <mat-icon>priority_high</mat-icon>
-        <span>{{ 'cards.menu.addPriorityBulk' | translate }}</span>
-      </button>
-
-      <button
-        mat-menu-item
-        (click)="actions.setHighPriority!(false)"
-        *ngIf="actions.setHighPriority"
-      >
-        <mat-icon>priority_high</mat-icon>
-        <span>{{ 'cards.menu.removePriorityBulk' | translate }}</span>
-      </button>
-
-      <!-- Mark as Read/Unread -->
-      <button mat-menu-item (click)="actions.markAsRead!()" *ngIf="actions.markAsRead">
-        <mat-icon>drafts</mat-icon>
-        <span>{{ 'cards.menu.markRead' | translate }}</span>
-      </button>
-
-      <button mat-menu-item (click)="actions.markAsUnread!()" *ngIf="actions.markAsUnread">
         <mat-icon>mail</mat-icon>
-        <span>{{ 'cards.menu.markUnread' | translate }}</span>
+        <span>{{ 'cards.menu.readStatus' | translate }}</span>
       </button>
 
-      <!-- Set Sticky -->
-      <button mat-menu-item (click)="actions.setSticky!(true)" *ngIf="actions.setSticky">
+      <!-- Pin -->
+      <button mat-menu-item [matMenuTriggerFor]="pinMenu" *ngIf="actions.setSticky">
         <mat-icon>push_pin</mat-icon>
-        <span>{{ 'cards.menu.pinBulk' | translate }}</span>
+        <span>{{ 'cards.menu.pin' | translate }}</span>
       </button>
 
-      <button mat-menu-item (click)="actions.setSticky!(false)" *ngIf="actions.setSticky">
-        <mat-icon>push_pin</mat-icon>
-        <span>{{ 'cards.menu.unpinBulk' | translate }}</span>
+      <!-- Status -->
+      <button mat-menu-item [matMenuTriggerFor]="statusMenu" *ngIf="actions.setStatus">
+        <mat-icon>task_alt</mat-icon>
+        <span>{{ 'cards.menu.status' | translate }}</span>
       </button>
 
       <!-- Collections -->
@@ -151,6 +140,58 @@ export interface CardsMenuAction {
       <div *ngIf="!(storylines$ | async)?.length" class="empty-message">
         <span>{{ 'cards.menu.noStorylineAvailable' | translate }}</span>
       </div>
+    </mat-menu>
+
+    <!-- Priority submenu -->
+    <mat-menu #priorityMenu="matMenu">
+      <button mat-menu-item (click)="actions.setHighPriority!(true)">
+        <mat-icon>priority_high</mat-icon>
+        <span>{{ 'cards.menu.addPriorityBulk' | translate }}</span>
+      </button>
+      <button mat-menu-item (click)="actions.setHighPriority!(false)">
+        <mat-icon>priority_high</mat-icon>
+        <span>{{ 'cards.menu.removePriorityBulk' | translate }}</span>
+      </button>
+    </mat-menu>
+
+    <!-- Read status submenu -->
+    <mat-menu #readStatusMenu="matMenu">
+      <button mat-menu-item (click)="actions.markAsRead!()" *ngIf="actions.markAsRead">
+        <mat-icon>drafts</mat-icon>
+        <span>{{ 'cards.menu.markRead' | translate }}</span>
+      </button>
+      <button mat-menu-item (click)="actions.markAsUnread!()" *ngIf="actions.markAsUnread">
+        <mat-icon>mail</mat-icon>
+        <span>{{ 'cards.menu.markUnread' | translate }}</span>
+      </button>
+    </mat-menu>
+
+    <!-- Pin submenu -->
+    <mat-menu #pinMenu="matMenu">
+      <button mat-menu-item (click)="actions.setSticky!(true)">
+        <mat-icon>push_pin</mat-icon>
+        <span>{{ 'cards.menu.pinBulk' | translate }}</span>
+      </button>
+      <button mat-menu-item (click)="actions.setSticky!(false)">
+        <mat-icon>push_pin</mat-icon>
+        <span>{{ 'cards.menu.unpinBulk' | translate }}</span>
+      </button>
+    </mat-menu>
+
+    <!-- Status submenu -->
+    <mat-menu #statusMenu="matMenu">
+      <button mat-menu-item (click)="actions.setStatus!('ongoing')">
+        <mat-icon>play_circle</mat-icon>
+        <span>{{ 'cards.menu.statusOngoing' | translate }}</span>
+      </button>
+      <button mat-menu-item (click)="actions.setStatus!('done')">
+        <mat-icon>check_circle</mat-icon>
+        <span>{{ 'cards.menu.statusDone' | translate }}</span>
+      </button>
+      <button mat-menu-item (click)="actions.setStatus!('obsolete')">
+        <mat-icon>block</mat-icon>
+        <span>{{ 'cards.menu.statusObsolete' | translate }}</span>
+      </button>
     </mat-menu>
   `,
   styles: [
