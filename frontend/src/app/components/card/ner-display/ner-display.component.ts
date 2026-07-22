@@ -73,7 +73,11 @@ export class NerDisplayComponent implements OnInit, OnChanges, OnDestroy {
     for (const entity of annotation) {
       html += this.escapeHtml(text.substring(cursor, entity.start_char));
       const cls = entity.label.toLowerCase();
-      const tooltipLabel = this.translate.instant(`cards.detail.ner.labels.${cls}`);
+      const labelKey = `cards.detail.ner.labels.${cls}`;
+      const translated = this.translate.instant(labelKey);
+      // Unknown label: no translation exists (instant() echoes the key back) — show the raw
+      // label the data actually gave us instead of a "cards.detail.ner.labels.xxx" key string.
+      const tooltipLabel = translated === labelKey ? this.escapeHtml(entity.label) : translated;
 
       let pos = entity.start_char;
       for (const [blockStart, blockEnd] of blocks) {
