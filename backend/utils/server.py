@@ -21,7 +21,7 @@ from utils.logging_config import setup_logging, get_logger
 from utils.scheduler import scheduler_service
 
 
-NAME = "storylines"
+NAME = "Storylines"
 VERSION = "1.36.0"
 
 
