@@ -21,6 +21,7 @@ from utils.logging_config import setup_logging, get_logger
 from utils.scheduler import scheduler_service
 
 
+NAME = "storylines"
 VERSION = "1.36.0"
 
 
@@ -81,6 +82,11 @@ def build_server(
     # Set API version
     app.version = VERSION
 
+    # Health route
+    @app.get("/health", tags=["Health"])
+    async def health():
+        return {"name": NAME, "version": VERSION, "status": "ok"}
+
     # Add CORS middleware
     if is_dev:
         app.add_middleware(
@@ -105,6 +111,7 @@ def build_server(
 
     # Add tags description
     app.openapi_tags = [
+        {"name": "Health"},
         {"name": "Organizations"},
         {"name": "Cards"},
         {"name": "Storylines"},

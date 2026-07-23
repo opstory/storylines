@@ -79,6 +79,8 @@ uvicorn dev:app --reload --port 8080
 
 API documentation: http://localhost:8080/docs
 
+Health check: http://localhost:8080/health (returns the app name, version and status)
+
 ### Frontend
 
 ```bash
