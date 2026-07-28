@@ -194,7 +194,7 @@
     "wheelShortcut": "[Wheel]",
     "shiftWheelShortcut": "[Shift]/[Ctrl]+Wheel",
     "timelineShift": "Move the displayed time range earlier or later",
-    "timelineZoom": "Zoom in or out on the displayed time range",
+    "timelineZoom": "Zoom in or out on the displayed time range"
   },
   "featuresDialog": {
     "title": "Release notes",

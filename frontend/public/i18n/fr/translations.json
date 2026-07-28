@@ -194,7 +194,7 @@
     "wheelShortcut": "[Molette]",
     "shiftWheelShortcut": "[Maj]/[Ctrl]+Molette",
     "timelineShift": "Décaler la plage de temps affichée vers le passé ou le futur",
-    "timelineZoom": "Zoomer ou dézoomer sur la plage de temps affichée",
+    "timelineZoom": "Zoomer ou dézoomer sur la plage de temps affichée"
   },
   "featuresDialog": {
     "title": "Notes de version",
