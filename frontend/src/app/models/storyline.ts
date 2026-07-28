@@ -1,6 +1,6 @@
 import { Card } from './card';
 
-const colors = [
+export const colors = [
   'var(--chart-category-1)',
   'var(--chart-category-2)',
   'var(--chart-category-3)',
@@ -80,4 +80,5 @@ export class Storyline {
 
 export interface StorylineCreation {
   name: string;
+  color_index?: number;
 }

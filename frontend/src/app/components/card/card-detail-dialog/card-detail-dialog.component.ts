@@ -606,12 +606,15 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     dialogRef.afterClosed().subscribe(result => {
       if (result) {
         this.storylineService.addStoryline(
-          result,
+          result.name,
+          result.colorIndex,
           (created: any) => {
             // Add the card to the newly created storyline
             this.storylineService.addCardToStoryline(created._id, this.card, this.cardsService);
             this.snackBar.open(
-              this.translate.instant('cards.detail.storylineCreatedAssigned', { name: result }),
+              this.translate.instant('cards.detail.storylineCreatedAssigned', {
+                name: result.name,
+              }),
               this.translate.instant('common.close'),
               {
                 duration: 3000,

@@ -958,6 +958,9 @@ class UserService:
 
 
 class StorylineService:
+    # Must match the length of the `colors` palette in frontend/src/app/models/storyline.ts
+    COLOR_PALETTE_SIZE = 8
+
     @staticmethod
     async def get_storylines_by_workspace(workspace_id: str, organization_id: str) -> List[StorylineResponse]:
         """Get all storylines in a workspace"""
@@ -1036,7 +1039,21 @@ class StorylineService:
                 detail=f"Storyline with name '{storyline_data.name}' already exists in this workspace",  # noqa: E501
             )
 
-        color_index = await StorylineService._get_next_color_index(workspace_id)
+        if storyline_data.color_index is not None:
+            if not (0 <= storyline_data.color_index < StorylineService.COLOR_PALETTE_SIZE):
+                raise HTTPException(status_code=400, detail="Invalid color index")
+
+            used_indexes = {
+                s.color_index
+                for s in await Storyline.find(Storyline.workspace_id == workspace_id).to_list()
+                if s.color_index is not None
+            }
+            if storyline_data.color_index in used_indexes:
+                raise HTTPException(status_code=400, detail="Color already in use in this workspace")
+
+            color_index = storyline_data.color_index
+        else:
+            color_index = await StorylineService._get_next_color_index(workspace_id)
 
         storyline = Storyline(
             name=storyline_data.name,

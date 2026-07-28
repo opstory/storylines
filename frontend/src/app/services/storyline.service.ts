@@ -1,6 +1,6 @@
 import { Injectable, OnDestroy } from '@angular/core';
 import { BehaviorSubject, Observable, combineLatest, firstValueFrom, Subject } from 'rxjs';
-import { Storyline, StorylineApi } from '../models/storyline';
+import { Storyline, StorylineApi, colors } from '../models/storyline';
 import { Card } from '../models/card';
 import { CardsService } from './cards.service';
 import { ApiService } from './api.service';
@@ -223,8 +223,32 @@ export class StorylineService implements OnDestroy {
     return this.maxStorylinesSubject.value;
   }
 
+  /**
+   * Color indexes (into the shared `colors` palette) currently assigned to
+   * a storyline in this workspace, including closed ones (they keep their
+   * color reserved so it doesn't get handed to a new storyline).
+   */
+  public getUsedColorIndices(): Set<number> {
+    return new Set(this.storylinesSubject.value.map(s => s.colorIndex));
+  }
+
+  public getAvailableColorIndices(): number[] {
+    const usedIndices = this.getUsedColorIndices();
+    return colors.map((_, index) => index).filter(index => !usedIndices.has(index));
+  }
+
+  /**
+   * Smallest available color index, mirroring the backend's auto-assignment
+   * logic, or null if every color in the palette is already in use.
+   */
+  public getNextAvailableColorIndex(): number | null {
+    const availableIndices = this.getAvailableColorIndices();
+    return availableIndices.length > 0 ? Math.min(...availableIndices) : null;
+  }
+
   public addStoryline(
     name: string,
+    colorIndex?: number,
     callback?: (createdStoryline: any) => void,
     onError?: (message: string) => void
   ): void {
@@ -234,7 +258,7 @@ export class StorylineService implements OnDestroy {
     }
 
     this.apiService
-      .createStoryline(this.workspaceId, { name })
+      .createStoryline(this.workspaceId, { name, color_index: colorIndex })
       .then(storylineObservable => {
         storylineObservable.subscribe({
           next: createdStoryline => {

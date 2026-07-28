@@ -257,6 +257,8 @@
     "addDialogTitle": "Ajouter une nouvelle Storyline",
     "addDialogLabel": "Nom de la Storyline",
     "addDialogPlaceholder": "Nom de la storyline",
+    "addDialogColorLabel": "Couleur",
+    "addDialogColorOption": "Couleur {{index}}",
     "addAction": "Ajouter",
     "renameSuccess": "La storyline \"{{oldName}}\" a été renommée en \"{{newName}}\"",
     "closeTitle": "Clôturer la storyline",
