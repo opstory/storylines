@@ -6,6 +6,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { Subject, combineLatest, takeUntil } from 'rxjs';
 import { map, startWith } from 'rxjs/operators';
+import { TranslatePipe } from '@ngx-translate/core';
 import { KpiService } from '../../../../services/kpi.service';
 import { CardsService } from '../../../../services/cards.service';
 import { StorylineService } from '../../../../services/storyline.service';
@@ -27,6 +28,7 @@ import {
     MatTooltipModule,
     MatDialogModule,
     CounterComponent,
+    TranslatePipe,
   ],
   templateUrl: './top-panel.component.html',
   styleUrl: './top-panel.component.scss',

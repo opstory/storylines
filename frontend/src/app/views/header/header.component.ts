@@ -18,7 +18,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { HelpDialogComponent } from '../../components/help-dialog/help-dialog.component';
 import { FeaturesDialogComponent } from '../../components/features-dialog/features-dialog.component';
 import { environment } from '../../../environments/environment';
-// import { TopPanelComponent } from '../app/workspace/top-panel/top-panel.component';
+import { TopPanelComponent } from '../app/workspace/top-panel/top-panel.component';
 import {
   IconComponent as RteIconComponent,
   IconButtonComponent as RteIconButtonComponent,
@@ -40,7 +40,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
     MatTooltipModule,
     NgxJdenticonModule,
     TranslatePipe,
-    // TopPanelComponent,
+    TopPanelComponent,
     RteIconComponent,
     RteIconButtonComponent,
   ],
