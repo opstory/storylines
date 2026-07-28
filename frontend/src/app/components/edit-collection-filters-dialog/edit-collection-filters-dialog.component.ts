@@ -7,8 +7,7 @@ import { DynamicCollectionFiltersFieldsComponent } from '../dynamic-collection-f
 import { BacklogFilterService } from '../../services/backlog-filter.service';
 import {
   buildDynamicCollectionFilters,
-  defaultDynamicCollectionFilters,
-  dynamicCollectionFiltersToFormValue,
+  dynamicCollectionFiltersFormConfig,
   DynamicCollectionFilters,
 } from '../../models/backlog-filter';
 import { Collection } from '../../models/organizations';
@@ -34,20 +33,9 @@ export class EditCollectionFiltersDialogComponent {
     public dialogRef: MatDialogRef<EditCollectionFiltersDialogComponent>,
     @Inject(MAT_DIALOG_DATA) public data: { collection: Collection }
   ) {
-    const initialValue = dynamicCollectionFiltersToFormValue(
-      this.data.collection.filters ?? defaultDynamicCollectionFilters
+    this.filtersForm = this.fb.group(
+      dynamicCollectionFiltersFormConfig(this.data.collection.filters)
     );
-    this.filtersForm = this.fb.group({
-      titleContains: [initialValue.titleContains],
-      tags: [initialValue.tags],
-      status: [initialValue.status],
-      source: [initialValue.source],
-      user: [initialValue.user],
-      withReminder: [initialValue.withReminder],
-      isUnread: [initialValue.isUnread],
-      dateStart: [initialValue.dateStart],
-      dateEnd: [initialValue.dateEnd],
-    });
   }
 
   onCancel(): void {

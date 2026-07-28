@@ -4,13 +4,21 @@ import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { SharedMaterialModule } from '../../shared/shared-material.module';
 import { CardsService } from '../../services/cards.service';
-import { CardStatus, CardSourceType } from '../../models/card';
-import { CARD_STATUS_OPTIONS, CARD_SOURCE_OPTIONS } from '../../models/filter-options';
+import { CardStatus, CardSourceType, CardType } from '../../models/card';
+import { BacklogSortBy } from '../../models/backlog-filter';
+import {
+  CARD_STATUS_OPTIONS,
+  CARD_SOURCE_OPTIONS,
+  CARD_TYPE_OPTIONS,
+  CARD_SORT_OPTIONS,
+  sortDirectionLabelKeys,
+} from '../../models/filter-options';
 
-// Renders the filter fields (tags, status, source, user, reminder, unread, date range)
-// used to define dynamic collection membership. Expects the host to own a FormGroup
-// with matching control names (tags, status, source, user, withReminder, isUnread,
-// dateStart, dateEnd) so it can be reused by both the create and edit dialogs.
+// Renders the filter fields (tags, type, status, source, user, reminder, unread, date
+// range) used to define dynamic collection membership, plus the order the matching
+// cards are listed in. Expects the host to own a FormGroup with matching control names
+// (see dynamicCollectionFiltersFormConfig) so it can be reused by both the create and
+// edit dialogs.
 @Component({
   selector: 'app-dynamic-collection-filters-fields',
   imports: [CommonModule, SharedMaterialModule, ReactiveFormsModule],
@@ -23,24 +31,46 @@ export class DynamicCollectionFiltersFieldsComponent implements OnInit, OnDestro
   availableTags: string[] = [];
   availableUsers: string[] = [];
   statusOptions: { value: CardStatus; labelKey: string }[] = CARD_STATUS_OPTIONS;
+  typeOptions: { value: CardType; labelKey: string }[] = CARD_TYPE_OPTIONS;
   sourceOptions: { value: CardSourceType; labelKey: string }[] = CARD_SOURCE_OPTIONS;
+  sortOptions: { value: BacklogSortBy; labelKey: string }[] = CARD_SORT_OPTIONS;
 
-  private cardsSubscription?: Subscription;
+  private subscriptions = new Subscription();
 
   constructor(private cardsService: CardsService) {}
 
+  get ascendingLabelKey(): string {
+    return sortDirectionLabelKeys(this.filtersForm.value.sortBy).asc;
+  }
+
+  get descendingLabelKey(): string {
+    return sortDirectionLabelKeys(this.filtersForm.value.sortBy).desc;
+  }
+
   ngOnInit(): void {
-    this.cardsSubscription = this.cardsService.cards$.subscribe(cards => {
-      this.availableTags = [
-        ...new Set(cards.flatMap(card => card.tags || []).filter(tag => !!tag)),
-      ].sort();
-      this.availableUsers = [
-        ...new Set(cards.map(card => card.user_id).filter((userId): userId is string => !!userId)),
-      ].sort();
-    });
+    this.subscriptions.add(
+      this.cardsService.cards$.subscribe(cards => {
+        this.availableTags = [
+          ...new Set(cards.flatMap(card => card.tags || []).filter(tag => !!tag)),
+        ].sort();
+        this.availableUsers = [
+          ...new Set(
+            cards.map(card => card.user_id).filter((userId): userId is string => !!userId)
+          ),
+        ].sort();
+      })
+    );
+
+    // Sorting by deadline is only useful with the closest deadline on top
+    this.subscriptions.add(
+      this.filtersForm.get('sortBy')!.valueChanges.subscribe((sortBy: BacklogSortBy) => {
+        if (sortBy === 'deadline')
+          this.filtersForm.patchValue({ sortDirection: 'asc' }, { emitEvent: false });
+      })
+    );
   }
 
   ngOnDestroy(): void {
-    this.cardsSubscription?.unsubscribe();
+    this.subscriptions.unsubscribe();
   }
 }

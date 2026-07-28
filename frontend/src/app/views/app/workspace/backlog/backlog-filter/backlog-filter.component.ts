@@ -17,6 +17,7 @@ import { SharedMaterialModule } from '../../../../../shared/shared-material.modu
 import {
   BacklogFilter,
   BacklogSortBy,
+  buildDynamicCollectionFilters,
   defaultBacklogFilter,
   DynamicCollectionFilters,
 } from '../../../../../models/backlog-filter';
@@ -25,6 +26,8 @@ import {
   CARD_STATUS_OPTIONS,
   CARD_SOURCE_OPTIONS,
   CARD_TYPE_OPTIONS,
+  CARD_SORT_OPTIONS,
+  sortDirectionLabelKeys,
 } from '../../../../../models/filter-options';
 import { Collection } from '../../../../../models/organizations';
 import { AuthService } from '../../../../../services/auth.service';
@@ -69,6 +72,9 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
   // Source filter options
   sourceOptions: { value: CardSourceType; labelKey: string }[] = CARD_SOURCE_OPTIONS;
 
+  // Sort options
+  sortOptions: { value: BacklogSortBy; labelKey: string }[] = CARD_SORT_OPTIONS;
+
   constructor(
     private fb: FormBuilder,
     private authService: AuthService,
@@ -95,17 +101,12 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
     });
   }
 
-  // The direction labels only make sense relative to what is being sorted
   get ascendingLabelKey(): string {
-    return this.filterForm.value.sortBy === 'deadline'
-      ? 'backlogFilter.mostUrgentFirst'
-      : 'backlogFilter.oldestFirst';
+    return sortDirectionLabelKeys(this.filterForm.value.sortBy).asc;
   }
 
   get descendingLabelKey(): string {
-    return this.filterForm.value.sortBy === 'deadline'
-      ? 'backlogFilter.leastUrgentFirst'
-      : 'backlogFilter.newestFirst';
+    return sortDirectionLabelKeys(this.filterForm.value.sortBy).desc;
   }
 
   ngOnInit() {
@@ -263,21 +264,13 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
 
   // Dynamic collections don't support filtering by collection (that would be
   // circular), so collection_ids is dropped when converting from the backlog filter.
+  // The current sort is kept: it becomes the collection's display order.
   private buildDynamicCollectionFiltersFromCurrent(): DynamicCollectionFilters {
     const values = this.filterForm.value;
-    return {
+    return buildDynamicCollectionFilters({
+      ...values,
       titleContains: this.backlogFilterService.getSearchText(),
-      tags: values.tags || [],
-      status: values.status || [],
-      source: values.source || [],
-      user: values.user || null,
-      withReminder: values.withReminder,
-      isUnread: values.isUnread,
-      dateRange: {
-        start: values.dateStart,
-        end: values.dateEnd,
-      },
-    };
+    });
   }
 
   canCreateDynamicCollectionFromFilters(): boolean {

@@ -14,8 +14,7 @@ import { DynamicCollectionFiltersFieldsComponent } from '../dynamic-collection-f
 import { BacklogFilterService } from '../../services/backlog-filter.service';
 import {
   buildDynamicCollectionFilters,
-  defaultDynamicCollectionFilters,
-  dynamicCollectionFiltersToFormValue,
+  dynamicCollectionFiltersFormConfig,
   DynamicCollectionFilters,
 } from '../../models/backlog-filter';
 
@@ -56,20 +55,7 @@ export class CreateCollectionDialogComponent {
     public dialogRef: MatDialogRef<CreateCollectionDialogComponent>,
     @Inject(MAT_DIALOG_DATA) public data: CreateCollectionDialogData
   ) {
-    const initialValue = dynamicCollectionFiltersToFormValue(
-      this.data.initialFilters ?? defaultDynamicCollectionFilters
-    );
-    this.filtersForm = this.fb.group({
-      titleContains: [initialValue.titleContains],
-      tags: [initialValue.tags],
-      status: [initialValue.status],
-      source: [initialValue.source],
-      user: [initialValue.user],
-      withReminder: [initialValue.withReminder],
-      isUnread: [initialValue.isUnread],
-      dateStart: [initialValue.dateStart],
-      dateEnd: [initialValue.dateEnd],
-    });
+    this.filtersForm = this.fb.group(dynamicCollectionFiltersFormConfig(this.data.initialFilters));
 
     if (this.data.initialFilters) {
       this.isDynamicControl.setValue(true);

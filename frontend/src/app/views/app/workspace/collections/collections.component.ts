@@ -111,11 +111,7 @@ export class CollectionsComponent implements OnInit, OnDestroy {
   }
 
   getCardFromCollection(collection: Collection): Card[] {
-    if (collection.is_dynamic) {
-      return this.getDynamicCollectionCards(collection).sort(
-        (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
-      );
-    }
+    if (collection.is_dynamic) return this.getDynamicCollectionCards(collection);
 
     return this.cards
       .filter(card => card.collection_id === collection._id)
@@ -129,10 +125,10 @@ export class CollectionsComponent implements OnInit, OnDestroy {
 
   // Cards displayed in a dynamic collection are computed from its filters, not from
   // an explicit collection_id, so they move in and out automatically as cards change.
+  // The filters also carry the display order (e.g. most urgent deadline first).
   private getDynamicCollectionCards(collection: Collection): Card[] {
     if (!collection.filters) return [];
-    const filters = collection.filters;
-    return this.cards.filter(card => this.backlogFilterService.cardMatchesFilters(card, filters));
+    return this.backlogFilterService.dynamicCollectionCards(this.cards, collection.filters);
   }
 
   // Handle drag

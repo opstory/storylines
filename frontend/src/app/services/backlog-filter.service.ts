@@ -5,6 +5,7 @@ import {
   BacklogFilter,
   defaultBacklogFilter,
   DynamicCollectionFilters,
+  normalizeDynamicCollectionFilters,
 } from '../models/backlog-filter';
 
 @Injectable({
@@ -150,30 +151,34 @@ export class BacklogFilterService {
     return direction === 'desc' ? -comparison : comparison;
   }
 
-  // Checks whether a single card matches a dynamic collection's filters.
-  // Reuses filterCards so membership rules stay identical to the backlog filter behavior.
-  cardMatchesFilters(card: Card, filters: DynamicCollectionFilters): boolean {
-    const { titleContains, ...rest } = filters;
+  // Cards displayed by a dynamic collection: everything matching its filters, in the
+  // order the collection defines. Reuses filterCards so membership and ordering stay
+  // identical to the backlog filter behavior.
+  dynamicCollectionCards(cards: Card[], filters: DynamicCollectionFilters): Card[] {
+    const { titleContains, ...rest } = normalizeDynamicCollectionFilters(filters);
     const fullFilter: BacklogFilter = {
       ...defaultBacklogFilter,
       ...rest,
-      searchText: titleContains || '',
+      searchText: titleContains,
     };
-    return this.filterCards([card], fullFilter).length > 0;
+    return this.filterCards(cards, fullFilter);
   }
 
-  // Check if a dynamic collection's filters would match anything (i.e. at least one is set)
+  // Check if a dynamic collection's filters would match anything (i.e. at least one is
+  // set). Sorting is deliberately ignored: it orders the cards, it doesn't select them.
   hasActiveDynamicFilters(filters: DynamicCollectionFilters): boolean {
+    const normalized = normalizeDynamicCollectionFilters(filters);
     return !!(
-      (filters.titleContains || '').trim() ||
-      filters.tags.length > 0 ||
-      filters.status.length > 0 ||
-      filters.source.length > 0 ||
-      filters.user ||
-      filters.withReminder !== null ||
-      filters.isUnread !== null ||
-      filters.dateRange.start ||
-      filters.dateRange.end
+      normalized.titleContains.trim() ||
+      normalized.tags.length > 0 ||
+      normalized.status.length > 0 ||
+      normalized.types.length > 0 ||
+      normalized.source.length > 0 ||
+      normalized.user ||
+      normalized.withReminder !== null ||
+      normalized.isUnread !== null ||
+      normalized.dateRange.start ||
+      normalized.dateRange.end
     );
   }
 

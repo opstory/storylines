@@ -20,6 +20,17 @@
   </mat-form-field>
 
   <mat-form-field appearance="outline" class="filters-field">
+    <mat-label>{{ 'backlogFilter.type' | translate }}</mat-label>
+    <mat-select formControlName="types" multiple>
+      <mat-option *ngFor="let option of typeOptions" [value]="option.value">
+        {{ option.labelKey | translate }}
+      </mat-option>
+    </mat-select>
+    <mat-icon matSuffix>checklist</mat-icon>
+  </mat-form-field>
+
+  <!-- Status is only for todo cards -->
+  <mat-form-field appearance="outline" class="filters-field">
     <mat-label>{{ 'backlogFilter.status' | translate }}</mat-label>
     <mat-select formControlName="status" multiple>
       <mat-option *ngFor="let option of statusOptions" [value]="option.value">
@@ -85,4 +96,34 @@
       <mat-datepicker #endPicker></mat-datepicker>
     </mat-form-field>
   </div>
+
+  <!-- Display order of the collection: not a membership rule -->
+  <p class="sort-hint">{{ 'collectionDialogs.sortHint' | translate }}</p>
+
+  <div class="sort-row">
+    <mat-form-field appearance="outline" class="filters-field">
+      <mat-label>{{ 'backlogFilter.sortBy' | translate }}</mat-label>
+      <mat-select formControlName="sortBy">
+        <mat-option *ngFor="let option of sortOptions" [value]="option.value">
+          {{ option.labelKey | translate }}
+        </mat-option>
+      </mat-select>
+      <mat-icon matSuffix>sort</mat-icon>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="filters-field">
+      <mat-label>{{ 'backlogFilter.direction' | translate }}</mat-label>
+      <mat-select formControlName="sortDirection">
+        <mat-option value="asc">{{ ascendingLabelKey | translate }}</mat-option>
+        <mat-option value="desc">{{ descendingLabelKey | translate }}</mat-option>
+      </mat-select>
+      <mat-icon matSuffix>swap_vert</mat-icon>
+    </mat-form-field>
+  </div>
+
+  <!-- Undated cards can't be ranked by urgency, so they always come last -->
+  <p class="deadline-hint" *ngIf="filtersForm.value.sortBy === 'deadline'">
+    <mat-icon>info</mat-icon>
+    <span>{{ 'backlogFilter.deadlineSortHint' | translate }}</span>
+  </p>
 </div>

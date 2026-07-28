@@ -1,3 +1,4 @@
+import { BacklogSortBy } from './backlog-filter';
 import { CardStatus, CardSourceType, CardType } from './card';
 
 export const CARD_STATUS_OPTIONS: { value: CardStatus; labelKey: string }[] = [
@@ -17,6 +18,19 @@ export const CARD_SOURCE_OPTIONS: { value: CardSourceType; labelKey: string }[] 
   { value: 'data', labelKey: 'backlogFilter.sourceData' },
   { value: 'smart_pen', labelKey: 'backlogFilter.sourceSmartPen' },
 ];
+
+export const CARD_SORT_OPTIONS: { value: BacklogSortBy; labelKey: string }[] = [
+  { value: 'timestamp', labelKey: 'backlogFilter.date' },
+  { value: 'title', labelKey: 'backlogFilter.content' },
+  { value: 'deadline', labelKey: 'backlogFilter.deadline' },
+];
+
+// The direction labels only make sense relative to what is being sorted
+export function sortDirectionLabelKeys(sortBy: BacklogSortBy): { asc: string; desc: string } {
+  return sortBy === 'deadline'
+    ? { asc: 'backlogFilter.mostUrgentFirst', desc: 'backlogFilter.leastUrgentFirst' }
+    : { asc: 'backlogFilter.oldestFirst', desc: 'backlogFilter.newestFirst' };
+}
 
 // Icon shown to the left of a todo card's title, per status
 export const CARD_STATUS_ICONS: Record<CardStatus, string> = {

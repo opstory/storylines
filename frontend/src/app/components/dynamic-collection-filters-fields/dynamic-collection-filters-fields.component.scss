@@ -2,8 +2,30 @@
   display: flex;
   flex-direction: column;
 
-  .date-range {
+  .date-range,
+  .sort-row {
     display: flex;
     gap: 8px;
+  }
+
+  .sort-hint {
+    margin: 0 0 8px;
+    font-size: 0.8rem;
+    color: var(--content-tertiary);
+  }
+
+  .deadline-hint {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--content-tertiary);
+
+    mat-icon {
+      font-size: 16px;
+      width: 16px;
+      height: 16px;
+    }
   }
 }

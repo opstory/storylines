@@ -152,7 +152,8 @@
     "editFiltersTitle": "Edit dynamic collection filters",
     "editFiltersAction": "Update filters",
     "titleContainsLabel": "Title contains",
-    "titleContainsPlaceholder": "e.g. Error, Warning, etc."
+    "titleContainsPlaceholder": "e.g. Error, Warning, etc.",
+    "sortHint": "Display order of the cards in the collection (does not affect membership)."
   },
   "storylineDialogs": {
     "renameTitle": "Rename storyline",

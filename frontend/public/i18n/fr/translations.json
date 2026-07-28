@@ -152,7 +152,8 @@
     "editFiltersTitle": "Modifier les filtres de la collection dynamique",
     "editFiltersAction": "Mettre à jour les filtres",
     "titleContainsLabel": "Le titre contient",
-    "titleContainsPlaceholder": "ex : Erreur, Avertissement, etc."
+    "titleContainsPlaceholder": "ex : Erreur, Avertissement, etc.",
+    "sortHint": "Ordre d'affichage des cartes dans la collection (n'influe pas sur leur appartenance)."
   },
   "storylineDialogs": {
     "renameTitle": "Renommer la storyline",

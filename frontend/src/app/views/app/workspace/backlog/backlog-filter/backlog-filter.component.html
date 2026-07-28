@@ -158,9 +158,9 @@
       <mat-form-field appearance="outline" class="sort-field">
         <mat-label>{{ 'backlogFilter.sortBy' | translate }}</mat-label>
         <mat-select formControlName="sortBy">
-          <mat-option value="timestamp">{{ 'backlogFilter.date' | translate }}</mat-option>
-          <mat-option value="title">{{ 'backlogFilter.content' | translate }}</mat-option>
-          <mat-option value="deadline">{{ 'backlogFilter.deadline' | translate }}</mat-option>
+          <mat-option *ngFor="let option of sortOptions" [value]="option.value">
+            {{ option.labelKey | translate }}
+          </mat-option>
         </mat-select>
         <mat-icon matSuffix>sort</mat-icon>
       </mat-form-field>
