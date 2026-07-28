@@ -6,9 +6,44 @@
     <mat-tab [label]="'newCardDialog.createTab' | translate">
       <div (keydown)="handleKeydown($event)" class="tab-content">
         <mat-dialog-content>
+          <!-- Card type -->
+          <div class="type-selector">
+            <span class="type-label">{{ 'newCardDialog.typeLabel' | translate }}</span>
+            <rte-segmented-control
+              [options]="typeOptions"
+              [selectedSegment]="type()"
+              [compactSpacing]="true"
+              [ariaLabel]="'newCardDialog.typeLabel' | translate"
+              (change)="onTypeChange($event)"
+            ></rte-segmented-control>
+          </div>
+
           <mat-form-field>
             <mat-label>{{ 'newCardDialog.contentLabel' | translate }}</mat-label>
             <input matInput [(ngModel)]="title" cdkFocusInitial />
+          </mat-form-field>
+
+          <!-- Deadline (todo cards only) -->
+          <mat-form-field *ngIf="isTodo()">
+            <mat-label>{{ 'newCardDialog.deadlineLabel' | translate }}</mat-label>
+            <input
+              matInput
+              [matDatepicker]="deadlinePicker"
+              [ngModel]="deadline()"
+              (ngModelChange)="onDeadlineChange($event)"
+            />
+            <mat-datepicker-toggle matSuffix [for]="deadlinePicker"></mat-datepicker-toggle>
+            <mat-datepicker #deadlinePicker></mat-datepicker>
+            <button
+              matSuffix
+              mat-icon-button
+              type="button"
+              *ngIf="deadline()"
+              [attr.aria-label]="'deadlines.clear' | translate"
+              (click)="onDeadlineChange(null)"
+            >
+              <mat-icon>close</mat-icon>
+            </button>
           </mat-form-field>
 
           <mat-form-field>

@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { SharedMaterialModule } from '../../../shared/shared-material.module';
 import { Collection } from '../../../models/organizations';
 import { Storyline } from '../../../models/storyline';
-import { CardStatus } from '../../../models/card';
+import { CardStatus, CardType } from '../../../models/card';
 import { MatMenu } from '@angular/material/menu';
 import { Observable } from 'rxjs';
 import { StorylineBadgeComponent } from '../storyline-badge/storyline-badge.component';
@@ -15,6 +15,7 @@ export interface CardsMenuAction {
   markAsUnread?: () => void;
   setSticky?: (value: boolean) => void;
   setStatus?: (status: CardStatus) => void;
+  setType?: (type: CardType) => void;
   setCollection?: (collectionId: string | null) => void;
   addToStorylines?: (storylineIds: string[]) => void;
   copyCards?: () => void;
@@ -68,7 +69,13 @@ export interface CardsMenuAction {
         <span>{{ 'cards.menu.pin' | translate }}</span>
       </button>
 
-      <!-- Status -->
+      <!-- Card type -->
+      <button mat-menu-item [matMenuTriggerFor]="typeMenu" *ngIf="actions.setType">
+        <mat-icon>checklist</mat-icon>
+        <span>{{ 'cards.menu.type' | translate }}</span>
+      </button>
+
+      <!-- Status (only applies to the selected todo cards) -->
       <button mat-menu-item [matMenuTriggerFor]="statusMenu" *ngIf="actions.setStatus">
         <mat-icon>task_alt</mat-icon>
         <span>{{ 'cards.menu.status' | translate }}</span>
@@ -188,9 +195,24 @@ export interface CardsMenuAction {
         <mat-icon>check_circle</mat-icon>
         <span>{{ 'cards.menu.statusDone' | translate }}</span>
       </button>
-      <button mat-menu-item (click)="actions.setStatus!('obsolete')">
-        <mat-icon>block</mat-icon>
-        <span>{{ 'cards.menu.statusObsolete' | translate }}</span>
+      <button mat-menu-item (click)="actions.setStatus!('expired')">
+        <mat-icon>hourglass_bottom</mat-icon>
+        <span>{{ 'cards.menu.statusExpired' | translate }}</span>
+      </button>
+      <div class="empty-message hint">
+        <span>{{ 'cards.menu.statusTodoOnlyHint' | translate }}</span>
+      </div>
+    </mat-menu>
+
+    <!-- Card type submenu -->
+    <mat-menu #typeMenu="matMenu">
+      <button mat-menu-item (click)="actions.setType!('info')">
+        <mat-icon>info</mat-icon>
+        <span>{{ 'cards.menu.typeInfo' | translate }}</span>
+      </button>
+      <button mat-menu-item (click)="actions.setType!('todo')">
+        <mat-icon>checklist</mat-icon>
+        <span>{{ 'cards.menu.typeTodo' | translate }}</span>
       </button>
     </mat-menu>
   `,
@@ -209,6 +231,12 @@ export interface CardsMenuAction {
       .empty-message {
         padding: 16px;
         color: var(--mat-sys-on-surface);
+      }
+      .empty-message.hint {
+        max-width: 220px;
+        padding: 8px 16px 12px 16px;
+        font-size: 0.8em;
+        color: var(--mat-sys-on-surface-variant);
       }
       .keyboard-shortcut {
         margin-left: auto;

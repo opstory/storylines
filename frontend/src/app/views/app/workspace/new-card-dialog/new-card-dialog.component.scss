@@ -17,4 +17,16 @@ input {
   mat-chip-row {
     margin: 2px;
   }
+
+  .type-selector {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+
+    .type-label {
+      font-size: 0.85rem;
+      color: var(--content-secondary);
+    }
+  }
 }

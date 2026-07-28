@@ -16,11 +16,16 @@ import { TranslateService } from '@ngx-translate/core';
 import { SharedMaterialModule } from '../../../../../shared/shared-material.module';
 import {
   BacklogFilter,
+  BacklogSortBy,
   defaultBacklogFilter,
   DynamicCollectionFilters,
 } from '../../../../../models/backlog-filter';
-import { Card, CardStatus, CardSourceType } from '../../../../../models/card';
-import { CARD_STATUS_OPTIONS, CARD_SOURCE_OPTIONS } from '../../../../../models/filter-options';
+import { Card, CardStatus, CardSourceType, CardType } from '../../../../../models/card';
+import {
+  CARD_STATUS_OPTIONS,
+  CARD_SOURCE_OPTIONS,
+  CARD_TYPE_OPTIONS,
+} from '../../../../../models/filter-options';
 import { Collection } from '../../../../../models/organizations';
 import { AuthService } from '../../../../../services/auth.service';
 import { CardsService } from '../../../../../services/cards.service';
@@ -40,7 +45,7 @@ import {
 export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
   @Input() cards: Card[] = [];
   @Input() filteredCards: Card[] = [];
-  @Input() defaultSortBy: string = 'timestamp';
+  @Input() defaultSortBy: BacklogSortBy = 'timestamp';
   @Input() defaultSortDirection: 'asc' | 'desc' = 'desc';
   @Output() filterChange = new EventEmitter<BacklogFilter>();
   @Output() exportRequest = new EventEmitter<Card[]>();
@@ -57,6 +62,9 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
 
   // Status filter options
   statusOptions: { value: CardStatus; labelKey: string }[] = CARD_STATUS_OPTIONS;
+
+  // Card type filter options
+  typeOptions: { value: CardType; labelKey: string }[] = CARD_TYPE_OPTIONS;
 
   // Source filter options
   sourceOptions: { value: CardSourceType; labelKey: string }[] = CARD_SOURCE_OPTIONS;
@@ -81,9 +89,23 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
       isUnread: [null],
       user: [null],
       status: [[]],
+      types: [[]],
       sortBy: [this.defaultSortBy],
       sortDirection: [this.defaultSortDirection],
     });
+  }
+
+  // The direction labels only make sense relative to what is being sorted
+  get ascendingLabelKey(): string {
+    return this.filterForm.value.sortBy === 'deadline'
+      ? 'backlogFilter.mostUrgentFirst'
+      : 'backlogFilter.oldestFirst';
+  }
+
+  get descendingLabelKey(): string {
+    return this.filterForm.value.sortBy === 'deadline'
+      ? 'backlogFilter.leastUrgentFirst'
+      : 'backlogFilter.newestFirst';
   }
 
   ngOnInit() {
@@ -120,6 +142,14 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   private setupFormSubscription() {
+    // Registered before the form-wide subscription so the adjusted direction is
+    // already in the form value by the time the filter is emitted
+    this.filterForm.get('sortBy')!.valueChanges.subscribe((sortBy: BacklogSortBy) => {
+      // Sorting by deadline is only useful with the closest deadline on top
+      if (sortBy === 'deadline')
+        this.filterForm.patchValue({ sortDirection: 'asc' }, { emitEvent: false });
+    });
+
     this.filterForm.valueChanges.subscribe(() => {
       this.emitFilterChange();
     });
@@ -146,6 +176,7 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
       isUnread: this.filterForm.value.isUnread,
       user: this.filterForm.value.user,
       status: this.filterForm.value.status || [],
+      types: this.filterForm.value.types || [],
       source: this.filterForm.value.source || [],
       sortBy: this.filterForm.value.sortBy || this.defaultSortBy,
       sortDirection: this.filterForm.value.sortDirection || this.defaultSortDirection,
@@ -194,6 +225,7 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
       isUnread: null,
       user: null,
       status: [],
+      types: [],
       sortBy: this.defaultSortBy,
       sortDirection: this.defaultSortDirection,
     });
@@ -219,6 +251,7 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
       values.isUnread !== null ||
       values.user ||
       (values.status && values.status.length > 0) ||
+      (values.types && values.types.length > 0) ||
       values.sortBy !== this.defaultSortBy ||
       values.sortDirection !== this.defaultSortDirection
     );

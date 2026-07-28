@@ -15,7 +15,7 @@ import { Subscription, Observable, combineLatest } from 'rxjs';
 import { map, take } from 'rxjs/operators';
 import { CardsService } from '../../services/cards.service';
 import { DragStateService } from '../../services/drag-state.service';
-import { Card, CardStatus } from '../../models/card';
+import { Card, CardStatus, CardType } from '../../models/card';
 import { Storyline } from '../../models/storyline';
 import { Collection } from '../../models/organizations';
 import { MatDialog } from '@angular/material/dialog';
@@ -30,11 +30,14 @@ import { CollectionService } from '../../services/collections.service';
 import { CardMenuComponent, CardMenuAction } from './card-menu/card-menu.component';
 import { CardsMenuComponent, CardsMenuAction } from './cards-menu/cards-menu.component';
 import { ReminderMenuComponent } from './reminder-menu/reminder-menu.component';
+import { DeadlineMenuComponent } from './deadline-menu/deadline-menu.component';
 import { Router } from '@angular/router';
 import { StorylineBadgeComponent } from './storyline-badge/storyline-badge.component';
 import { TagBadgeComponent } from './tag-badge/tag-badge.component';
 import { OngoingBadgeComponent } from './ongoing-badge/ongoing-badge.component';
-import { ObsoleteBadgeComponent } from './obsolete-badge/obsolete-badge.component';
+import { ExpiredBadgeComponent } from './expired-badge/expired-badge.component';
+import { DeadlineBadgeComponent } from './deadline-badge/deadline-badge.component';
+import { TodoStatusToggleComponent } from './todo-status-toggle/todo-status-toggle.component';
 import { HighPriorityBadgeComponent } from './high-priority-badge/high-priority-badge.component';
 import { KeyboardNavigationService } from '../../services/keyboard-navigation.service';
 import { CardContentFormatterService } from '../../services/card-content-formatter.service';
@@ -51,10 +54,13 @@ import { TranslateService } from '@ngx-translate/core';
     CardMenuComponent,
     CardsMenuComponent,
     ReminderMenuComponent,
+    DeadlineMenuComponent,
     StorylineBadgeComponent,
     TagBadgeComponent,
     OngoingBadgeComponent,
-    ObsoleteBadgeComponent,
+    ExpiredBadgeComponent,
+    DeadlineBadgeComponent,
+    TodoStatusToggleComponent,
     HighPriorityBadgeComponent,
     RteCardComponent,
     RteIconComponent,
@@ -86,20 +92,26 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit {
   @ViewChild('cardMenu') cardMenuComponent!: CardMenuComponent;
   @ViewChild('cardsMenu') groupedCardsMenuComponent!: CardsMenuComponent;
   @ViewChild('reminderMenu') reminderMenu!: ReminderMenuComponent;
+  @ViewChild('deadlineMenu') deadlineMenu!: DeadlineMenuComponent;
   @ViewChild('menuTrigger', { read: MatMenuTrigger })
   menuTrigger!: MatMenuTrigger;
   @ViewChild('groupedMenuTrigger', { read: MatMenuTrigger })
   groupedMenuTrigger!: MatMenuTrigger;
   @ViewChild('reminderMenuTrigger', { read: MatMenuTrigger })
   reminderMenuTrigger!: MatMenuTrigger;
+  @ViewChild('deadlineMenuTrigger', { read: MatMenuTrigger })
+  deadlineMenuTrigger!: MatMenuTrigger;
   public contextMenuPosition = { x: 0, y: 0 };
   public reminderMenuPosition = { x: 0, y: 0 };
+  public deadlineMenuPosition = { x: 0, y: 0 };
 
   // Card menu actions
   public cardMenuActions: CardMenuAction = {
     copyContent: () => this.copyCardContent(),
     toggleReminder: (event: MouseEvent) => this.toggleReminder(event),
     setStatus: (status: CardStatus) => this.setStatus(status),
+    setType: (type: CardType) => this.setType(type),
+    editDeadline: (event: MouseEvent) => this.openDeadlineMenu(event),
     toggleHighPriority: () => this.toggleHighPriority(),
     toggleUnread: () => this.toggleUnread(),
     toggleSticky: () => this.toggleSticky(),
@@ -124,6 +136,7 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit {
     markAsUnread: () => this.markGroupedCardsAsUnread(),
     setSticky: (value: boolean) => this.setGroupedCardsSticky(value),
     setStatus: (status: CardStatus) => this.setGroupedCardsStatus(status),
+    setType: (type: CardType) => this.setGroupedCardsType(type),
     setCollection: () => {},
     addToStorylines: () => {},
     copyCards: () => this.copyGroupedCards(),
@@ -463,6 +476,32 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit {
     this.CardsService.setCardStatus(this.card._id, status);
   }
 
+  setType(type: CardType): void {
+    this.CardsService.setCardType(this.card._id, type);
+  }
+
+  openDeadlineMenu(event: MouseEvent): void {
+    event.stopPropagation();
+
+    // Capture cursor position so the menu opens where the click happened
+    this.deadlineMenuPosition.x = event.clientX;
+    this.deadlineMenuPosition.y = event.clientY;
+
+    setTimeout(() => {
+      this.deadlineMenuTrigger.openMenu();
+    });
+  }
+
+  onDeadlineSet(deadline: Date): void {
+    this.deadlineMenuTrigger.closeMenu();
+    this.CardsService.setCardDeadline(this.card._id, deadline);
+  }
+
+  onDeadlineCleared(): void {
+    this.deadlineMenuTrigger.closeMenu();
+    this.CardsService.setCardDeadline(this.card._id, null);
+  }
+
   toggleUnread(): void {
     // Call the service method to toggle unread state
     this.CardsService.toggleCardUnread(this.card._id);
@@ -521,6 +560,13 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit {
     const groupedCardIds = this.dragStateService.getGroupedCardIds();
     if (groupedCardIds.length > 0) {
       this.CardsService.setCardsStatus(groupedCardIds, status);
+    }
+  }
+
+  setGroupedCardsType(type: CardType): void {
+    const groupedCardIds = this.dragStateService.getGroupedCardIds();
+    if (groupedCardIds.length > 0) {
+      this.CardsService.setCardsType(groupedCardIds, type);
     }
   }
 

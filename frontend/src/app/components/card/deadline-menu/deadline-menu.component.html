@@ -1,0 +1,46 @@
+<mat-menu #menu="matMenu" [hasBackdrop]="true" xPosition="before" yPosition="below">
+  <!-- Current deadline -->
+  <div class="current-deadline-info" *ngIf="card.deadline" mat-menu-item disabled>
+    <mat-icon>event</mat-icon>
+    <span>{{ 'deadlines.dueOn' | translate: { date: card.deadline | date: 'dd/MM/yyyy' } }}</span>
+  </div>
+
+  <mat-divider *ngIf="card.deadline"></mat-divider>
+
+  <div class="menu-section-header" mat-menu-item disabled>
+    <span>{{
+      (card.deadline ? 'deadlines.editDeadline' : 'deadlines.setDeadline') | translate
+    }}</span>
+  </div>
+
+  <!-- Quick presets -->
+  <button
+    mat-menu-item
+    *ngFor="let preset of presets"
+    (click)="onSelectPreset(preset)"
+    class="deadline-option"
+  >
+    <mat-icon>event</mat-icon>
+    <span class="deadline-label">{{ preset.labelKey | translate }}</span>
+    <span class="deadline-date">({{ preset.date | date: 'dd/MM' }})</span>
+  </button>
+
+  <mat-divider></mat-divider>
+
+  <!-- Inline calendar for any other date -->
+  <div class="deadline-calendar" (click)="$event.stopPropagation()">
+    <div class="calendar-header">
+      <mat-icon>edit_calendar</mat-icon>
+      <span>{{ 'deadlines.pickDate' | translate }}</span>
+    </div>
+    <mat-calendar [selected]="selectedDate" (selectedChange)="onSelectDate($event)"></mat-calendar>
+  </div>
+
+  <mat-divider *ngIf="card.deadline"></mat-divider>
+
+  <!-- Clear -->
+  <button mat-menu-item *ngIf="card.deadline" (click)="onClearDeadline()">
+    <mat-icon>event_busy</mat-icon>
+    <span>{{ 'deadlines.clear' | translate }}</span>
+  </button>
+</mat-menu>

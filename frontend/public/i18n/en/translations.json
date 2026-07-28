@@ -93,7 +93,12 @@
     "direction": "Direction",
     "oldestFirst": "Oldest first",
     "newestFirst": "Newest first",
-    "createDynamicCollection": "Create a dynamic collection from these filters"
+    "createDynamicCollection": "Create a dynamic collection from these filters",
+    "type": "Type",
+    "deadline": "Deadline",
+    "deadlineSortHint": "Cards without a deadline are listed last.",
+    "mostUrgentFirst": "Most urgent first",
+    "leastUrgentFirst": "Least urgent first"
   },
   "backlog": {
     "title": "Cards",
@@ -239,7 +244,9 @@
     "createWithAttachments": "Create with {{count}} attachment(s)",
     "pasteLabel": "Paste your text here",
     "pastePlaceholder": "Paste the content to turn into cards...",
-    "previewCreate": "Preview and create"
+    "previewCreate": "Preview and create",
+    "typeLabel": "Card type",
+    "deadlineLabel": "Deadline (optional)"
   },
   "storylinePanel": {
     "title": "Storylines",
@@ -335,7 +342,7 @@
       "reminderActive": "Reminder enabled",
       "highPriority": "High priority",
       "done": "Done",
-      "obsolete": "Obsolete",
+      "expired": "Expired",
       "placeholder": "Enter the card content...",
       "saveTooltip": "Save changes [Ctrl+S]",
       "save": "Save",
@@ -373,7 +380,7 @@
       "priorityUpdateError": "Failed to update the priority.",
       "markedOngoing": "Card marked as ongoing.",
       "markedDone": "Card marked as done.",
-      "markedObsolete": "Card marked as obsolete.",
+      "markedExpired": "Card marked as expired.",
       "statusUpdateError": "Failed to update the status.",
       "storylineCreatedAssigned": "Storyline \"{{name}}\" created and card added.",
       "tagsUpdated": "Tags updated successfully.",
@@ -401,7 +408,10 @@
           "center": "Center",
           "software": "Tool"
         }
-      }
+      },
+      "deadline": "Deadline:",
+      "convertedToTodo": "Card converted to a todo card.",
+      "convertedToInfo": "Card converted to an info card."
     },
     "menu": {
       "openCard": "Open card",
@@ -414,7 +424,7 @@
       "status": "Status",
       "statusOngoing": "Ongoing",
       "statusDone": "Done",
-      "statusObsolete": "Obsolete",
+      "statusExpired": "Expired",
       "markRead": "Mark as read",
       "markUnread": "Mark as unread",
       "unpin": "Unpin",
@@ -436,8 +446,18 @@
       "addPriorityBulk": "Add priority",
       "pinBulk": "Pin",
       "unpinBulk": "Unpin",
-      "deleteCards": "Delete cards"
-    }
+      "deleteCards": "Delete cards",
+      "type": "Type",
+      "typeInfo": "Info",
+      "typeTodo": "Todo",
+      "convertToTodo": "Convert to todo",
+      "convertToInfo": "Convert to info",
+      "statusTodoOnlyHint": "Status only applies to todo cards."
+    },
+    "deadline": "Deadline",
+    "deadlinePassed": "Deadline passed",
+    "markAsDone": "Mark as done",
+    "markAsOngoing": "Mark as ongoing"
   },
   "settings": {
     "title": "Settings",
@@ -604,5 +624,18 @@
     "cancel": "Cancel",
     "reset": "Reset",
     "confirm": "Confirm"
+  },
+  "deadlines": {
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "nextWeek": "In a week",
+    "pickDate": "Pick a date",
+    "setDeadline": "Set a deadline",
+    "editDeadline": "Edit deadline",
+    "clear": "Remove deadline",
+    "dueOn": "Due on {{date}}",
+    "noDeadline": "No deadline",
+    "updated": "Deadline updated.",
+    "removed": "Deadline removed."
   }
 }

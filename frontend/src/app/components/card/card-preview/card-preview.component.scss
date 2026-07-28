@@ -13,9 +13,20 @@
   }
 
   .card-title {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
     margin: 0;
     font-size: 0.95rem;
     font-weight: 500;
+
+    .status-icon {
+      flex: 0 0 auto;
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+      color: var(--mat-sys-on-surface-variant);
+    }
   }
 
   .card-meta {
@@ -60,6 +71,11 @@
     &.done {
       background-color: var(--mat-sys-secondary-container);
       color: var(--mat-sys-on-secondary-container);
+    }
+
+    &.type {
+      background-color: var(--mat-sys-surface-container-high);
+      color: var(--mat-sys-on-surface-variant);
     }
   }
 
