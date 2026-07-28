@@ -334,6 +334,8 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     const basicCard: CardCreation = {
       title: cardData.title,
       tags: cardData.tags,
+      type: cardData.type,
+      deadline: cardData.deadline,
     };
 
     // If there are no attachments, just create the card normally

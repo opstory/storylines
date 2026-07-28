@@ -6,6 +6,7 @@ export interface ParsedCardData {
   tags: string[];
   timestamp?: Date;
   onGoing: boolean; // false if marked as done with [x]
+  isTodo: boolean; // true when the line was written as a checkbox
 }
 
 @Injectable({
@@ -72,6 +73,8 @@ export class CardParserService {
       tags,
       timestamp,
       onGoing,
+      // A checkbox in the source line is what makes this a todo
+      isTodo: !!checkboxMatch,
     };
   }
 

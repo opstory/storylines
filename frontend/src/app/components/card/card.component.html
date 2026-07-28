@@ -55,6 +55,12 @@
   <div class="card-body">
     <!-- Card title -->
     <div class="title">
+      <!-- Todo status, click to tick off -->
+      <app-todo-status-toggle
+        *ngIf="card.isTodo()"
+        [status]="card.status"
+        (statusChange)="setStatus($event)"
+      />
       <!-- Reminder display -->
       <rte-icon
         *ngIf="card.hasActiveReminder()"
@@ -70,12 +76,18 @@
 
     <div
       class="tags-and-badges status-badges"
-      *ngIf="card.status !== 'ongoing' || card.high_priority"
+      *ngIf="card.status !== 'ongoing' || card.high_priority || card.deadline"
     >
+      <!-- Deadline display -->
+      <app-deadline-badge
+        *ngIf="card.deadline"
+        [deadline]="card.deadline"
+        [overdue]="card.isPastDeadline()"
+      />
       <!-- Done display -->
       <app-ongoing-badge *ngIf="card.status === 'done'" />
-      <!-- Obsolete display -->
-      <app-obsolete-badge *ngIf="card.status === 'obsolete'" />
+      <!-- Expired display -->
+      <app-expired-badge *ngIf="card.status === 'expired'" />
       <!-- High priority display -->
       <app-high-priority-badge *ngIf="card.high_priority" />
     </div>
@@ -131,6 +143,28 @@
   (reminderCleared)="onReminderCleared()"
 >
 </app-reminder-menu>
+
+<!-- Deadline Menu -->
+<app-deadline-menu
+  #deadlineMenu
+  [card]="card"
+  (deadlineSet)="onDeadlineSet($event)"
+  (deadlineCleared)="onDeadlineCleared()"
+>
+</app-deadline-menu>
+
+<!-- Hidden trigger for deadline menu positioned at cursor -->
+<div
+  #deadlineMenuTrigger="matMenuTrigger"
+  [matMenuTriggerFor]="deadlineMenu.menu"
+  class="deadline-menu-trigger"
+  [style.position]="'fixed'"
+  [style.left.px]="deadlineMenuPosition.x"
+  [style.top.px]="deadlineMenuPosition.y"
+  [style.width]="'1px'"
+  [style.height]="'1px'"
+  [style.visibility]="'hidden'"
+></div>
 
 <!-- Hidden trigger for reminder menu positioned at cursor -->
 <div

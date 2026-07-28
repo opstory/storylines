@@ -4,7 +4,7 @@ import { SharedMaterialModule } from '../../../shared/shared-material.module';
 import { FormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef, MatDialog } from '@angular/material/dialog';
 import { KeyboardShortcutService } from '../../../services/keyboard-shortcut.service';
-import { Card, CardStatus } from '../../../models/card';
+import { Card, CardStatus, CardType } from '../../../models/card';
 import { OrganizationStoreService } from '../../../services/organization-store.service';
 import { ApiService } from '../../../services/api.service';
 import { CardsService } from '../../../services/cards.service';
@@ -17,6 +17,7 @@ import { filter, map } from 'rxjs/operators';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { CardMenuComponent, CardMenuAction } from '../card-menu/card-menu.component';
+import { DeadlineMenuComponent } from '../deadline-menu/deadline-menu.component';
 import { MatChipInputEvent } from '@angular/material/chips';
 import { COMMA, ENTER } from '@angular/cdk/keycodes';
 import { AttachmentManagerComponent } from '../../attachment-manager/attachment-manager.component';
@@ -61,6 +62,7 @@ interface CardDetailDialogData {
     SharedMaterialModule,
     FormsModule,
     CardMenuComponent,
+    DeadlineMenuComponent,
     AttachmentManagerComponent,
     AuditTrailComponent,
     StorylineBadgeComponent,
@@ -119,6 +121,8 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     toggleReminder: () => this.toggleReminder(),
     toggleHighPriority: () => this.toggleHighPriority(),
     setStatus: (status: CardStatus) => this.setStatus(status),
+    // No editDeadline here: the right panel has its own deadline row
+    setType: (type: CardType) => this.setType(type),
     toggleUnread: () => this.toggleUnread(),
     toggleSticky: () => this.toggleSticky(),
     editCollection: () => {},
@@ -499,7 +503,7 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
         const messages: { [key in CardStatus]: string } = {
           ongoing: 'cards.detail.markedOngoing',
           done: 'cards.detail.markedDone',
-          obsolete: 'cards.detail.markedObsolete',
+          expired: 'cards.detail.markedExpired',
         };
         this.snackBar.open(
           this.translate.instant(messages[status]),
@@ -517,6 +521,39 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
         }
       );
     }
+  }
+
+  setType(type: CardType): void {
+    if (this.card.type === type) return;
+
+    this.cardsService.setCardType(this.card._id, type);
+
+    // Keep the open dialog in step with what the backend does to a card that
+    // stops being a todo
+    this.card.type = type;
+    if (type === 'info') {
+      this.card.status = 'ongoing';
+      this.card.deadline = null;
+    }
+
+    this.snackBar.open(
+      this.translate.instant(
+        type === 'todo' ? 'cards.detail.convertedToTodo' : 'cards.detail.convertedToInfo'
+      ),
+      this.translate.instant('common.close'),
+      { duration: 3000 }
+    );
+  }
+
+  setDeadline(deadline: Date | null): void {
+    this.cardsService.setCardDeadline(this.card._id, deadline);
+    this.card.deadline = deadline;
+
+    this.snackBar.open(
+      this.translate.instant(deadline ? 'deadlines.updated' : 'deadlines.removed'),
+      this.translate.instant('common.close'),
+      { duration: 3000 }
+    );
   }
 
   async toggleUnread(): Promise<void> {

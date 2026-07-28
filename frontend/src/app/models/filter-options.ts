@@ -1,9 +1,14 @@
-import { CardStatus, CardSourceType } from './card';
+import { CardStatus, CardSourceType, CardType } from './card';
 
 export const CARD_STATUS_OPTIONS: { value: CardStatus; labelKey: string }[] = [
   { value: 'ongoing', labelKey: 'cards.menu.statusOngoing' },
   { value: 'done', labelKey: 'cards.menu.statusDone' },
-  { value: 'obsolete', labelKey: 'cards.menu.statusObsolete' },
+  { value: 'expired', labelKey: 'cards.menu.statusExpired' },
+];
+
+export const CARD_TYPE_OPTIONS: { value: CardType; labelKey: string }[] = [
+  { value: 'info', labelKey: 'cards.menu.typeInfo' },
+  { value: 'todo', labelKey: 'cards.menu.typeTodo' },
 ];
 
 export const CARD_SOURCE_OPTIONS: { value: CardSourceType; labelKey: string }[] = [
@@ -12,3 +17,10 @@ export const CARD_SOURCE_OPTIONS: { value: CardSourceType; labelKey: string }[] 
   { value: 'data', labelKey: 'backlogFilter.sourceData' },
   { value: 'smart_pen', labelKey: 'backlogFilter.sourceSmartPen' },
 ];
+
+// Icon shown to the left of a todo card's title, per status
+export const CARD_STATUS_ICONS: Record<CardStatus, string> = {
+  ongoing: 'checkbox-empty',
+  done: 'checkbox',
+  expired: 'hourglass',
+};

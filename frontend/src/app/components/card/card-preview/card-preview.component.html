@@ -2,15 +2,21 @@
   <span class="timestamp" *ngIf="card.timestamp">
     {{ card.timestamp | date: 'dd/MM/yyyy HH:mm' }}
   </span>
-  <h3 class="card-title">{{ card.title }}</h3>
+  <h3 class="card-title">
+    <!-- Todo cards show their status as a checkbox, info cards show nothing -->
+    <mat-icon class="status-icon" *ngIf="card.isTodo">{{
+      card.onGoing ? 'check_box_outline_blank' : 'check_box'
+    }}</mat-icon>
+    <span>{{ card.title }}</span>
+  </h3>
 
   <div class="card-meta">
     <div class="status-badges">
-      <span class="badge high-priority" *ngIf="card.highPriority">
-        <mat-icon>priority_high</mat-icon>
-        {{ 'cards.preview.highPriority' | translate }}
+      <span class="badge type" *ngIf="card.isTodo">
+        <mat-icon>checklist</mat-icon>
+        {{ 'cards.menu.typeTodo' | translate }}
       </span>
-      <span class="badge done" *ngIf="!card.onGoing">
+      <span class="badge done" *ngIf="card.isTodo && !card.onGoing">
         <mat-icon>check_circle</mat-icon>
         {{ 'cards.preview.done' | translate }}
       </span>

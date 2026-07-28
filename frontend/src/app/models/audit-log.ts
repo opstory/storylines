@@ -7,6 +7,8 @@ export enum AuditActionType {
   REMINDER_ACKNOWLEDGED = 'reminder_acknowledged',
   MARKED_DONE = 'marked_done',
   MARKED_UNDONE = 'marked_undone',
+  MARKED_EXPIRED = 'marked_expired',
+  // Kept so audit logs written before the obsolete -> expired rename stay readable
   MARKED_OBSOLETE = 'marked_obsolete',
   COMMENT_ADDED = 'comment_added',
 }
@@ -79,8 +81,9 @@ export class AuditLog {
       case AuditActionType.MARKED_UNDONE:
         return 'marked as ongoing';
 
+      case AuditActionType.MARKED_EXPIRED:
       case AuditActionType.MARKED_OBSOLETE:
-        return 'marked as obsolete';
+        return 'marked as expired';
 
       case AuditActionType.COMMENT_ADDED:
         return '';
@@ -95,6 +98,8 @@ export class AuditLog {
       title: 'content',
       tags: 'tags',
       collection_id: 'collection',
+      type: 'type',
+      deadline: 'deadline',
     };
     return fieldNames[field] || field;
   }

@@ -93,7 +93,12 @@
     "direction": "Direction",
     "oldestFirst": "Anciennes d'abord",
     "newestFirst": "Récentes d'abord",
-    "createDynamicCollection": "Créer une collection dynamique à partir de ces filtres"
+    "createDynamicCollection": "Créer une collection dynamique à partir de ces filtres",
+    "type": "Type",
+    "deadline": "Échéance",
+    "deadlineSortHint": "Les cartes sans échéance sont affichées en dernier.",
+    "mostUrgentFirst": "Plus urgentes d'abord",
+    "leastUrgentFirst": "Moins urgentes d'abord"
   },
   "backlog": {
     "title": "Cartes",
@@ -239,7 +244,9 @@
     "createWithAttachments": "Créer avec {{count}} pièce(s) jointe(s)",
     "pasteLabel": "Collez votre texte ici",
     "pastePlaceholder": "Collez le contenu à créer en cartes...",
-    "previewCreate": "Aperçu et créer"
+    "previewCreate": "Aperçu et créer",
+    "typeLabel": "Type de carte",
+    "deadlineLabel": "Échéance (optionnelle)"
   },
   "storylinePanel": {
     "title": "Storylines",
@@ -332,7 +339,7 @@
       "reminderActive": "Rappel activé",
       "highPriority": "Priorité élevée",
       "done": "Terminé",
-      "obsolete": "Obsolète",
+      "expired": "Expirée",
       "placeholder": "Entrez le contenu de la carte...",
       "saveTooltip": "Enregistrer les modifications [Ctrl+S]",
       "save": "Enregistrer",
@@ -370,7 +377,7 @@
       "priorityUpdateError": "Échec de la mise à jour de la priorité.",
       "markedOngoing": "Carte marquée comme en cours.",
       "markedDone": "Carte marquée comme terminée.",
-      "markedObsolete": "Carte marquée comme obsolète.",
+      "markedExpired": "Carte marquée comme expirée.",
       "statusUpdateError": "Échec de la mise à jour du statut.",
       "storylineCreatedAssigned": "Storyline \"{{name}}\" créée et carte ajoutée.",
       "tagsUpdated": "Tags mis à jour avec succès.",
@@ -398,7 +405,10 @@
           "center": "Centre",
           "software": "Outil"
         }
-      }
+      },
+      "deadline": "Échéance :",
+      "convertedToTodo": "Carte convertie en carte à faire.",
+      "convertedToInfo": "Carte convertie en carte info."
     },
     "menu": {
       "openCard": "Ouvrir la carte",
@@ -411,7 +421,7 @@
       "status": "Statut",
       "statusOngoing": "En cours",
       "statusDone": "Terminé",
-      "statusObsolete": "Obsolète",
+      "statusExpired": "Expiré",
       "markRead": "Marquer comme lu",
       "markUnread": "Marquer comme non lu",
       "unpin": "Dépingler",
@@ -433,8 +443,18 @@
       "addPriorityBulk": "Ajouter la priorité",
       "pinBulk": "Épingler",
       "unpinBulk": "Dépingler",
-      "deleteCards": "Supprimer les cartes"
-    }
+      "deleteCards": "Supprimer les cartes",
+      "type": "Type",
+      "typeInfo": "Info",
+      "typeTodo": "À faire",
+      "convertToTodo": "Convertir en carte à faire",
+      "convertToInfo": "Convertir en carte info",
+      "statusTodoOnlyHint": "Le statut ne s'applique qu'aux cartes à faire."
+    },
+    "deadline": "Échéance",
+    "deadlinePassed": "Échéance dépassée",
+    "markAsDone": "Marquer comme fait",
+    "markAsOngoing": "Marquer comme en cours"
   },
   "settings": {
     "title": "Paramètres",
@@ -601,5 +621,18 @@
     "cancel": "Annuler",
     "reset": "Réinitialiser",
     "confirm": "Confirmer"
+  },
+  "deadlines": {
+    "today": "Aujourd'hui",
+    "tomorrow": "Demain",
+    "nextWeek": "Dans une semaine",
+    "pickDate": "Choisir une date",
+    "setDeadline": "Définir une échéance",
+    "editDeadline": "Modifier l'échéance",
+    "clear": "Supprimer l'échéance",
+    "dueOn": "Échéance : {{date}}",
+    "noDeadline": "Aucune échéance",
+    "updated": "Échéance mise à jour.",
+    "removed": "Échéance supprimée."
   }
 }

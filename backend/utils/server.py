@@ -13,6 +13,7 @@ from routes.attachments import router as attachments_api_router
 from routes.audit import router as audit_api_router
 from routes.admin import router as admin_api_router
 from routes.auth import router as auth_api_router
+from services.migration_service import MigrationService
 from utils.config import setup_config
 from utils.auth import setup_keycloak
 from utils.database import connect_to_mongo, close_mongo_connection
@@ -52,6 +53,9 @@ def build_server(
         setup_keycloak()
         connect_to_minio()
         await connect_to_mongo()
+
+        # Bring existing documents up to date with the current models
+        await MigrationService.run_migrations()
 
         # Start the background scheduler
         scheduler_service.start_scheduler()

@@ -1,7 +1,7 @@
 import { Injectable, OnDestroy } from '@angular/core';
 import { BehaviorSubject, Observable, Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
-import { Card, CardCreation, CardStatus } from '../models/card';
+import { Card, CardCreation, CardStatus, CardType } from '../models/card';
 import { ApiService } from './api.service';
 import { WebsocketService } from './websocket.service';
 import { OrganizationStoreService } from './organization-store.service';
@@ -237,12 +237,14 @@ export class CardsService implements OnDestroy {
       throw new Error('Workspace ID is not set');
     }
 
-    // Convert parsed cards to CardCreation objects
+    // Convert parsed cards to CardCreation objects. A pasted line written as a
+    // checkbox becomes a todo card — only those carry a status.
     const cardsToCreate: CardCreation[] = parsedCards.map(parsedCard => ({
       title: parsedCard.title,
       tags: parsedCard.tags && parsedCard.tags.length > 0 ? parsedCard.tags : undefined,
       timestamp: parsedCard.timestamp,
-      status: parsedCard.onGoing ? 'ongoing' : 'done',
+      type: parsedCard.isTodo ? 'todo' : 'info',
+      status: parsedCard.isTodo ? (parsedCard.onGoing ? 'ongoing' : 'done') : undefined,
     }));
 
     try {
@@ -637,7 +639,7 @@ export class CardsService implements OnDestroy {
     }
   }
 
-  // Card status (ongoing/done/obsolete)
+  // Card status (ongoing/done/expired) — only meaningful on todo cards
   public setCardStatus(cardId: string, status: CardStatus): void {
     if (!this.workspaceId) return;
 
@@ -654,6 +656,40 @@ export class CardsService implements OnDestroy {
         },
       });
     });
+  }
+
+  // Card type (info/todo)
+  public setCardType(cardId: string, type: CardType): void {
+    if (!this.workspaceId) return;
+
+    const card = this.cardsSubject.value.find(c => c._id === cardId);
+    if (!card || card.type === type) return;
+
+    // The backend drops status and deadline when a card becomes an info card;
+    // mirror that locally so the card stops showing them right away
+    const update: Partial<Card> =
+      type === 'info' ? { type, status: 'ongoing', deadline: null } : { type };
+
+    this.updateCard(cardId, update);
+  }
+
+  public setCardsType(cardIds: string[], type: CardType): void {
+    if (!this.workspaceId) return;
+
+    const update: Partial<Card> =
+      type === 'info' ? { type, status: 'ongoing', deadline: null } : { type };
+
+    this.updateCardsInBatch(cardIds.map(cardId => ({ cardId, update })));
+  }
+
+  // Todo card deadline (a whole day; null clears it)
+  public setCardDeadline(cardId: string, deadline: Date | null): void {
+    if (!this.workspaceId) return;
+
+    const card = this.cardsSubject.value.find(c => c._id === cardId);
+    if (!card) return;
+
+    this.updateCard(cardId, { deadline });
   }
 
   // Sticky cards
@@ -735,8 +771,10 @@ export class CardsService implements OnDestroy {
 
   public static getCardTypeLabel(type: string): string {
     switch (type) {
-      case 'note':
-        return 'Note';
+      case 'info':
+        return 'Info';
+      case 'todo':
+        return 'Todo';
       default:
         return 'Unknown';
     }

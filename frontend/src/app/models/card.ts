@@ -1,8 +1,8 @@
 import { copyTextToClipboard } from '../utils/clipboard';
 
-export type CardStatus = 'ongoing' | 'done' | 'obsolete';
+export type CardStatus = 'ongoing' | 'done' | 'expired';
 
-export type CardType = 'note';
+export type CardType = 'info' | 'todo';
 
 export type CardSourceType = 'manual' | 'mockup' | 'data' | 'smart_pen';
 
@@ -14,6 +14,8 @@ export interface CardSource {
 export interface CardCreationWithAttachments {
   title: string;
   tags: string[];
+  type?: CardType;
+  deadline?: Date | null;
   attachments?: any[];
 }
 
@@ -22,12 +24,23 @@ export class CardCreation {
   tags?: string[];
   timestamp?: Date;
   status?: CardStatus;
+  type?: CardType;
+  deadline?: Date | null;
 
-  constructor(title: string, tags?: string[], timestamp?: Date, status?: CardStatus) {
+  constructor(
+    title: string,
+    tags?: string[],
+    timestamp?: Date,
+    status?: CardStatus,
+    type?: CardType,
+    deadline?: Date | null
+  ) {
     this.title = title;
     this.tags = tags;
     this.timestamp = timestamp;
     this.status = status;
+    this.type = type;
+    this.deadline = deadline;
   }
 }
 
@@ -49,7 +62,8 @@ export class Card extends CardCreation {
   override tags: string[] = [];
   is_unread: boolean = true;
   is_sticky: boolean = false;
-  type: CardType = 'note';
+  override type: CardType = 'info';
+  override deadline: Date | null = null;
   source: CardSource;
   content: { [key: string]: any } = {};
 
@@ -89,7 +103,8 @@ export class Card extends CardCreation {
     this.status = cardData.status ?? 'ongoing';
     this.is_unread = cardData.is_unread ?? false;
     this.is_sticky = cardData.is_sticky ?? false;
-    this.type = cardData.type ?? 'note';
+    this.type = cardData.type ?? 'info';
+    this.deadline = cardData.deadline ? new Date(cardData.deadline) : null;
     this.source = cardData.source || { type: 'manual', metadata: {} };
     this.content = cardData.content || {};
 
@@ -111,5 +126,19 @@ export class Card extends CardCreation {
 
   hasActiveReminder(): boolean {
     return this.reminder_date !== null && !this.reminder_acknowledged;
+  }
+
+  isTodo(): boolean {
+    return this.type === 'todo';
+  }
+
+  // A deadline is a whole day, so it only runs out once that day is over.
+  // Purely for display: the status itself is always set by hand.
+  isPastDeadline(): boolean {
+    if (!this.isTodo() || !this.deadline) return false;
+
+    const endOfDeadlineDay = new Date(this.deadline);
+    endOfDeadlineDay.setHours(23, 59, 59, 999);
+    return new Date() > endOfDeadlineDay;
   }
 }

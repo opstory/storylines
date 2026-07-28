@@ -11,14 +11,14 @@ class CardSource(BaseModel):
     metadata: Dict[str, Any] = Field(default_factory=dict)
 
 
-CardStatus = Literal["ongoing", "done", "obsolete"]
+CardStatus = Literal["ongoing", "done", "expired"]
 
-CardType = Literal["note"]
+CardType = Literal["info", "todo"]
 
 
 class CardBase(BaseModel):
     title: str
-    type: CardType = "note"
+    type: CardType = "info"
     collection_id: Optional[str] = None
     tags: List[str] = Field(default_factory=list)
     timestamp: datetime = Field(default_factory=paris_now)
@@ -26,26 +26,32 @@ class CardBase(BaseModel):
     reminder_date: Optional[datetime] = None
     reminder_acknowledged: bool = False
     high_priority: bool = False
-    status: CardStatus = "ongoing"
-    is_unread: bool = True
-    is_sticky: bool = False
     deleted_at: Optional[datetime] = None
     deleted_by: Optional[str] = None
     position: int = 0
     source: CardSource = Field(default_factory=lambda: CardSource(type="manual", metadata={}))
+    is_unread: bool = True
+    is_sticky: bool = False
+
+    # Todo cards:
+    deadline: Optional[datetime] = None
+    status: CardStatus = "ongoing"
 
 
 class CardCreation(BaseModel):  # Used for creating new cards
     title: str
+    type: Optional[CardType] = None
     collection_id: Optional[str] = None
     tags: Optional[List[str]] = None
     timestamp: Optional[datetime] = None
     content: Dict[str, Any] = Field(default_factory=dict)
     status: Optional[CardStatus] = None
+    deadline: Optional[datetime] = None
 
 
 class CardUpdate(BaseModel):  # Used for partial updates
     title: Optional[str] = None
+    type: Optional[CardType] = None
     collection_id: Optional[str] = None
     tags: Optional[List[str]] = None
     timestamp: Optional[datetime] = None
@@ -53,11 +59,12 @@ class CardUpdate(BaseModel):  # Used for partial updates
     reminder_date: Optional[datetime] = None
     reminder_acknowledged: Optional[bool] = None
     high_priority: Optional[bool] = None
-    status: Optional[CardStatus] = None
     is_unread: Optional[bool] = None
     is_sticky: Optional[bool] = None
     position: Optional[int] = None
     source: Optional[CardSource] = None
+    status: Optional[CardStatus] = None
+    deadline: Optional[datetime] = None
 
 
 class CardReorderRequest(BaseModel):  # Used for reordering cards
@@ -116,6 +123,7 @@ class Card(Document, CardBase):  # Document for MongoDB
             reminder_acknowledged=self.reminder_acknowledged,
             high_priority=self.high_priority,
             status=self.status,
+            deadline=convert_utc_to_paris_iso(self.deadline),
             is_unread=self.is_unread,
             is_sticky=self.is_sticky,
             position=self.position,
@@ -128,7 +136,7 @@ class Card(Document, CardBase):  # Document for MongoDB
 class CardResponse(BaseModel):  # Used for API responses
     id: str = Field(alias="_id")
     title: str
-    type: CardType = "note"
+    type: CardType = "info"
     timestamp: str
     organization_id: str
     workspace_id: str
@@ -143,6 +151,7 @@ class CardResponse(BaseModel):  # Used for API responses
     reminder_acknowledged: bool = False
     high_priority: bool = False
     status: CardStatus = "ongoing"
+    deadline: Optional[str] = None
     is_unread: bool = True
     is_sticky: bool = False
     deleted_at: Optional[str] = None

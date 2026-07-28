@@ -52,17 +52,17 @@
       [size]="24"
     ></rte-icon>
     <rte-icon
-      *ngIf="card.status === 'done'"
+      *ngIf="card.isTodo() && card.status === 'done'"
       name="check-circle"
       class="done icon"
       [matTooltip]="'cards.detail.done' | translate"
       [size]="24"
     ></rte-icon>
     <rte-icon
-      *ngIf="card.status === 'obsolete'"
-      name="cancel"
-      class="obsolete icon"
-      [matTooltip]="'cards.detail.obsolete' | translate"
+      *ngIf="card.isTodo() && card.status === 'expired'"
+      name="hourglass"
+      class="expired icon"
+      [matTooltip]="'cards.detail.expired' | translate"
       [size]="24"
     ></rte-icon>
   </div>
@@ -187,9 +187,49 @@
     <!-- Type -->
     <div class="detail-row" *ngIf="card.type">
       <div style="display: flex; gap: 8px; align-items: center">
-        <rte-icon name="info" [size]="16"></rte-icon> {{ 'cards.detail.type' | translate }}
+        <rte-icon [name]="card.isTodo() ? 'checkbox-empty' : 'info'" [size]="16"></rte-icon>
+        {{ 'cards.detail.type' | translate }}
       </div>
       <span class="detail-value">{{ getCardTypeLabel(card.type) }}</span>
+    </div>
+
+    <!-- Deadline (todo cards only) -->
+    <div class="detail-row" *ngIf="card.isTodo()">
+      <div class="item-with-button">
+        <div class="item-content">
+          <div style="display: flex; gap: 8px; align-items: center">
+            <rte-icon name="calendar-today" [size]="16"></rte-icon>
+            {{ 'cards.detail.deadline' | translate }}
+          </div>
+          <span
+            class="detail-value"
+            [class.empty-message]="!card.deadline"
+            [class.overdue]="card.isPastDeadline()"
+          >
+            {{
+              card.deadline
+                ? (card.deadline | date: 'dd/MM/yyyy')
+                : ('deadlines.noDeadline' | translate)
+            }}
+          </span>
+        </div>
+        <rte-icon-button
+          name="edit"
+          size="m"
+          appearance="filled"
+          variant="transparent"
+          [matTooltip]="
+            (card.deadline ? 'deadlines.editDeadline' : 'deadlines.setDeadline') | translate
+          "
+          [matMenuTriggerFor]="deadlineMenu.menu"
+        ></rte-icon-button>
+        <app-deadline-menu
+          #deadlineMenu
+          [card]="card"
+          (deadlineSet)="setDeadline($event)"
+          (deadlineCleared)="setDeadline(null)"
+        ></app-deadline-menu>
+      </div>
     </div>
 
     <!-- Source  -->

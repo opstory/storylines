@@ -129,9 +129,14 @@
     &.done {
       color: var(--background-success-default);
     }
-    &.obsolete {
+    &.expired {
       color: var(--content-tertiary);
     }
+  }
+
+  .detail-value.overdue {
+    color: var(--background-danger-default);
+    font-weight: 600;
   }
 
   .comments {
