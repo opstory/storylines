@@ -123,10 +123,10 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     toggleSticky: () => this.toggleSticky(),
     editCollection: () => {},
     editStorylines: () => {},
-    copyUrl: () => {
-      this.card.copyUrl();
+    copyUrl: async () => {
+      const success = await this.card.copyUrl();
       this.snackBar.open(
-        this.translate.instant('cards.urlCopied'),
+        this.translate.instant(success ? 'cards.urlCopied' : 'common.copyError'),
         this.translate.instant('common.close'),
         {
           duration: 3000,

@@ -1,3 +1,5 @@
+import { copyTextToClipboard } from '../utils/clipboard';
+
 export type CardStatus = 'ongoing' | 'done' | 'obsolete';
 
 export type CardType = 'note';
@@ -103,8 +105,8 @@ export class Card extends CardCreation {
     return `${baseUrl}${workspacePath}${cardPath}`;
   }
 
-  async copyUrl(): Promise<void> {
-    await navigator.clipboard.writeText(this.generateUrl());
+  async copyUrl(): Promise<boolean> {
+    return copyTextToClipboard(this.generateUrl());
   }
 
   hasActiveReminder(): boolean {

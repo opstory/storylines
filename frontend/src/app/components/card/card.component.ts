@@ -103,12 +103,12 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit {
     toggleHighPriority: () => this.toggleHighPriority(),
     toggleUnread: () => this.toggleUnread(),
     toggleSticky: () => this.toggleSticky(),
-    copyUrl: () => {
-      this.card.copyUrl();
+    copyUrl: async () => {
+      const success = await this.card.copyUrl();
       this.snackBar.open(
-        this.translate.instant('cards.urlCopied'),
+        this.translate.instant(success ? 'cards.urlCopied' : 'common.copyError'),
         this.translate.instant('common.close'),
-        { duration: 2000 }
+        { duration: success ? 2000 : 3000 }
       );
     },
     deleteCard: () => this.deleteCard(),
