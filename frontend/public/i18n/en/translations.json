@@ -189,7 +189,12 @@
     "selectMultiple": "Select multiple cards",
     "copySelected": "Copy the selected cards",
     "deleteGrouped": "Delete the selected cards",
-    "clearGrouped": "Clear grouped card selection"
+    "clearGrouped": "Clear grouped card selection",
+    "timeline": "Timeline",
+    "wheelShortcut": "[Wheel]",
+    "shiftWheelShortcut": "[Shift]/[Ctrl]+Wheel",
+    "timelineShift": "Move the displayed time range earlier or later",
+    "timelineZoom": "Zoom in or out on the displayed time range",
   },
   "featuresDialog": {
     "title": "Release notes",

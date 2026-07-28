@@ -34,8 +34,8 @@ import { DeadlineMenuComponent } from './deadline-menu/deadline-menu.component';
 import { Router } from '@angular/router';
 import { StorylineBadgeComponent } from './storyline-badge/storyline-badge.component';
 import { TagBadgeComponent } from './tag-badge/tag-badge.component';
-import { OngoingBadgeComponent } from './ongoing-badge/ongoing-badge.component';
-import { ExpiredBadgeComponent } from './expired-badge/expired-badge.component';
+// import { OngoingBadgeComponent } from './ongoing-badge/ongoing-badge.component';
+// import { ExpiredBadgeComponent } from './expired-badge/expired-badge.component';
 import { DeadlineBadgeComponent } from './deadline-badge/deadline-badge.component';
 import { TodoStatusToggleComponent } from './todo-status-toggle/todo-status-toggle.component';
 import { HighPriorityBadgeComponent } from './high-priority-badge/high-priority-badge.component';
@@ -57,8 +57,8 @@ import { TranslateService } from '@ngx-translate/core';
     DeadlineMenuComponent,
     StorylineBadgeComponent,
     TagBadgeComponent,
-    OngoingBadgeComponent,
-    ExpiredBadgeComponent,
+    // OngoingBadgeComponent,
+    // ExpiredBadgeComponent,
     DeadlineBadgeComponent,
     TodoStatusToggleComponent,
     HighPriorityBadgeComponent,

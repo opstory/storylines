@@ -189,7 +189,12 @@
     "selectMultiple": "Sélectionner plusieurs cartes",
     "copySelected": "Copier les cartes sélectionnées",
     "deleteGrouped": "Supprimer les cartes sélectionnées",
-    "clearGrouped": "Désélectionner les cartes groupées"
+    "clearGrouped": "Désélectionner les cartes groupées",
+    "timeline": "Chronologie",
+    "wheelShortcut": "[Molette]",
+    "shiftWheelShortcut": "[Maj]/[Ctrl]+Molette",
+    "timelineShift": "Décaler la plage de temps affichée vers le passé ou le futur",
+    "timelineZoom": "Zoomer ou dézoomer sur la plage de temps affichée",
   },
   "featuresDialog": {
     "title": "Notes de version",
@@ -410,7 +415,7 @@
         }
       },
       "deadline": "Échéance :",
-      "convertedToTodo": "Carte convertie en carte à faire.",
+      "convertedToTodo": "Carte convertie en tâche.",
       "convertedToInfo": "Carte convertie en carte info."
     },
     "menu": {
@@ -449,10 +454,10 @@
       "deleteCards": "Supprimer les cartes",
       "type": "Type",
       "typeInfo": "Info",
-      "typeTodo": "À faire",
-      "convertToTodo": "Convertir en carte à faire",
+      "typeTodo": "Tâche",
+      "convertToTodo": "Convertir en carte en tâche",
       "convertToInfo": "Convertir en carte info",
-      "statusTodoOnlyHint": "Le statut ne s'applique qu'aux cartes à faire."
+      "statusTodoOnlyHint": "Le statut ne s'applique qu'aux tâches."
     },
     "deadline": "Échéance",
     "deadlinePassed": "Échéance dépassée",

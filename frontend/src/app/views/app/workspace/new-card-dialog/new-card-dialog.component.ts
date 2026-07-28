@@ -46,8 +46,8 @@ export class NewCardDialogComponent {
   pastedText: string = '';
 
   readonly typeOptions: SegmentOptions[] = [
-    { id: 'info', label: this.translate.instant('cards.menu.typeInfo'), icon: 'info' },
-    { id: 'todo', label: this.translate.instant('cards.menu.typeTodo'), icon: 'checkbox-empty' },
+    { id: 'info', label: this.translate.instant('cards.menu.typeInfo') },
+    { id: 'todo', label: this.translate.instant('cards.menu.typeTodo') },
   ];
 
   onTypeChange(typeId: string): void {

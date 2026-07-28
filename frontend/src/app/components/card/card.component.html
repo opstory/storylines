@@ -85,9 +85,9 @@
         [overdue]="card.isPastDeadline()"
       />
       <!-- Done display -->
-      <app-ongoing-badge *ngIf="card.status === 'done'" />
+      <!-- <app-ongoing-badge *ngIf="card.status === 'done'" /> -->
       <!-- Expired display -->
-      <app-expired-badge *ngIf="card.status === 'expired'" />
+      <!-- <app-expired-badge *ngIf="card.status === 'expired'" /> -->
       <!-- High priority display -->
       <app-high-priority-badge *ngIf="card.high_priority" />
     </div>

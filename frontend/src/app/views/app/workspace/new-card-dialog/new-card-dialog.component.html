@@ -7,7 +7,7 @@
       <div (keydown)="handleKeydown($event)" class="tab-content">
         <mat-dialog-content>
           <!-- Card type -->
-          <div class="type-selector">
+          <div class="type-selector" style="width: 200px;">
             <span class="type-label">{{ 'newCardDialog.typeLabel' | translate }}</span>
             <rte-segmented-control
               [options]="typeOptions"
