@@ -35,6 +35,7 @@
     </div>
 
     <div class="spacer"></div>
+
     <!-- Sticky icon -->
     <rte-icon *ngIf="card.is_sticky" name="keep" appearance="filled" [size]="20"></rte-icon>
 
@@ -51,24 +52,49 @@
     ></rte-icon-button>
   </div>
 
+  <!-- Reminder display, pulsing while overdue and not acknowledged -->
+  <div
+    class="card-reminder"
+    *ngIf="card.hasActiveReminder()"
+    [class.overdue]="card.isReminderPast()"
+  >
+    <rte-icon name="notification" class="reminder icon" appearance="filled" [size]="16"></rte-icon>
+    <span class="reminder-text" *ngIf="!card.isReminderPast(); else reminderWasAt">
+      {{
+        (card.isReminderToday() ? 'reminders.reminderAt' : 'reminders.reminderOnAt')
+          | translate
+            : {
+                time: card.reminder_date | date: "HH'h'mm",
+                date: card.reminder_date | date: 'dd/MM/yy'
+              }
+      }}
+    </span>
+    <ng-template #reminderWasAt>
+      <span class="reminder-text">
+        {{
+          (card.isReminderToday() ? 'reminders.reminderWasAt' : 'reminders.reminderWasOnAt')
+            | translate
+              : {
+                  time: card.reminder_date | date: "HH'h'mm",
+                  date: card.reminder_date | date: 'dd/MM/yy'
+                }
+        }}
+      </span>
+    </ng-template>
+  </div>
+
   <!-- Card title, tags & badges-->
   <div class="card-body">
     <!-- Card title -->
     <div class="title">
-      <!-- Todo status, click to tick off -->
+      <!-- Todo status, clickable -->
       <app-todo-status-toggle
         *ngIf="card.isTodo()"
         [status]="card.status"
         (statusChange)="setStatus($event)"
       />
-      <!-- Reminder display -->
-      <rte-icon
-        *ngIf="card.hasActiveReminder()"
-        name="notification"
-        class="reminder icon"
-        appearance="filled"
-        [size]="16"
-      ></rte-icon>
+
+      <!-- Card title text -->
       <div class="text">
         {{ card.title }}
       </div>
@@ -93,17 +119,19 @@
     </div>
 
     <!-- Tags & Storyline badges on same row -->
-    <div class="tags-and-badges" *ngIf="card.tags.length || (cardStorylines$ | async)?.length">
-      <!-- Storyline badges -->
-      <div class="storyline-badges" *ngIf="cardStorylines$ | async as storylines">
-        <app-storyline-badge *ngFor="let storyline of storylines" [storyline]="storyline" />
-      </div>
+    <ng-container *ngIf="cardStorylines$ | async as storylines">
+      <div class="tags-and-badges" *ngIf="card.tags.length || storylines.length">
+        <!-- Storyline badges -->
+        <div class="storyline-badges" *ngIf="storylines.length">
+          <app-storyline-badge *ngFor="let storyline of storylines" [storyline]="storyline" />
+        </div>
 
-      <!-- Tags -->
-      <div class="tags" *ngIf="card.tags.length">
-        <app-tag-badge *ngFor="let tag of card.tags" [tag]="tag" />
+        <!-- Tags -->
+        <div class="tags" *ngIf="card.tags.length">
+          <app-tag-badge *ngFor="let tag of card.tags" [tag]="tag" />
+        </div>
       </div>
-    </div>
+    </ng-container>
   </div>
 </rte-card>
 

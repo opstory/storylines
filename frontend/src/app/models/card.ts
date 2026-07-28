@@ -128,6 +128,24 @@ export class Card extends CardCreation {
     return this.reminder_date !== null && !this.reminder_acknowledged;
   }
 
+  // Reminders on the current day only show their time, others spell out the date.
+  isReminderToday(): boolean {
+    if (!this.reminder_date) return false;
+
+    const now = new Date();
+    return (
+      this.reminder_date.getDate() === now.getDate() &&
+      this.reminder_date.getMonth() === now.getMonth() &&
+      this.reminder_date.getFullYear() === now.getFullYear()
+    );
+  }
+
+  isReminderPast(): boolean {
+    if (!this.reminder_date) return false;
+
+    return new Date() > this.reminder_date;
+  }
+
   isTodo(): boolean {
     return this.type === 'todo';
   }

@@ -607,6 +607,10 @@
     }
   },
   "reminders": {
+    "reminderAt": "reminder at {{time}}",
+    "reminderWasAt": "reminder was at {{time}}",
+    "reminderOnAt": "reminder on {{date}} at {{time}}",
+    "reminderWasOnAt": "reminder was on {{date}} at {{time}}",
     "todayAt": "today at {{time}}",
     "acknowledge": "Acknowledge reminder",
     "scheduledFor": "Reminder scheduled: {{date}}",

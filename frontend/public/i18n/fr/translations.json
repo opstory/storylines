@@ -607,6 +607,10 @@
     }
   },
   "reminders": {
+    "reminderAt": "rappel à {{time}}",
+    "reminderWasAt": "rappel était à {{time}}",
+    "reminderOnAt": "rappel le {{date}} à {{time}}",
+    "reminderWasOnAt": "rappel était le {{date}} à {{time}}",
     "todayAt": "aujourd'hui à {{time}}",
     "acknowledge": "Acquitter le rappel",
     "scheduledFor": "Rappel prévu : {{date}}",

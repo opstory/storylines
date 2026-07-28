@@ -52,6 +52,24 @@
     }
   }
 
+  .card-reminder {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    .reminder {
+      color: #ff9900;
+    }
+
+    // Overdue reminder still waiting to be acknowledged: pulse to catch the eye
+    &.overdue {
+      .reminder,
+      .reminder-text {
+        color: #ff9900;
+        animation: pulse 1.5s ease-in-out infinite;
+      }
+    }
+  }
+
   .card-body {
     padding: 0rem;
 
@@ -71,10 +89,6 @@
         text-overflow: ellipsis;
         flex: 1;
       }
-
-      .reminder {
-        color: #ff9900;
-      }
     }
 
     // Tags and storyline badges on same row
@@ -82,7 +96,6 @@
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 4px;
       margin-top: 16px;
 
       &.status-badges {
@@ -101,6 +114,7 @@
         align-items: center;
         gap: 4px;
         flex-wrap: wrap;
+        padding-right: 8px;
       }
     }
   }
