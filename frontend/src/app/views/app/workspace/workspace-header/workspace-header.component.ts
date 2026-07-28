@@ -5,7 +5,7 @@ import { ChangingService } from '../../../../services/changing.service';
 import { KeyboardShortcutService } from '../../../../services/keyboard-shortcut.service';
 import { BacklogFilterService } from '../../../../services/backlog-filter.service';
 import {
-  IconComponent as RteIconComponent,
+  // IconComponent as RteIconComponent,
   ButtonComponent as RteButtonComponent,
   SearchbarComponent as RteSearchbarComponent,
 } from '@design-system-rte/angular';
@@ -17,7 +17,7 @@ import { TranslatePipe } from '@ngx-translate/core';
   imports: [
     CommonModule,
     RteButtonComponent,
-    RteIconComponent,
+    // RteIconComponent,
     RteSearchbarComponent,
     TranslatePipe,
   ],
