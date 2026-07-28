@@ -246,7 +246,7 @@
     "pastePlaceholder": "Paste the content to turn into cards...",
     "previewCreate": "Preview and create",
     "typeLabel": "Card type",
-    "deadlineLabel": "Deadline (optional)"
+    "deadlineLabel": "Deadline date (optional)"
   },
   "storylinePanel": {
     "title": "Storylines",
@@ -623,10 +623,14 @@
     "confirm": "Confirm"
   },
   "deadlines": {
-    "today": "Today",
-    "tomorrow": "Tomorrow",
-    "nextWeek": "In a week",
-    "pickDate": "Pick a date",
+    "nextMinute": "Next minute",
+    "nextHour": "Next hour",
+    "nextDay": "Next day",
+    "nextMonth": "Next month",
+    "nextYear": "Next year",
+    "pickDateTime": "Pick a date and time",
+    "time": "Time",
+    "set": "Set",
     "setDeadline": "Set a deadline",
     "editDeadline": "Edit deadline",
     "clear": "Remove deadline",

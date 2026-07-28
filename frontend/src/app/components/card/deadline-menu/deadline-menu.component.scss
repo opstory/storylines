@@ -25,10 +25,10 @@
   padding-left: 10px;
 }
 
-.deadline-calendar {
+.deadline-custom {
   padding: 0 10px;
 
-  .calendar-header {
+  .custom-header {
     display: flex;
     align-items: center;
     margin-top: 15px;
@@ -47,5 +47,28 @@
 
   mat-calendar {
     width: 280px;
+  }
+
+  .time-field {
+    width: 100%;
+  }
+
+  .custom-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+
+    .custom-preview {
+      font-size: 0.85em;
+      color: var(--mat-sys-on-surface-variant);
+      font-style: italic;
+    }
+
+    button {
+      min-width: 60px;
+      height: 32px;
+      font-size: 0.9em;
+    }
   }
 }

@@ -132,13 +132,11 @@ export class Card extends CardCreation {
     return this.type === 'todo';
   }
 
-  // A deadline is a whole day, so it only runs out once that day is over.
+  // A deadline is an exact moment, precise to the minute.
   // Purely for display: the status itself is always set by hand.
   isPastDeadline(): boolean {
     if (!this.isTodo() || !this.deadline) return false;
 
-    const endOfDeadlineDay = new Date(this.deadline);
-    endOfDeadlineDay.setHours(23, 59, 59, 999);
-    return new Date() > endOfDeadlineDay;
+    return new Date() > this.deadline;
   }
 }

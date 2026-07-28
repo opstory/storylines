@@ -208,7 +208,7 @@
           >
             {{
               card.deadline
-                ? (card.deadline | date: 'dd/MM/yyyy')
+                ? (card.deadline | date: 'dd/MM/yyyy HH:mm')
                 : ('deadlines.noDeadline' | translate)
             }}
           </span>
