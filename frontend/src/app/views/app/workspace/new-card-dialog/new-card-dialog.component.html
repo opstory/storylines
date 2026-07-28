@@ -23,28 +23,40 @@
             <input matInput [(ngModel)]="title" cdkFocusInitial />
           </mat-form-field>
 
-          <!-- Deadline (todo cards only) -->
-          <mat-form-field *ngIf="isTodo()">
-            <mat-label>{{ 'newCardDialog.deadlineLabel' | translate }}</mat-label>
-            <input
-              matInput
-              [matDatepicker]="deadlinePicker"
-              [ngModel]="deadline()"
-              (ngModelChange)="onDeadlineChange($event)"
-            />
-            <mat-datepicker-toggle matSuffix [for]="deadlinePicker"></mat-datepicker-toggle>
-            <mat-datepicker #deadlinePicker></mat-datepicker>
-            <button
-              matSuffix
-              mat-icon-button
-              type="button"
-              *ngIf="deadline()"
-              [attr.aria-label]="'deadlines.clear' | translate"
-              (click)="onDeadlineChange(null)"
-            >
-              <mat-icon>close</mat-icon>
-            </button>
-          </mat-form-field>
+          <!-- Deadline: date + time of day (todo cards only) -->
+          <div class="deadline-row" *ngIf="isTodo()">
+            <mat-form-field class="deadline-date-field">
+              <mat-label>{{ 'newCardDialog.deadlineLabel' | translate }}</mat-label>
+              <input
+                matInput
+                [matDatepicker]="deadlinePicker"
+                [ngModel]="deadlineDate()"
+                (ngModelChange)="onDeadlineDateChange($event)"
+              />
+              <mat-datepicker-toggle matSuffix [for]="deadlinePicker"></mat-datepicker-toggle>
+              <mat-datepicker #deadlinePicker></mat-datepicker>
+              <button
+                matSuffix
+                mat-icon-button
+                type="button"
+                *ngIf="deadlineDate()"
+                [attr.aria-label]="'deadlines.clear' | translate"
+                (click)="onDeadlineDateChange(null)"
+              >
+                <mat-icon>close</mat-icon>
+              </button>
+            </mat-form-field>
+
+            <mat-form-field class="deadline-time-field">
+              <mat-label>{{ 'deadlines.time' | translate }}</mat-label>
+              <input
+                matInput
+                type="time"
+                [ngModel]="deadlineTime()"
+                (ngModelChange)="deadlineTime.set($event)"
+              />
+            </mat-form-field>
+          </div>
 
           <mat-form-field>
             <mat-label>Tags</mat-label>

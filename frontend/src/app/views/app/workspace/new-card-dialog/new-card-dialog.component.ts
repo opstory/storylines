@@ -14,6 +14,7 @@ import {
 } from '../../../../components/attachment-manager/pending-attachment-manager.component';
 import { CardParserService } from '../../../../services/card-parser.service';
 import { PastePreviewDialogComponent } from '../../../../components/paste-preview-dialog/paste-preview-dialog.component';
+import { combineDateAndTime, formatTimeOfDay } from '../../../../utils/deadline';
 
 @Component({
   selector: 'app-new-card-dialog',
@@ -39,7 +40,9 @@ export class NewCardDialogComponent {
   readonly title = signal(this.data.title);
   readonly tags = signal<string[]>(this.data.tags || []);
   readonly type = signal<CardType>(this.data.type || 'info');
-  readonly deadline = signal<Date | null>(this.data.deadline ?? null);
+  // Deadline date and time of day are held apart, then combined on submit
+  readonly deadlineDate = signal<Date | null>(this.data.deadline ?? null);
+  readonly deadlineTime = signal<string>(formatTimeOfDay(this.data.deadline ?? new Date()));
   readonly separatorKeysCodes = [ENTER, COMMA] as const;
   newTag: string = '';
   pendingAttachments: PendingAttachment[] = [];
@@ -53,19 +56,17 @@ export class NewCardDialogComponent {
   onTypeChange(typeId: string): void {
     this.type.set(typeId as CardType);
     // Only todo cards carry a deadline
-    if (typeId !== 'todo') this.deadline.set(null);
+    if (typeId !== 'todo') this.deadlineDate.set(null);
   }
 
-  onDeadlineChange(date: Date | null): void {
-    // Deadlines are whole days; noon keeps the date stable across timezones
-    if (!date) {
-      this.deadline.set(null);
-      return;
-    }
+  onDeadlineDateChange(date: Date | null): void {
+    this.deadlineDate.set(date);
+  }
 
-    const deadline = new Date(date);
-    deadline.setHours(12, 0, 0, 0);
-    this.deadline.set(deadline);
+  /** The date and time of day as one moment, or null when no date was picked. */
+  deadline(): Date | null {
+    const date = this.deadlineDate();
+    return date ? combineDateAndTime(date, this.deadlineTime()) : null;
   }
 
   isTodo(): boolean {

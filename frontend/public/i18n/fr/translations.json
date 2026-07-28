@@ -251,7 +251,7 @@
     "pastePlaceholder": "Collez le contenu à créer en cartes...",
     "previewCreate": "Aperçu et créer",
     "typeLabel": "Type de carte",
-    "deadlineLabel": "Échéance (optionnelle)"
+    "deadlineLabel": "Date d'échéance (optionnelle)"
   },
   "storylinePanel": {
     "title": "Storylines",
@@ -631,10 +631,14 @@
     "confirm": "Confirmer"
   },
   "deadlines": {
-    "today": "Aujourd'hui",
-    "tomorrow": "Demain",
-    "nextWeek": "Dans une semaine",
-    "pickDate": "Choisir une date",
+    "nextMinute": "Minute suivante",
+    "nextHour": "Heure suivante",
+    "nextDay": "Jour suivant",
+    "nextMonth": "Mois suivant",
+    "nextYear": "Année suivante",
+    "pickDateTime": "Choisir une date et une heure",
+    "time": "Heure",
+    "set": "Définir",
     "setDeadline": "Définir une échéance",
     "editDeadline": "Modifier l'échéance",
     "clear": "Supprimer l'échéance",

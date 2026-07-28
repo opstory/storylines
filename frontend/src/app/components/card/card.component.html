@@ -144,27 +144,29 @@
 >
 </app-reminder-menu>
 
-<!-- Deadline Menu -->
-<app-deadline-menu
-  #deadlineMenu
-  [card]="card"
-  (deadlineSet)="onDeadlineSet($event)"
-  (deadlineCleared)="onDeadlineCleared()"
->
-</app-deadline-menu>
+<!-- Deadline Menu (todo cards only) -->
+<ng-container *ngIf="card.isTodo()">
+  <app-deadline-menu
+    #deadlineMenu
+    [card]="card"
+    (deadlineSet)="onDeadlineSet($event)"
+    (deadlineCleared)="onDeadlineCleared()"
+  >
+  </app-deadline-menu>
 
-<!-- Hidden trigger for deadline menu positioned at cursor -->
-<div
-  #deadlineMenuTrigger="matMenuTrigger"
-  [matMenuTriggerFor]="deadlineMenu.menu"
-  class="deadline-menu-trigger"
-  [style.position]="'fixed'"
-  [style.left.px]="deadlineMenuPosition.x"
-  [style.top.px]="deadlineMenuPosition.y"
-  [style.width]="'1px'"
-  [style.height]="'1px'"
-  [style.visibility]="'hidden'"
-></div>
+  <!-- Hidden trigger for deadline menu positioned at cursor -->
+  <div
+    #deadlineMenuTrigger="matMenuTrigger"
+    [matMenuTriggerFor]="deadlineMenu.menu"
+    class="deadline-menu-trigger"
+    [style.position]="'fixed'"
+    [style.left.px]="deadlineMenuPosition.x"
+    [style.top.px]="deadlineMenuPosition.y"
+    [style.width]="'1px'"
+    [style.height]="'1px'"
+    [style.visibility]="'hidden'"
+  ></div>
+</ng-container>
 
 <!-- Hidden trigger for reminder menu positioned at cursor -->
 <div

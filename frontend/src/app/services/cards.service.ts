@@ -682,7 +682,7 @@ export class CardsService implements OnDestroy {
     this.updateCardsInBatch(cardIds.map(cardId => ({ cardId, update })));
   }
 
-  // Todo card deadline (a whole day; null clears it)
+  // Todo card deadline (an exact moment, to the minute; null clears it)
   public setCardDeadline(cardId: string, deadline: Date | null): void {
     if (!this.workspaceId) return;
 
