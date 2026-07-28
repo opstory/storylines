@@ -324,6 +324,7 @@
   },
   "cards": {
     "urlCopied": "Card URL copied.",
+    "openedRemotely": "This card was opened remotely.",
     "preview": {
       "highPriority": "High priority",
       "done": "Done"

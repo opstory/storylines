@@ -20,7 +20,7 @@ import { CardsService } from '../../../services/cards.service';
 import { StorylineService } from '../../../services/storyline.service';
 import { WorkspacePanelsService } from '../../../services/resizable-panels.service';
 import { CardDetailDialogService } from '../../../services/card-detail-dialog.service';
-import { CardCreation, CardCreationWithAttachments } from '../../../models/card';
+import { Card, CardCreation, CardCreationWithAttachments } from '../../../models/card';
 import { PendingAttachment } from '../../../components/attachment-manager/pending-attachment-manager.component';
 import { AttachmentService } from '../../../services/attachment.service';
 import { DEFAULT_WORKSPACE_PANEL_SETTINGS } from '../../../config/workspace-panels.config';
@@ -37,6 +37,8 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { CardParserService, ParsedCardData } from '../../../services/card-parser.service';
 import { PastePreviewDialogComponent } from '../../../components/paste-preview-dialog/paste-preview-dialog.component';
+import { WebsocketService } from '../../../services/websocket.service';
+import { TranslateService } from '@ngx-translate/core';
 
 @Component({
   selector: 'app-workspace',
@@ -70,6 +72,7 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   private cardsSubscription: Subscription | undefined;
   private routeParamsSubscription: Subscription | undefined;
   private routerEventsSubscription: Subscription | undefined;
+  private openCardSubscription: Subscription | undefined;
 
   private deleteShortcut = 'Delete';
   private snackBar = inject(MatSnackBar);
@@ -91,7 +94,9 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     private notificationService: NotificationService,
     private keyboardShortcutService: KeyboardShortcutService,
     private dragStateService: DragStateService,
-    private cardParserService: CardParserService
+    private cardParserService: CardParserService,
+    private websocketService: WebsocketService,
+    private translate: TranslateService
   ) {
     this.loading$ = this.CardsService.loading$;
   }
@@ -175,6 +180,11 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
       );
     });
 
+    // Listen for cards opened remotely (through the open card API endpoint)
+    this.openCardSubscription = this.websocketService
+      .onMessage('openCard')
+      .subscribe((data: Card) => this.handleRemoteOpenCard(data));
+
     // Also subscribe to router events to catch navigation changes within the same component
     this.routerEventsSubscription = this.router.events
       .pipe(filter(event => event instanceof NavigationEnd))
@@ -197,6 +207,7 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     if (this.cardsSubscription) this.cardsSubscription.unsubscribe();
     if (this.routeParamsSubscription) this.routeParamsSubscription.unsubscribe();
     if (this.routerEventsSubscription) this.routerEventsSubscription.unsubscribe();
+    if (this.openCardSubscription) this.openCardSubscription.unsubscribe();
 
     // Clear workspace name when leaving
     this.sidenavService.setWorkspaceName(null);
@@ -272,6 +283,36 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
         }
       }
     });
+  }
+
+  /**
+   * Open a card requested by the backend "open card" endpoint.
+   * The event is broadcast to the whole organization, so it is ignored unless
+   * the card belongs to the workspace this session currently has open.
+   */
+  private handleRemoteOpenCard(data: Card): void {
+    if (!this.CardsService.workspaceId || data.workspace_id !== this.CardsService.workspaceId) {
+      return;
+    }
+
+    // Prefer the local instance so the dialog stays in sync with the card list,
+    // and fall back to the event payload for cards not loaded yet
+    let card = this.CardsService.getCardById(data._id);
+    if (!card) {
+      try {
+        card = new Card(data);
+      } catch (error) {
+        console.error('Error opening the remotely requested card:', error);
+        return;
+      }
+    }
+
+    this.openCardDetailDialog(card);
+    this.snackBar.open(
+      this.translate.instant('cards.openedRemotely'),
+      this.translate.instant('common.close'),
+      { duration: 3000 }
+    );
   }
 
   // Panel collapse handling - using size-based collapse to keep header visible

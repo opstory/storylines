@@ -324,6 +324,7 @@
   },
   "cards": {
     "urlCopied": "URL de la carte copiée.",
+    "openedRemotely": "Cette carte a été ouverte à distance.",
     "preview": {
       "highPriority": "Priorité élevée",
       "done": "Terminé"
