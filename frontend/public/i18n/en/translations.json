@@ -394,7 +394,8 @@
       "collectionUpdated": "Collection updated successfully.",
       "collectionCreatedAssigned": "Collection \"{{name}}\" created and assigned successfully.",
       "storylinesUpdated": "Storylines updated successfully.",
-      "tabTitle": "Title",
+      "tabTitle": "Content",
+      "tabAttachment": "Attachment",
       "tabNer": "NER",
       "ner": {
         "labels": {

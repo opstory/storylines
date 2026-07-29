@@ -160,6 +160,51 @@
     flex-direction: column;
     margin: 8px;
   }
+
+  .attachment-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin: 8px;
+    padding: 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+
+    &:hover {
+      background-color: var(--mat-sys-surface-container-low);
+    }
+
+    .attachment-image-container {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 200px;
+
+      img {
+        max-width: 100%;
+        max-height: 400px;
+        object-fit: contain;
+        border-radius: 6px;
+      }
+    }
+
+    .attachment-document-icon {
+      color: var(--mat-sys-primary);
+      transform: scale(2);
+    }
+
+    .attachment-document-name {
+      font-size: 0.95rem;
+      color: var(--content-primary);
+      word-break: break-word;
+      text-align: center;
+    }
+  }
 }
 
 .right-panel {

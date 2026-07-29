@@ -21,6 +21,8 @@ import { DeadlineMenuComponent } from '../deadline-menu/deadline-menu.component'
 import { MatChipInputEvent } from '@angular/material/chips';
 import { COMMA, ENTER } from '@angular/cdk/keycodes';
 import { AttachmentManagerComponent } from '../../attachment-manager/attachment-manager.component';
+import { AttachmentViewerDialogComponent } from '../../attachment-viewer-dialog/attachment-viewer-dialog.component';
+import { AttachmentService, Attachment } from '../../../services/attachment.service';
 import { AuditTrailComponent } from '../../audit-trail/audit-trail.component';
 import { Router } from '@angular/router';
 import { Location } from '@angular/common';
@@ -90,6 +92,7 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
   readonly cardContentFormatterService = inject(CardContentFormatterService);
   readonly sanitizer = inject(DomSanitizer);
   readonly translate = inject(TranslateService);
+  readonly attachmentService = inject(AttachmentService);
 
   @ViewChild(AttachmentManagerComponent)
   attachmentManager!: AttachmentManagerComponent;
@@ -159,6 +162,12 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
   selectedTabId = 'title';
   tabOptions: TabItemProps[] = [];
 
+  // Featured attachment full-size preview
+  featuredAttachment: Attachment | null = null;
+  featuredAttachmentImageUrl: string | null = null;
+  isFeaturedAttachmentImageLoading = false;
+  private loadedFeaturedAttachmentId: string | null = null;
+
   // Markdown rendering
   renderedTitle: SafeHtml | null = null;
   private md = new MarkdownIt().use(markdownItTaskLists);
@@ -194,6 +203,9 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
 
     // Render card title as markdown
     this.renderTitle();
+
+    // Load the featured attachment, if any, for the full-size preview tab
+    this.loadFeaturedAttachment();
 
     // Register delete card shortcut
     this.keyboardShortcutService.registerShortcut(this.deleteCardShortcut, async () => {
@@ -243,6 +255,8 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
         } else {
           this.card.title = savedTitle;
         }
+        this.loadFeaturedAttachment();
+        this.refreshTabOptions();
       });
   }
 
@@ -252,6 +266,8 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     this.keyboardShortcutService.unregisterShortcut(this.deleteCardShortcut);
     this.keyboardShortcutService.unregisterShortcut(this.copyCardContentShortcut);
     this.keyboardShortcutService.unregisterShortcut(this.saveShortcut);
+
+    if (this.featuredAttachmentImageUrl) URL.revokeObjectURL(this.featuredAttachmentImageUrl);
 
     // Restore previous URL
     this.location.go(`/workspaces/${this.card.workspace_id}`);
@@ -263,19 +279,105 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
   }
 
   initTabOptions(): void {
-    if (!this.hasNerContent()) return;
-    this.tabOptions = [
+    this.tabOptions = this.buildTabOptions();
+
+    // Cards with no title of their own open straight on their featured attachment
+    if (this.hasFeaturedAttachment() && !this.card.title.trim()) {
+      this.selectedTabId = 'attachment';
+    }
+  }
+
+  private buildTabOptions(): TabItemProps[] {
+    const options: TabItemProps[] = [
       {
         id: 'title',
         panelId: 'panel-title',
         label: this.translate.instant('cards.detail.tabTitle'),
       },
-      { id: 'ner', panelId: 'panel-ner', label: this.translate.instant('cards.detail.tabNer') },
     ];
+
+    if (this.hasFeaturedAttachment()) {
+      options.push({
+        id: 'attachment',
+        panelId: 'panel-attachment',
+        label: this.translate.instant('cards.detail.tabAttachment'),
+      });
+    }
+
+    if (this.hasNerContent()) {
+      options.push({
+        id: 'ner',
+        panelId: 'panel-ner',
+        label: this.translate.instant('cards.detail.tabNer'),
+      });
+    }
+
+    return options;
+  }
+
+  // Keep the tab list in sync with card changes without stealing focus from the user
+  private refreshTabOptions(): void {
+    this.tabOptions = this.buildTabOptions();
+    if (!this.tabOptions.some(tab => tab.id === this.selectedTabId)) {
+      this.selectedTabId = 'title';
+    }
   }
 
   onTabChange(tabId: string): void {
     this.selectedTabId = tabId;
+  }
+
+  hasFeaturedAttachment(): boolean {
+    return !!this.card.featured_attachment_id;
+  }
+
+  private loadFeaturedAttachment(): void {
+    const attachmentId = this.card.featured_attachment_id;
+    if (attachmentId === this.loadedFeaturedAttachmentId) return;
+    this.loadedFeaturedAttachmentId = attachmentId;
+
+    if (this.featuredAttachmentImageUrl) {
+      URL.revokeObjectURL(this.featuredAttachmentImageUrl);
+      this.featuredAttachmentImageUrl = null;
+    }
+    this.featuredAttachment = null;
+
+    if (!attachmentId) return;
+
+    this.attachmentService.getAttachment(attachmentId).subscribe({
+      next: attachment => {
+        this.featuredAttachment = attachment;
+        if (attachment.is_image) this.loadFeaturedAttachmentImage(attachment.id);
+      },
+    });
+  }
+
+  private loadFeaturedAttachmentImage(attachmentId: string): void {
+    this.isFeaturedAttachmentImageLoading = true;
+    this.attachmentService.downloadAttachment(attachmentId).subscribe({
+      next: blob => {
+        this.featuredAttachmentImageUrl = URL.createObjectURL(blob);
+        this.isFeaturedAttachmentImageLoading = false;
+      },
+      error: () => (this.isFeaturedAttachmentImageLoading = false),
+    });
+  }
+
+  getFeaturedAttachmentIcon(): string {
+    return this.featuredAttachment
+      ? this.attachmentService.getFileIcon(this.featuredAttachment.content_type)
+      : '';
+  }
+
+  openFeaturedAttachmentDetails(): void {
+    if (!this.featuredAttachment) return;
+
+    this.dialog.open(AttachmentViewerDialogComponent, {
+      data: { attachment: this.featuredAttachment },
+      maxWidth: '90vw',
+      maxHeight: '90vh',
+      panelClass: 'attachment-viewer-dialog-container',
+    });
   }
 
   closeDialog(): void {

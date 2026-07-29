@@ -67,9 +67,8 @@
     ></rte-icon>
   </div>
 
-  <!-- Tabs (only when NER content is present) -->
+  <!-- Tabs -->
   <rte-tab
-    *ngIf="hasNerContent()"
     [options]="tabOptions"
     [selectedTabId]="selectedTabId"
     (change)="onTabChange($event)"
@@ -124,6 +123,28 @@
         <span>{{ 'cards.detail.saved' | translate }}</span>
       </div>
     </div>
+  </div>
+
+  <!-- Featured attachment full-size preview -->
+  <div
+    class="attachment-content"
+    *ngIf="selectedTabId === 'attachment' && featuredAttachment as attachment"
+    (click)="openFeaturedAttachmentDetails()"
+  >
+    <ng-container *ngIf="attachment.is_image; else attachmentDocument">
+      <div class="attachment-image-container">
+        <mat-spinner *ngIf="isFeaturedAttachmentImageLoading" diameter="40"></mat-spinner>
+        <img
+          *ngIf="featuredAttachmentImageUrl"
+          [src]="featuredAttachmentImageUrl"
+          [alt]="attachment.original_filename"
+        />
+      </div>
+    </ng-container>
+    <ng-template #attachmentDocument>
+      <mat-icon class="attachment-document-icon">{{ getFeaturedAttachmentIcon() }}</mat-icon>
+      <span class="attachment-document-name">{{ attachment.original_filename }}</span>
+    </ng-template>
   </div>
 
   <!-- NER content panel -->
