@@ -83,22 +83,8 @@
     </ng-template>
   </div>
 
-  <!-- Card title, tags & badges-->
+  <!-- Card title, thumbnail, tags & badges-->
   <div class="card-body">
-    <!-- Card title -->
-    <div class="title">
-      <!-- Todo status, clickable -->
-      <app-todo-status-toggle
-        *ngIf="card.isTodo()"
-        [status]="card.status"
-        (statusChange)="setStatus($event)"
-      />
-
-      <!-- Card title text -->
-      <div class="text">
-        {{ card.title }}
-      </div>
-    </div>
 
     <!-- Featured attachment -->
     <div
@@ -117,6 +103,21 @@
         <mat-icon class="featured-attachment-icon">{{ getFeaturedFileIcon() }}</mat-icon>
         <span class="featured-attachment-name">{{ attachment.original_filename }}</span>
       </ng-template>
+    </div>
+
+    <!-- Card title -->
+    <div class="title">
+      <!-- Todo status, clickable -->
+      <app-todo-status-toggle
+        *ngIf="card.isTodo()"
+        [status]="card.status"
+        (statusChange)="setStatus($event)"
+      />
+
+      <!-- Card title text -->
+      <div class="text">
+        {{ card.title }}
+      </div>
     </div>
 
     <div
