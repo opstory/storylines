@@ -1,4 +1,4 @@
-import { Component, inject, ViewChild, signal } from '@angular/core';
+import { AfterViewInit, Component, inject, ViewChild, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { SharedMaterialModule } from '../../../../shared/shared-material.module';
 import { MAT_DIALOG_DATA, MatDialogRef, MatDialog } from '@angular/material/dialog';
@@ -16,6 +16,12 @@ import { CardParserService } from '../../../../services/card-parser.service';
 import { PastePreviewDialogComponent } from '../../../../components/paste-preview-dialog/paste-preview-dialog.component';
 import { combineDateAndTime, formatTimeOfDay } from '../../../../utils/deadline';
 
+export interface NewCardDialogData extends Partial<CardCreation> {
+  title?: string;
+  // Files pasted/dropped before the dialog was opened, added to the attachment manager on init
+  initialFiles?: File[];
+}
+
 @Component({
   selector: 'app-new-card-dialog',
   templateUrl: './new-card-dialog.component.html',
@@ -28,16 +34,16 @@ import { combineDateAndTime, formatTimeOfDay } from '../../../../utils/deadline'
     RteSegmentedControlComponent,
   ],
 })
-export class NewCardDialogComponent {
+export class NewCardDialogComponent implements AfterViewInit {
   @ViewChild(PendingAttachmentManagerComponent)
   attachmentManager!: PendingAttachmentManagerComponent;
 
   readonly dialogRef = inject(MatDialogRef<NewCardDialogComponent>);
   readonly dialog = inject(MatDialog);
-  readonly data = inject<CardCreation>(MAT_DIALOG_DATA);
+  readonly data = inject<NewCardDialogData>(MAT_DIALOG_DATA);
   readonly cardParserService = inject(CardParserService);
   readonly translate = inject(TranslateService);
-  readonly title = signal(this.data.title);
+  readonly title = signal(this.data.title ?? '');
   readonly tags = signal<string[]>(this.data.tags || []);
   readonly type = signal<CardType>(this.data.type || 'info');
   // Deadline date and time of day are held apart, then combined on submit
@@ -73,6 +79,13 @@ export class NewCardDialogComponent {
     return this.type() === 'todo';
   }
 
+  ngAfterViewInit(): void {
+    // Deferred so the attachment manager's own change detection isn't disrupted mid-init
+    if (this.data.initialFiles?.length) {
+      setTimeout(() => this.attachmentManager.handleFiles(this.data.initialFiles!));
+    }
+  }
+
   onNoClick(): void {
     this.dialogRef.close();
   }
@@ -92,7 +105,7 @@ export class NewCardDialogComponent {
   }
 
   isNewCardValid(): boolean {
-    return this.title() !== '';
+    return this.title().trim() !== '' || this.hasAttachments();
   }
 
   handleKeydown(event: KeyboardEvent): void {

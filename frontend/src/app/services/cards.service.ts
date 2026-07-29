@@ -1,15 +1,17 @@
 import { Injectable, OnDestroy } from '@angular/core';
 import { BehaviorSubject, Observable, Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
-import { Card, CardCreation, CardStatus, CardType } from '../models/card';
+import { Card, CardCreation, CardCreationWithAttachments, CardStatus, CardType } from '../models/card';
 import { ApiService } from './api.service';
 import { WebsocketService } from './websocket.service';
 import { OrganizationStoreService } from './organization-store.service';
 import { SidenavService } from './sidenav.service';
 import { CollectionService } from './collections.service';
+import { AttachmentService } from './attachment.service';
 import { Workspace, Collection, CompletedPassing } from '../models/organizations';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ParsedCardData } from './card-parser.service';
+import { PendingAttachment } from '../components/attachment-manager/pending-attachment-manager.component';
 
 @Injectable()
 export class CardsService implements OnDestroy {
@@ -42,7 +44,8 @@ export class CardsService implements OnDestroy {
     private organizationStore: OrganizationStoreService,
     private collectionService: CollectionService,
     private sidenavService: SidenavService,
-    private snackBar: MatSnackBar
+    private snackBar: MatSnackBar,
+    private attachmentService: AttachmentService
   ) {
     this.initializeWebSocketHandler();
   }
@@ -200,7 +203,7 @@ export class CardsService implements OnDestroy {
 
   // Cards crud
   public addCard(newCard: CardCreation): void {
-    if (newCard.title && this.workspaceId) {
+    if (this.workspaceId) {
       this.apiService.addCard(this.workspaceId, newCard).then(cardsObservable => {
         cardsObservable.subscribe();
       });
@@ -211,7 +214,7 @@ export class CardsService implements OnDestroy {
     newCard: CardCreation,
     callback?: (card: Card) => void
   ): Promise<void> {
-    if (newCard.title && this.workspaceId) {
+    if (this.workspaceId) {
       try {
         const cardsObservable = await this.apiService.addCard(this.workspaceId, newCard);
         cardsObservable.subscribe({
@@ -226,6 +229,43 @@ export class CardsService implements OnDestroy {
         console.error('Error in addCardWithCallback:', error);
       }
     }
+  }
+
+  // Create a card (title and/or attachments) coming out of the new-card dialog,
+  // then upload any pending attachments to it once it exists
+  public addCardWithAttachments(
+    cardData: CardCreationWithAttachments,
+    callback?: (card: Card) => void
+  ): void {
+    const attachments = (cardData.attachments as PendingAttachment[]) || [];
+
+    const basicCard: CardCreation = {
+      title: cardData.title,
+      tags: cardData.tags,
+      type: cardData.type,
+      deadline: cardData.deadline,
+    };
+
+    if (attachments.length === 0) {
+      this.addCardWithCallback(basicCard, callback);
+      return;
+    }
+
+    this.addCardWithCallback(basicCard, createdCard => {
+      for (const attachment of attachments) {
+        this.attachmentService.uploadAttachment(createdCard._id, attachment.file).subscribe({
+          next: progress => {
+            if (progress.type === 'complete') {
+              console.log(`Attachment ${attachment.file.name} uploaded successfully`);
+            }
+          },
+          error: error => {
+            console.error(`Failed to upload ${attachment.file.name}:`, error);
+          },
+        });
+      }
+      if (callback) callback(createdCard);
+    });
   }
 
   /**

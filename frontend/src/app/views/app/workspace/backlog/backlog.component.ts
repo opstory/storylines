@@ -254,7 +254,7 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
 
     this.addCardDialogRef.afterClosed().subscribe(result => {
       this.addCardDialogRef = null;
-      if (result) this.cardsService.addCard(result);
+      if (result) this.cardsService.addCardWithAttachments(result);
     });
   }
 

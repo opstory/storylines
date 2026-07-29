@@ -27,3 +27,9 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
   document.body.removeChild(textarea);
   return success;
 }
+
+// Clipboard images come with a generic name (or none at all), so give them a unique one
+export function generatePastedImageFilename(): string {
+  const timestamp = new Date().toISOString().replaceAll(/[:.]/g, '-');
+  return `pasted-image-${timestamp}.png`;
+}
