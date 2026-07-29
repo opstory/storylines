@@ -5,7 +5,7 @@ import io
 import os
 from PIL import Image
 from models.attachment import Attachment, AttachmentResponse
-from services.database_service import CardService
+from services.database_service import CardService, OrganizationService
 from services.audit_service import AuditService
 from services.conversion_service import convert_document_to_pdf, is_convertible_format
 from utils.minio_client import (
@@ -15,6 +15,7 @@ from utils.minio_client import (
     THUMBNAILS_BUCKET,
 )
 from utils.auth import verify_token, UserInfo
+from utils.websocket_manager import websocket_manager
 
 router = APIRouter()
 
@@ -144,6 +145,16 @@ async def upload_attachment(
         attachment_id=str(attachment.id),
     )
 
+    # Feature the first attachment added to a card automatically
+    if not card.featured_attachment_id:
+        card.featured_attachment_id = attachment.id
+        await card.save()
+        organization = await OrganizationService.get_organization_by_id(card.organization_id)
+        workspace = await OrganizationService.get_workspace_by_id(card.organization_id, card.workspace_id)
+        await websocket_manager.send_update_card_event(
+            card.to_response(organization.name, workspace.name), card.organization_id
+        )
+
     return attachment.to_response()
 
 
@@ -159,6 +170,20 @@ async def get_attachments(card_id: str, user_info: UserInfo = Depends(verify_tok
 
     attachments = await Attachment.find(Attachment.card_id == card_id).to_list()
     return [attachment.to_response() for attachment in attachments]
+
+
+@router.get(
+    "/attachments/{attachment_id}",
+    response_model=AttachmentResponse,
+    tags=["Attachments"],
+)
+async def get_attachment(attachment_id: str, user_info: UserInfo = Depends(verify_token)):
+    """Get a single attachment's metadata."""
+    attachment = await Attachment.get(attachment_id)
+    if not attachment:
+        raise HTTPException(status_code=404, detail="Attachment not found")
+
+    return attachment.to_response()
 
 
 @router.get("/attachments/{attachment_id}/download", tags=["Attachments"])
@@ -246,5 +271,15 @@ async def delete_attachment(attachment_id: str, user_info: UserInfo = Depends(ve
 
     # Delete from database
     await attachment.delete()
+
+    # Clear the featured attachment reference if it pointed to the deleted attachment
+    if card.featured_attachment_id == attachment.id:
+        card.featured_attachment_id = None
+        await card.save()
+        organization = await OrganizationService.get_organization_by_id(card.organization_id)
+        workspace = await OrganizationService.get_workspace_by_id(card.organization_id, card.workspace_id)
+        await websocket_manager.send_update_card_event(
+            card.to_response(organization.name, workspace.name), card.organization_id
+        )
 
     return {"message": "Attachment deleted successfully"}

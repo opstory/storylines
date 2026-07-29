@@ -9,6 +9,7 @@ from bson import ObjectId
 from fastapi import HTTPException
 from pydantic import ValidationError
 from models.card import Card, CardCreation, CardSource, CardUpdate
+from models.attachment import Attachment
 from models.organization import Organization, OrganizationDisplay
 from models.collection import Collection, CollectionUpdate
 from models.workspace import (
@@ -463,6 +464,15 @@ class CardService:
                 new_values["position"] = card_data.position
                 # Do not save audit for position changes
 
+        # Validate featured_attachment_id if being updated: must belong to this card
+        if "featured_attachment_id" in update_fields and card_data.featured_attachment_id is not None:
+            featured_attachment = await Attachment.get(card_data.featured_attachment_id)
+            if not featured_attachment or featured_attachment.card_id != card_id:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Attachment does not belong to this card",
+                )
+
         # Validate collection_id if being updated
         if "collection_id" in update_fields and card_data.collection_id is not None:
             workspace = await OrganizationService.get_workspace_by_id(card.organization_id, card.workspace_id)
@@ -528,6 +538,9 @@ class CardService:
             card.is_unread = False
         if "is_sticky" in update_fields and card_data.is_sticky is not None:
             card.is_sticky = card_data.is_sticky
+        # No `is not None` guard: sending an explicit null clears the featured attachment
+        if "featured_attachment_id" in update_fields:
+            card.featured_attachment_id = card_data.featured_attachment_id
 
         await card.save()
 

@@ -40,6 +40,15 @@
         (contextmenu)="onAttachmentRightClick($event, attachment)"
         (click)="onAttachmentClick($event, attachment)"
       >
+        <!-- Featured indicator -->
+        <mat-icon
+          *ngIf="isFeatured(attachment)"
+          class="featured-badge"
+          [matTooltip]="'attachments.featuredBadge' | translate"
+        >
+          star
+        </mat-icon>
+
         <!-- Image thumbnail -->
         <div *ngIf="attachment.is_image && attachment.has_thumbnail" class="attachment-thumbnail">
           <img
@@ -102,6 +111,15 @@
   <button mat-menu-item (click)="openAttachment(selectedAttachment)" *ngIf="selectedAttachment">
     <mat-icon>visibility</mat-icon>
     <span>{{ 'attachments.openAttachment' | translate }}</span>
+  </button>
+  <button
+    mat-menu-item
+    (click)="setAsFeatured(selectedAttachment)"
+    *ngIf="selectedAttachment"
+    [disabled]="isFeatured(selectedAttachment)"
+  >
+    <mat-icon>star</mat-icon>
+    <span>{{ 'attachments.setAsFeatured' | translate }}</span>
   </button>
   <button mat-menu-item (click)="downloadAttachment(selectedAttachment)" *ngIf="selectedAttachment">
     <mat-icon>download</mat-icon>

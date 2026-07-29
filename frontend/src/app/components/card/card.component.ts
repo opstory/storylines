@@ -3,6 +3,8 @@ import {
   OnInit,
   OnDestroy,
   AfterViewInit,
+  OnChanges,
+  SimpleChanges,
   inject,
   Output,
   EventEmitter,
@@ -14,6 +16,8 @@ import { Input } from '@angular/core';
 import { Subscription, Observable, combineLatest } from 'rxjs';
 import { map, take } from 'rxjs/operators';
 import { CardsService } from '../../services/cards.service';
+import { AttachmentService, Attachment } from '../../services/attachment.service';
+import { AttachmentViewerDialogComponent } from '../attachment-viewer-dialog/attachment-viewer-dialog.component';
 import { DragStateService } from '../../services/drag-state.service';
 import { Card, CardStatus, CardType } from '../../models/card';
 import { Storyline } from '../../models/storyline';
@@ -70,13 +74,16 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
   templateUrl: './card.component.html',
   styleUrl: './card.component.scss',
 })
-export class CardComponent implements OnInit, OnDestroy, AfterViewInit {
+export class CardComponent implements OnInit, OnDestroy, AfterViewInit, OnChanges {
   @Input() public card!: Card;
   @Input() public isListView: boolean = false;
   @Input() public discreteIfPlaced: boolean = false;
   @Input() public isBacklogCard: boolean = false;
   @Input() public noMargin: boolean = false;
   public isHovered: boolean = false;
+  public featuredAttachment: Attachment | null = null;
+  public featuredThumbnailUrl: string | null = null;
+  private loadedFeaturedAttachmentId: string | null = null;
   public cardStorylines$: Observable<Storyline[]>;
   public collections$: Observable<Collection[]>;
   public allStorylines$: Observable<Storyline[]>;
@@ -150,6 +157,7 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit {
 
   private hoverSubscription?: Subscription;
   private CardsService = inject(CardsService);
+  private attachmentService = inject(AttachmentService);
   private dragStateService = inject(DragStateService);
   private dialog = inject(MatDialog);
   private apiService = inject(ApiService);
@@ -228,6 +236,57 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit {
 
   ngOnDestroy(): void {
     this.hoverSubscription?.unsubscribe();
+    if (this.featuredThumbnailUrl) URL.revokeObjectURL(this.featuredThumbnailUrl);
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['card']) this.loadFeaturedAttachment();
+  }
+
+  private loadFeaturedAttachment(): void {
+    const attachmentId = this.card.featured_attachment_id;
+    if (attachmentId === this.loadedFeaturedAttachmentId) return;
+    this.loadedFeaturedAttachmentId = attachmentId;
+
+    if (this.featuredThumbnailUrl) {
+      URL.revokeObjectURL(this.featuredThumbnailUrl);
+      this.featuredThumbnailUrl = null;
+    }
+    this.featuredAttachment = null;
+
+    if (!attachmentId) return;
+
+    this.attachmentService.getAttachment(attachmentId).subscribe({
+      next: attachment => {
+        this.featuredAttachment = attachment;
+        if (attachment.is_image && attachment.has_thumbnail) this.loadFeaturedThumbnail(attachment.id);
+      },
+      error: () => (this.featuredAttachment = null),
+    });
+  }
+
+  private loadFeaturedThumbnail(attachmentId: string): void {
+    this.attachmentService.getThumbnailBlob(attachmentId).subscribe({
+      next: blob => (this.featuredThumbnailUrl = URL.createObjectURL(blob)),
+    });
+  }
+
+  openFeaturedAttachment(event: MouseEvent): void {
+    event.stopPropagation();
+    if (!this.featuredAttachment) return;
+
+    this.dialog.open(AttachmentViewerDialogComponent, {
+      data: { attachment: this.featuredAttachment },
+      maxWidth: '90vw',
+      maxHeight: '90vh',
+      panelClass: 'attachment-viewer-dialog-container',
+    });
+  }
+
+  getFeaturedFileIcon(): string {
+    return this.featuredAttachment
+      ? this.attachmentService.getFileIcon(this.featuredAttachment.content_type)
+      : '';
   }
 
   openCardDetails(edit = false): void {

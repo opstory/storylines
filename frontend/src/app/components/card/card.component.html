@@ -100,6 +100,25 @@
       </div>
     </div>
 
+    <!-- Featured attachment -->
+    <div
+      class="featured-attachment"
+      *ngIf="featuredAttachment as attachment"
+      [matTooltip]="attachment.original_filename"
+      (click)="openFeaturedAttachment($event)"
+    >
+      <ng-container *ngIf="attachment.is_image; else featuredDocument">
+        <div class="featured-attachment-thumbnail">
+          <img *ngIf="featuredThumbnailUrl" [src]="featuredThumbnailUrl" [alt]="attachment.original_filename" />
+          <mat-icon *ngIf="!featuredThumbnailUrl">image</mat-icon>
+        </div>
+      </ng-container>
+      <ng-template #featuredDocument>
+        <mat-icon class="featured-attachment-icon">{{ getFeaturedFileIcon() }}</mat-icon>
+        <span class="featured-attachment-name">{{ attachment.original_filename }}</span>
+      </ng-template>
+    </div>
+
     <div
       class="tags-and-badges status-badges"
       *ngIf="card.status !== 'ongoing' || card.high_priority || card.deadline"

@@ -11,6 +11,7 @@ import { CommonModule } from '@angular/common';
 import { SharedMaterialModule } from '../../shared/shared-material.module';
 import { FormsModule } from '@angular/forms';
 import { AttachmentService, Attachment, UploadProgress } from '../../services/attachment.service';
+import { CardsService } from '../../services/cards.service';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenuTrigger } from '@angular/material/menu';
@@ -28,6 +29,7 @@ import { TranslateService } from '@ngx-translate/core';
 })
 export class AttachmentManagerComponent implements OnInit, OnDestroy {
   @Input() cardId!: string;
+  @Input() featuredAttachmentId: string | null = null;
 
   // Context menu properties
   @ViewChild('menuTrigger', { read: MatMenuTrigger })
@@ -36,6 +38,7 @@ export class AttachmentManagerComponent implements OnInit, OnDestroy {
   selectedAttachment: Attachment | null = null;
 
   private attachmentService = inject(AttachmentService);
+  private cardsService = inject(CardsService);
   private snackBar = inject(MatSnackBar);
   private dialog = inject(MatDialog);
   private translate = inject(TranslateService);
@@ -313,5 +316,22 @@ export class AttachmentManagerComponent implements OnInit, OnDestroy {
   onAttachmentClick(event: MouseEvent, attachment: Attachment): void {
     // Only open on left click, not right click
     if (event.button === 0) this.openAttachment(attachment);
+  }
+
+  isFeatured(attachment: Attachment): boolean {
+    return this.featuredAttachmentId === attachment.id;
+  }
+
+  setAsFeatured(attachment: Attachment): void {
+    if (this.isFeatured(attachment)) return;
+
+    this.cardsService.updateCard(this.cardId, { featured_attachment_id: attachment.id });
+    this.snackBar.open(
+      this.translate.instant('attachments.setFeaturedSuccess'),
+      this.translate.instant('common.close'),
+      {
+        duration: 2000,
+      }
+    );
   }
 }

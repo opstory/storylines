@@ -393,7 +393,10 @@
 
     <!-- Attachments -->
     <div class="attachments">
-      <app-attachment-manager [cardId]="card._id"></app-attachment-manager>
+      <app-attachment-manager
+        [cardId]="card._id"
+        [featuredAttachmentId]="card.featured_attachment_id"
+      ></app-attachment-manager>
     </div>
   </div>
 </div>
