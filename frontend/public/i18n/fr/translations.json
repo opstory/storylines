@@ -93,7 +93,12 @@
     "direction": "Direction",
     "oldestFirst": "Anciennes d'abord",
     "newestFirst": "Récentes d'abord",
-    "createDynamicCollection": "Créer une collection dynamique à partir de ces filtres"
+    "createDynamicCollection": "Créer une collection dynamique à partir de ces filtres",
+    "type": "Type",
+    "deadline": "Échéance",
+    "deadlineSortHint": "Les cartes sans échéance sont affichées en dernier.",
+    "mostUrgentFirst": "Plus urgentes d'abord",
+    "leastUrgentFirst": "Moins urgentes d'abord"
   },
   "backlog": {
     "title": "Cartes",
@@ -147,7 +152,8 @@
     "editFiltersTitle": "Modifier les filtres de la collection dynamique",
     "editFiltersAction": "Mettre à jour les filtres",
     "titleContainsLabel": "Le titre contient",
-    "titleContainsPlaceholder": "ex : Erreur, Avertissement, etc."
+    "titleContainsPlaceholder": "ex : Erreur, Avertissement, etc.",
+    "sortHint": "Ordre d'affichage des cartes dans la collection (n'influe pas sur leur appartenance)."
   },
   "storylineDialogs": {
     "renameTitle": "Renommer la storyline",
@@ -184,7 +190,12 @@
     "selectMultiple": "Sélectionner plusieurs cartes",
     "copySelected": "Copier les cartes sélectionnées",
     "deleteGrouped": "Supprimer les cartes sélectionnées",
-    "clearGrouped": "Désélectionner les cartes groupées"
+    "clearGrouped": "Désélectionner les cartes groupées",
+    "timeline": "Chronologie",
+    "wheelShortcut": "[Molette]",
+    "shiftWheelShortcut": "[Maj]/[Ctrl]+Molette",
+    "timelineShift": "Décaler la plage de temps affichée vers le passé ou le futur",
+    "timelineZoom": "Zoomer ou dézoomer sur la plage de temps affichée"
   },
   "featuresDialog": {
     "title": "Notes de version",
@@ -239,7 +250,9 @@
     "createWithAttachments": "Créer avec {{count}} pièce(s) jointe(s)",
     "pasteLabel": "Collez votre texte ici",
     "pastePlaceholder": "Collez le contenu à créer en cartes...",
-    "previewCreate": "Aperçu et créer"
+    "previewCreate": "Aperçu et créer",
+    "typeLabel": "Type de carte",
+    "deadlineLabel": "Date d'échéance (optionnelle)"
   },
   "storylinePanel": {
     "title": "Storylines",
@@ -257,6 +270,8 @@
     "addDialogTitle": "Ajouter une nouvelle Storyline",
     "addDialogLabel": "Nom de la Storyline",
     "addDialogPlaceholder": "Nom de la storyline",
+    "addDialogColorLabel": "Couleur",
+    "addDialogColorOption": "Couleur {{index}}",
     "addAction": "Ajouter",
     "renameSuccess": "La storyline \"{{oldName}}\" a été renommée en \"{{newName}}\"",
     "closeTitle": "Clôturer la storyline",
@@ -322,6 +337,7 @@
   },
   "cards": {
     "urlCopied": "URL de la carte copiée.",
+    "openedRemotely": "Cette carte a été ouverte à distance.",
     "preview": {
       "highPriority": "Priorité élevée",
       "done": "Terminé"
@@ -332,7 +348,7 @@
       "reminderActive": "Rappel activé",
       "highPriority": "Priorité élevée",
       "done": "Terminé",
-      "obsolete": "Obsolète",
+      "expired": "Expirée",
       "placeholder": "Entrez le contenu de la carte...",
       "saveTooltip": "Enregistrer les modifications [Ctrl+S]",
       "save": "Enregistrer",
@@ -370,7 +386,7 @@
       "priorityUpdateError": "Échec de la mise à jour de la priorité.",
       "markedOngoing": "Carte marquée comme en cours.",
       "markedDone": "Carte marquée comme terminée.",
-      "markedObsolete": "Carte marquée comme obsolète.",
+      "markedExpired": "Carte marquée comme expirée.",
       "statusUpdateError": "Échec de la mise à jour du statut.",
       "storylineCreatedAssigned": "Storyline \"{{name}}\" créée et carte ajoutée.",
       "tagsUpdated": "Tags mis à jour avec succès.",
@@ -398,7 +414,10 @@
           "center": "Centre",
           "software": "Outil"
         }
-      }
+      },
+      "deadline": "Échéance :",
+      "convertedToTodo": "Carte convertie en tâche.",
+      "convertedToInfo": "Carte convertie en carte info."
     },
     "menu": {
       "openCard": "Ouvrir la carte",
@@ -411,7 +430,7 @@
       "status": "Statut",
       "statusOngoing": "En cours",
       "statusDone": "Terminé",
-      "statusObsolete": "Obsolète",
+      "statusExpired": "Expiré",
       "markRead": "Marquer comme lu",
       "markUnread": "Marquer comme non lu",
       "unpin": "Dépingler",
@@ -433,8 +452,18 @@
       "addPriorityBulk": "Ajouter la priorité",
       "pinBulk": "Épingler",
       "unpinBulk": "Dépingler",
-      "deleteCards": "Supprimer les cartes"
-    }
+      "deleteCards": "Supprimer les cartes",
+      "type": "Type",
+      "typeInfo": "Info",
+      "typeTodo": "Tâche",
+      "convertToTodo": "Convertir en carte en tâche",
+      "convertToInfo": "Convertir en carte info",
+      "statusTodoOnlyHint": "Le statut ne s'applique qu'aux tâches."
+    },
+    "deadline": "Échéance",
+    "deadlinePassed": "Échéance dépassée",
+    "markAsDone": "Marquer comme fait",
+    "markAsOngoing": "Marquer comme en cours"
   },
   "settings": {
     "title": "Paramètres",
@@ -579,6 +608,10 @@
     }
   },
   "reminders": {
+    "reminderAt": "rappel à {{time}}",
+    "reminderWasAt": "rappel était à {{time}}",
+    "reminderOnAt": "rappel le {{date}} à {{time}}",
+    "reminderWasOnAt": "rappel était le {{date}} à {{time}}",
     "todayAt": "aujourd'hui à {{time}}",
     "acknowledge": "Acquitter le rappel",
     "scheduledFor": "Rappel prévu : {{date}}",
@@ -601,5 +634,22 @@
     "cancel": "Annuler",
     "reset": "Réinitialiser",
     "confirm": "Confirmer"
+  },
+  "deadlines": {
+    "nextMinute": "Minute suivante",
+    "nextHour": "Heure suivante",
+    "nextDay": "Jour suivant",
+    "nextMonth": "Mois suivant",
+    "nextYear": "Année suivante",
+    "pickDateTime": "Choisir une date et une heure",
+    "time": "Heure",
+    "set": "Définir",
+    "setDeadline": "Définir une échéance",
+    "editDeadline": "Modifier l'échéance",
+    "clear": "Supprimer l'échéance",
+    "dueOn": "Échéance : {{date}}",
+    "noDeadline": "Aucune échéance",
+    "updated": "Échéance mise à jour.",
+    "removed": "Échéance supprimée."
   }
 }

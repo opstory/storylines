@@ -423,6 +423,28 @@ class CardService:
                 new_values["status"] = card_data.status
                 changed_fields.append("status")
 
+        if "type" in update_fields and card_data.type is not None:
+            if card.type != card_data.type:
+                original_values["type"] = card.type
+                new_values["type"] = card_data.type
+                changed_fields.append("type")
+
+        # Status and deadline only apply to todo cards, so converting a card
+        # back to "info" drops both (recorded here so the audit trail matches)
+        becomes_info = "type" in update_fields and card_data.type == "info"
+        if becomes_info and card.status != "ongoing" and "status" not in changed_fields:
+            original_values["status"] = card.status
+            new_values["status"] = "ongoing"
+            changed_fields.append("status")
+
+        # No `is not None` guard: sending an explicit null clears the deadline
+        if "deadline" in update_fields or becomes_info:
+            new_deadline = None if becomes_info else card_data.deadline
+            if card.deadline != new_deadline:
+                original_values["deadline"] = card.deadline
+                new_values["deadline"] = new_deadline
+                changed_fields.append("deadline")
+
         if "is_unread" in update_fields and card_data.is_unread is not None:
             if card.is_unread != card_data.is_unread:
                 original_values["is_unread"] = card.is_unread
@@ -490,6 +512,13 @@ class CardService:
             card.high_priority = card_data.high_priority
         if "status" in update_fields and card_data.status is not None:
             card.status = card_data.status
+        if "deadline" in update_fields:
+            card.deadline = card_data.deadline
+        if "type" in update_fields and card_data.type is not None:
+            card.type = card_data.type
+            if card_data.type == "info":
+                card.status = "ongoing"
+                card.deadline = None
         if "position" in new_values:
             card.position = new_values["position"]
         if "is_unread" in update_fields and card_data.is_unread is not None:
@@ -578,9 +607,16 @@ class CardService:
                 metadata={"api_key_title": user_info.api_key_title or "Unknown"},
             )
 
+        card_type = card_data.type if card_data.type is not None else "info"
+
+        # Status and deadline only apply to todo cards
+        is_todo = card_type == "todo"
+        status = card_data.status if is_todo and card_data.status is not None else "ongoing"
+
         # Create the card
         card = Card(
             title=card_data.title,
+            type=card_type,
             tags=tags,
             timestamp=timestamp,
             workspace_id=workspace_id,
@@ -589,7 +625,8 @@ class CardService:
             user_id=user_info.id,
             collection_id=card_data.collection_id,
             source=source,
-            status=card_data.status if card_data.status is not None else "ongoing",
+            status=status,
+            deadline=card_data.deadline if is_todo else None,
         )
 
         await card.insert()
@@ -958,6 +995,9 @@ class UserService:
 
 
 class StorylineService:
+    # Must match the length of the `colors` palette in frontend/src/app/models/storyline.ts
+    COLOR_PALETTE_SIZE = 8
+
     @staticmethod
     async def get_storylines_by_workspace(workspace_id: str, organization_id: str) -> List[StorylineResponse]:
         """Get all storylines in a workspace"""
@@ -1036,7 +1076,21 @@ class StorylineService:
                 detail=f"Storyline with name '{storyline_data.name}' already exists in this workspace",  # noqa: E501
             )
 
-        color_index = await StorylineService._get_next_color_index(workspace_id)
+        if storyline_data.color_index is not None:
+            if not (0 <= storyline_data.color_index < StorylineService.COLOR_PALETTE_SIZE):
+                raise HTTPException(status_code=400, detail="Invalid color index")
+
+            used_indexes = {
+                s.color_index
+                for s in await Storyline.find(Storyline.workspace_id == workspace_id).to_list()
+                if s.color_index is not None
+            }
+            if storyline_data.color_index in used_indexes:
+                raise HTTPException(status_code=400, detail="Color already in use in this workspace")
+
+            color_index = storyline_data.color_index
+        else:
+            color_index = await StorylineService._get_next_color_index(workspace_id)
 
         storyline = Storyline(
             name=storyline_data.name,

@@ -145,11 +145,11 @@ class AuditService:
         user_id: str,
         new_status: str,
     ):
-        """Log a card's status changing between ongoing, done and obsolete"""
+        """Log a card's status changing between ongoing, done and expired"""
         action_type = {
             "done": AuditActionType.MARKED_DONE,
             "ongoing": AuditActionType.MARKED_UNDONE,
-            "obsolete": AuditActionType.MARKED_OBSOLETE,
+            "expired": AuditActionType.MARKED_EXPIRED,
         }[new_status]
 
         audit_data = AuditLogCreation(

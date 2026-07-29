@@ -465,6 +465,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { copyTextToClipboard } from '../../../utils/clipboard';
 
 @Component({
   selector: 'display-key-dialog',
@@ -518,8 +519,9 @@ export class DisplayKeyDialog {
   readonly snackBar = inject(MatSnackBar);
   readonly translate = inject(TranslateService);
 
-  copyKey() {
-    navigator.clipboard.writeText(this.apiKey).then(() => {
+  async copyKey() {
+    const success = await copyTextToClipboard(this.apiKey);
+    if (success) {
       this.snackBar.open(
         this.translate.instant('settings.apiKeys.displayDialog.copied'),
         this.translate.instant('common.close'),
@@ -527,6 +529,14 @@ export class DisplayKeyDialog {
           duration: 2000,
         }
       );
-    });
+    } else {
+      this.snackBar.open(
+        this.translate.instant('common.copyError'),
+        this.translate.instant('common.close'),
+        {
+          duration: 3000,
+        }
+      );
+    }
   }
 }

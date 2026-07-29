@@ -1,7 +1,7 @@
 import { Component, Input, Output, EventEmitter, inject, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { SharedMaterialModule } from '../../../shared/shared-material.module';
-import { Card, CardStatus } from '../../../models/card';
+import { Card, CardStatus, CardType } from '../../../models/card';
 import { Collection } from '../../../models/organizations';
 import { Storyline } from '../../../models/storyline';
 import { MatMenu } from '@angular/material/menu';
@@ -15,6 +15,8 @@ export interface CardMenuAction {
   toggleReminder?: (event: MouseEvent) => void;
   toggleHighPriority?: () => void;
   setStatus?: (status: CardStatus) => void;
+  setType?: (type: CardType) => void;
+  editDeadline?: (event: MouseEvent) => void;
   toggleUnread?: () => void;
   toggleSticky?: () => void;
   editStorylines?: () => void;
@@ -72,13 +74,32 @@ export interface CardMenuAction {
         }}</span>
       </button>
 
-      <!-- Status -->
-      <button mat-menu-item [matMenuTriggerFor]="statusMenu" *ngIf="actions.setStatus">
-        <mat-icon *ngIf="card.status === 'ongoing'">play_circle</mat-icon>
-        <mat-icon *ngIf="card.status === 'done'">check_circle</mat-icon>
-        <mat-icon *ngIf="card.status === 'obsolete'">block</mat-icon>
-        <span>{{ 'cards.menu.status' | translate }}</span>
+      <!-- Card type -->
+      <button mat-menu-item (click)="actions.setType!(otherType)" *ngIf="actions.setType">
+        <mat-icon>{{ card.isTodo() ? 'info' : 'checklist' }}</mat-icon>
+        <span>{{
+          (card.isTodo() ? 'cards.menu.convertToInfo' : 'cards.menu.convertToTodo') | translate
+        }}</span>
       </button>
+
+      <!-- Status & deadline are specific to todo cards -->
+      <ng-container *ngIf="card.isTodo()">
+        <!-- Status -->
+        <button mat-menu-item [matMenuTriggerFor]="statusMenu" *ngIf="actions.setStatus">
+          <mat-icon *ngIf="card.status === 'ongoing'">play_circle</mat-icon>
+          <mat-icon *ngIf="card.status === 'done'">check_circle</mat-icon>
+          <mat-icon *ngIf="card.status === 'expired'">hourglass_bottom</mat-icon>
+          <span>{{ 'cards.menu.status' | translate }}</span>
+        </button>
+
+        <!-- Deadline -->
+        <button mat-menu-item (click)="actions.editDeadline!($event)" *ngIf="actions.editDeadline">
+          <mat-icon>event</mat-icon>
+          <span>{{
+            (card.deadline ? 'deadlines.editDeadline' : 'deadlines.setDeadline') | translate
+          }}</span>
+        </button>
+      </ng-container>
 
       <!-- Mark as Unread -->
       <button mat-menu-item (click)="actions.toggleUnread!()" *ngIf="actions.toggleUnread">
@@ -172,10 +193,10 @@ export interface CardMenuAction {
         <mat-icon *ngIf="card.status !== 'done'" class="invisible-icon"></mat-icon>
         <span>{{ 'cards.menu.statusDone' | translate }}</span>
       </button>
-      <button mat-menu-item (click)="actions.setStatus!('obsolete')">
-        <mat-icon *ngIf="card.status === 'obsolete'">check</mat-icon>
-        <mat-icon *ngIf="card.status !== 'obsolete'" class="invisible-icon"></mat-icon>
-        <span>{{ 'cards.menu.statusObsolete' | translate }}</span>
+      <button mat-menu-item (click)="actions.setStatus!('expired')">
+        <mat-icon *ngIf="card.status === 'expired'">check</mat-icon>
+        <mat-icon *ngIf="card.status !== 'expired'" class="invisible-icon"></mat-icon>
+        <span>{{ 'cards.menu.statusExpired' | translate }}</span>
       </button>
     </mat-menu>
   `,
@@ -216,6 +237,11 @@ export class CardMenuComponent {
   @Output() unselectAllStorylines = new EventEmitter<void>();
 
   cardStorylineIds: Set<string> = new Set();
+
+  // The type the "convert" entry switches to
+  get otherType(): CardType {
+    return this.card.isTodo() ? 'info' : 'todo';
+  }
 
   ngOnInit(): void {
     // Subscribe to card storylines to track which ones it belongs to

@@ -2,7 +2,10 @@ import { Component, inject, ViewChild, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { SharedMaterialModule } from '../../../../shared/shared-material.module';
 import { MAT_DIALOG_DATA, MatDialogRef, MatDialog } from '@angular/material/dialog';
-import { CardCreation } from '../../../../models/card';
+import { CardCreation, CardType } from '../../../../models/card';
+import { SegmentedControlComponent as RteSegmentedControlComponent } from '@design-system-rte/angular';
+import { SegmentOptions } from '@design-system-rte/core/components/segmented-control/segmented-control.interface';
+import { TranslateService } from '@ngx-translate/core';
 import { COMMA, ENTER } from '@angular/cdk/keycodes';
 import { MatChipInputEvent } from '@angular/material/chips';
 import {
@@ -11,13 +14,19 @@ import {
 } from '../../../../components/attachment-manager/pending-attachment-manager.component';
 import { CardParserService } from '../../../../services/card-parser.service';
 import { PastePreviewDialogComponent } from '../../../../components/paste-preview-dialog/paste-preview-dialog.component';
+import { combineDateAndTime, formatTimeOfDay } from '../../../../utils/deadline';
 
 @Component({
   selector: 'app-new-card-dialog',
   templateUrl: './new-card-dialog.component.html',
   styleUrls: ['./new-card-dialog.component.scss'],
   standalone: true,
-  imports: [CommonModule, SharedMaterialModule, PendingAttachmentManagerComponent],
+  imports: [
+    CommonModule,
+    SharedMaterialModule,
+    PendingAttachmentManagerComponent,
+    RteSegmentedControlComponent,
+  ],
 })
 export class NewCardDialogComponent {
   @ViewChild(PendingAttachmentManagerComponent)
@@ -27,12 +36,42 @@ export class NewCardDialogComponent {
   readonly dialog = inject(MatDialog);
   readonly data = inject<CardCreation>(MAT_DIALOG_DATA);
   readonly cardParserService = inject(CardParserService);
+  readonly translate = inject(TranslateService);
   readonly title = signal(this.data.title);
   readonly tags = signal<string[]>(this.data.tags || []);
+  readonly type = signal<CardType>(this.data.type || 'info');
+  // Deadline date and time of day are held apart, then combined on submit
+  readonly deadlineDate = signal<Date | null>(this.data.deadline ?? null);
+  readonly deadlineTime = signal<string>(formatTimeOfDay(this.data.deadline ?? new Date()));
   readonly separatorKeysCodes = [ENTER, COMMA] as const;
   newTag: string = '';
   pendingAttachments: PendingAttachment[] = [];
   pastedText: string = '';
+
+  readonly typeOptions: SegmentOptions[] = [
+    { id: 'info', label: this.translate.instant('cards.menu.typeInfo') },
+    { id: 'todo', label: this.translate.instant('cards.menu.typeTodo') },
+  ];
+
+  onTypeChange(typeId: string): void {
+    this.type.set(typeId as CardType);
+    // Only todo cards carry a deadline
+    if (typeId !== 'todo') this.deadlineDate.set(null);
+  }
+
+  onDeadlineDateChange(date: Date | null): void {
+    this.deadlineDate.set(date);
+  }
+
+  /** The date and time of day as one moment, or null when no date was picked. */
+  deadline(): Date | null {
+    const date = this.deadlineDate();
+    return date ? combineDateAndTime(date, this.deadlineTime()) : null;
+  }
+
+  isTodo(): boolean {
+    return this.type() === 'todo';
+  }
 
   onNoClick(): void {
     this.dialogRef.close();
@@ -61,10 +100,7 @@ export class NewCardDialogComponent {
       // Only proceed if form is valid
       if (this.isNewCardValid()) {
         event.preventDefault();
-        this.dialogRef.close({
-          title: this.title(),
-          tags: this.getFinalTags(),
-        });
+        this.dialogRef.close(this.getCardCreationData());
       }
     }
   }
@@ -91,6 +127,8 @@ export class NewCardDialogComponent {
     return {
       title: this.title(),
       tags: this.getFinalTags(),
+      type: this.type(),
+      deadline: this.isTodo() ? this.deadline() : null,
       attachments: this.pendingAttachments,
     };
   }

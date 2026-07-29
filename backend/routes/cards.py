@@ -66,6 +66,37 @@ async def api_get_upcoming_reminders(
 
 
 @router.post(
+    "/organizations/{organization_id}/cards/{card_id}/open",
+    tags=["Cards", "API Key Access"],
+)
+async def api_open_card(
+    organization_id: str,
+    card_id: str,
+    user_info: DualAuthUserInfo = Depends(verify_dual_auth),
+) -> CardResponse:
+    """
+    Ask the connected clients of the organization to open a card's detail dialog.
+    """
+    # Validate that the user has access to this organization
+    validated_org_id = await get_organization_id_for_user(user_info, organization_id)
+
+    # Get the card to verify it exists and belongs to the organization
+    card = await CardService.get_card_by_id(card_id)
+    if not card or card.organization_id != validated_org_id:
+        raise HTTPException(status_code=404, detail="Card not found")
+
+    # Verify organization & workspace exists
+    organization = await OrganizationService.get_organization_by_id(validated_org_id)
+    workspace = await OrganizationService.get_workspace_by_id(validated_org_id, card.workspace_id)
+
+    # Notify via WebSocket
+    card_response = card.to_response(organization.name, workspace.name)
+    await websocket_manager.send_open_card_event(card_response, validated_org_id)
+
+    return card_response
+
+
+@router.post(
     "/organizations/{organization_id}/workspaces/{workspace_id}/cards",
     tags=["Cards", "API Key Access"],
 )

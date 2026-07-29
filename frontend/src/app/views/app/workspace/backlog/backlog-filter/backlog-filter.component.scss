@@ -67,6 +67,22 @@
         align-items: center;
         gap: 8px;
       }
+
+      .sort-hint {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex: 1 1 100%;
+        margin-bottom: 12px;
+        font-size: 0.8rem;
+        color: var(--content-tertiary);
+
+        mat-icon {
+          font-size: 16px;
+          width: 16px;
+          height: 16px;
+        }
+      }
     }
 
     .card-type-option {

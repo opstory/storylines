@@ -16,11 +16,19 @@ import { TranslateService } from '@ngx-translate/core';
 import { SharedMaterialModule } from '../../../../../shared/shared-material.module';
 import {
   BacklogFilter,
+  BacklogSortBy,
+  buildDynamicCollectionFilters,
   defaultBacklogFilter,
   DynamicCollectionFilters,
 } from '../../../../../models/backlog-filter';
-import { Card, CardStatus, CardSourceType } from '../../../../../models/card';
-import { CARD_STATUS_OPTIONS, CARD_SOURCE_OPTIONS } from '../../../../../models/filter-options';
+import { Card, CardStatus, CardSourceType, CardType } from '../../../../../models/card';
+import {
+  CARD_STATUS_OPTIONS,
+  CARD_SOURCE_OPTIONS,
+  CARD_TYPE_OPTIONS,
+  CARD_SORT_OPTIONS,
+  sortDirectionLabelKeys,
+} from '../../../../../models/filter-options';
 import { Collection } from '../../../../../models/organizations';
 import { AuthService } from '../../../../../services/auth.service';
 import { CardsService } from '../../../../../services/cards.service';
@@ -40,7 +48,7 @@ import {
 export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
   @Input() cards: Card[] = [];
   @Input() filteredCards: Card[] = [];
-  @Input() defaultSortBy: string = 'timestamp';
+  @Input() defaultSortBy: BacklogSortBy = 'timestamp';
   @Input() defaultSortDirection: 'asc' | 'desc' = 'desc';
   @Output() filterChange = new EventEmitter<BacklogFilter>();
   @Output() exportRequest = new EventEmitter<Card[]>();
@@ -58,8 +66,14 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
   // Status filter options
   statusOptions: { value: CardStatus; labelKey: string }[] = CARD_STATUS_OPTIONS;
 
+  // Card type filter options
+  typeOptions: { value: CardType; labelKey: string }[] = CARD_TYPE_OPTIONS;
+
   // Source filter options
   sourceOptions: { value: CardSourceType; labelKey: string }[] = CARD_SOURCE_OPTIONS;
+
+  // Sort options
+  sortOptions: { value: BacklogSortBy; labelKey: string }[] = CARD_SORT_OPTIONS;
 
   constructor(
     private fb: FormBuilder,
@@ -81,9 +95,18 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
       isUnread: [null],
       user: [null],
       status: [[]],
+      types: [[]],
       sortBy: [this.defaultSortBy],
       sortDirection: [this.defaultSortDirection],
     });
+  }
+
+  get ascendingLabelKey(): string {
+    return sortDirectionLabelKeys(this.filterForm.value.sortBy).asc;
+  }
+
+  get descendingLabelKey(): string {
+    return sortDirectionLabelKeys(this.filterForm.value.sortBy).desc;
   }
 
   ngOnInit() {
@@ -120,6 +143,14 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   private setupFormSubscription() {
+    // Registered before the form-wide subscription so the adjusted direction is
+    // already in the form value by the time the filter is emitted
+    this.filterForm.get('sortBy')!.valueChanges.subscribe((sortBy: BacklogSortBy) => {
+      // Sorting by deadline is only useful with the closest deadline on top
+      if (sortBy === 'deadline')
+        this.filterForm.patchValue({ sortDirection: 'asc' }, { emitEvent: false });
+    });
+
     this.filterForm.valueChanges.subscribe(() => {
       this.emitFilterChange();
     });
@@ -146,6 +177,7 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
       isUnread: this.filterForm.value.isUnread,
       user: this.filterForm.value.user,
       status: this.filterForm.value.status || [],
+      types: this.filterForm.value.types || [],
       source: this.filterForm.value.source || [],
       sortBy: this.filterForm.value.sortBy || this.defaultSortBy,
       sortDirection: this.filterForm.value.sortDirection || this.defaultSortDirection,
@@ -194,6 +226,7 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
       isUnread: null,
       user: null,
       status: [],
+      types: [],
       sortBy: this.defaultSortBy,
       sortDirection: this.defaultSortDirection,
     });
@@ -219,6 +252,7 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
       values.isUnread !== null ||
       values.user ||
       (values.status && values.status.length > 0) ||
+      (values.types && values.types.length > 0) ||
       values.sortBy !== this.defaultSortBy ||
       values.sortDirection !== this.defaultSortDirection
     );
@@ -230,21 +264,13 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
 
   // Dynamic collections don't support filtering by collection (that would be
   // circular), so collection_ids is dropped when converting from the backlog filter.
+  // The current sort is kept: it becomes the collection's display order.
   private buildDynamicCollectionFiltersFromCurrent(): DynamicCollectionFilters {
     const values = this.filterForm.value;
-    return {
+    return buildDynamicCollectionFilters({
+      ...values,
       titleContains: this.backlogFilterService.getSearchText(),
-      tags: values.tags || [],
-      status: values.status || [],
-      source: values.source || [],
-      user: values.user || null,
-      withReminder: values.withReminder,
-      isUnread: values.isUnread,
-      dateRange: {
-        start: values.dateStart,
-        end: values.dateEnd,
-      },
-    };
+    });
   }
 
   canCreateDynamicCollectionFromFilters(): boolean {

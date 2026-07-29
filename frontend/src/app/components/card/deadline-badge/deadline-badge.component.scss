@@ -1,0 +1,15 @@
+::ng-deep .deadline-badge {
+  .rte-icon-container {
+    width: 16px !important;
+    height: 16px !important;
+
+    svg {
+      width: 16px !important;
+      height: 16px !important;
+    }
+  }
+
+  &.overdue .rte-tag {
+    font-weight: 600;
+  }
+}

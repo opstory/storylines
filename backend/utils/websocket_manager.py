@@ -87,6 +87,15 @@ class WebSocketManager:
         }
         await self.broadcast_to_organization(organization_id, message)
 
+    async def send_open_card_event(self, card: CardResponse, organization_id: str):
+        """Ask the clients of an organization to open this card's detail dialog.
+        Clients ignore the event unless they currently have the card's workspace open."""
+        message = {
+            "type": "openCard",
+            "data": card.model_dump(by_alias=True),
+        }
+        await self.broadcast_to_organization(organization_id, message)
+
     async def send_delete_card_event(self, card_id: str, organization_id: str):
         message = {
             "type": "cardDeleted",

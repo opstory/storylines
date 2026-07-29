@@ -9,6 +9,7 @@ type MessageType =
   | 'cardDeleted'
   | 'cardUpdated'
   | 'cardsUpdated'
+  | 'openCard'
   | 'reminderAdded'
   | 'reminderUpdated'
   | 'reminderDeleted'

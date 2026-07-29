@@ -292,7 +292,7 @@ export class StorylineComponent implements OnInit, OnDestroy {
     dialogRef.afterClosed().subscribe(result => {
       if (result) {
         // Handle the creation of the storyline
-        this.storylineService.addStoryline(result, undefined, message => {
+        this.storylineService.addStoryline(result.name, result.colorIndex, undefined, message => {
           this.snackBar.open(message, this.translate.instant('common.close'), { duration: 3000 });
         });
       }

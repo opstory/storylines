@@ -196,7 +196,8 @@ export class TimelinePanelComponent implements OnInit, OnDestroy {
         if (result) {
           // Create storyline and when created, add cards to it
           this.storylineService.addStoryline(
-            result,
+            result.name,
+            result.colorIndex,
             (created: any) => {
               if (cardIds.length === 0) return;
               this.storylineService.addCardsToStoryline(created._id, cardIds, this.cardsService);

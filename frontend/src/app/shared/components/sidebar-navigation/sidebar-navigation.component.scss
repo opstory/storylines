@@ -102,23 +102,6 @@
         }
       }
     }
-
-    .admin {
-      color: #4caf50;
-
-      &:hover:not(.active) {
-        color: #4caf50 !important;
-      }
-
-      &.active {
-        color: #4caf50;
-        font-weight: 500;
-
-        .section-icon {
-          color: #4caf50;
-        }
-      }
-    }
   }
 }
 

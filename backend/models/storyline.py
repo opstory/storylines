@@ -14,6 +14,7 @@ class StorylineBase(BaseModel):
 
 class StorylineCreation(BaseModel):
     name: str
+    color_index: Optional[int] = None
 
 
 class StorylineUpdate(BaseModel):

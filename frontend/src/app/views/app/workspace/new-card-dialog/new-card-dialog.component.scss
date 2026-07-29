@@ -17,4 +17,29 @@ input {
   mat-chip-row {
     margin: 2px;
   }
+
+  .deadline-row {
+    display: flex;
+    gap: 8px;
+
+    .deadline-date-field {
+      flex: 2 1 0;
+    }
+
+    .deadline-time-field {
+      flex: 1 1 0;
+    }
+  }
+
+  .type-selector {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+
+    .type-label {
+      font-size: 0.85rem;
+      color: var(--content-secondary);
+    }
+  }
 }

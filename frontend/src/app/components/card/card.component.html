@@ -35,6 +35,7 @@
     </div>
 
     <div class="spacer"></div>
+
     <!-- Sticky icon -->
     <rte-icon *ngIf="card.is_sticky" name="keep" appearance="filled" [size]="20"></rte-icon>
 
@@ -51,18 +52,49 @@
     ></rte-icon-button>
   </div>
 
+  <!-- Reminder display, pulsing while overdue and not acknowledged -->
+  <div
+    class="card-reminder"
+    *ngIf="card.hasActiveReminder()"
+    [class.overdue]="card.isReminderPast()"
+  >
+    <rte-icon name="notification" class="reminder icon" appearance="filled" [size]="16"></rte-icon>
+    <span class="reminder-text" *ngIf="!card.isReminderPast(); else reminderWasAt">
+      {{
+        (card.isReminderToday() ? 'reminders.reminderAt' : 'reminders.reminderOnAt')
+          | translate
+            : {
+                time: card.reminder_date | date: "HH'h'mm",
+                date: card.reminder_date | date: 'dd/MM/yy'
+              }
+      }}
+    </span>
+    <ng-template #reminderWasAt>
+      <span class="reminder-text">
+        {{
+          (card.isReminderToday() ? 'reminders.reminderWasAt' : 'reminders.reminderWasOnAt')
+            | translate
+              : {
+                  time: card.reminder_date | date: "HH'h'mm",
+                  date: card.reminder_date | date: 'dd/MM/yy'
+                }
+        }}
+      </span>
+    </ng-template>
+  </div>
+
   <!-- Card title, tags & badges-->
   <div class="card-body">
     <!-- Card title -->
     <div class="title">
-      <!-- Reminder display -->
-      <rte-icon
-        *ngIf="card.hasActiveReminder()"
-        name="notification"
-        class="reminder icon"
-        appearance="filled"
-        [size]="16"
-      ></rte-icon>
+      <!-- Todo status, clickable -->
+      <app-todo-status-toggle
+        *ngIf="card.isTodo()"
+        [status]="card.status"
+        (statusChange)="setStatus($event)"
+      />
+
+      <!-- Card title text -->
       <div class="text">
         {{ card.title }}
       </div>
@@ -70,28 +102,36 @@
 
     <div
       class="tags-and-badges status-badges"
-      *ngIf="card.status !== 'ongoing' || card.high_priority"
+      *ngIf="card.status !== 'ongoing' || card.high_priority || card.deadline"
     >
+      <!-- Deadline display -->
+      <app-deadline-badge
+        *ngIf="card.deadline"
+        [deadline]="card.deadline"
+        [overdue]="card.isPastDeadline()"
+      />
       <!-- Done display -->
-      <app-ongoing-badge *ngIf="card.status === 'done'" />
-      <!-- Obsolete display -->
-      <app-obsolete-badge *ngIf="card.status === 'obsolete'" />
+      <!-- <app-ongoing-badge *ngIf="card.status === 'done'" /> -->
+      <!-- Expired display -->
+      <!-- <app-expired-badge *ngIf="card.status === 'expired'" /> -->
       <!-- High priority display -->
       <app-high-priority-badge *ngIf="card.high_priority" />
     </div>
 
     <!-- Tags & Storyline badges on same row -->
-    <div class="tags-and-badges" *ngIf="card.tags.length || (cardStorylines$ | async)?.length">
-      <!-- Storyline badges -->
-      <div class="storyline-badges" *ngIf="cardStorylines$ | async as storylines">
-        <app-storyline-badge *ngFor="let storyline of storylines" [storyline]="storyline" />
-      </div>
+    <ng-container *ngIf="cardStorylines$ | async as storylines">
+      <div class="tags-and-badges" *ngIf="card.tags.length || storylines.length">
+        <!-- Storyline badges -->
+        <div class="storyline-badges" *ngIf="storylines.length">
+          <app-storyline-badge *ngFor="let storyline of storylines" [storyline]="storyline" />
+        </div>
 
-      <!-- Tags -->
-      <div class="tags" *ngIf="card.tags.length">
-        <app-tag-badge *ngFor="let tag of card.tags" [tag]="tag" />
+        <!-- Tags -->
+        <div class="tags" *ngIf="card.tags.length">
+          <app-tag-badge *ngFor="let tag of card.tags" [tag]="tag" />
+        </div>
       </div>
-    </div>
+    </ng-container>
   </div>
 </rte-card>
 
@@ -131,6 +171,30 @@
   (reminderCleared)="onReminderCleared()"
 >
 </app-reminder-menu>
+
+<!-- Deadline Menu (todo cards only) -->
+<ng-container *ngIf="card.isTodo()">
+  <app-deadline-menu
+    #deadlineMenu
+    [card]="card"
+    (deadlineSet)="onDeadlineSet($event)"
+    (deadlineCleared)="onDeadlineCleared()"
+  >
+  </app-deadline-menu>
+
+  <!-- Hidden trigger for deadline menu positioned at cursor -->
+  <div
+    #deadlineMenuTrigger="matMenuTrigger"
+    [matMenuTriggerFor]="deadlineMenu.menu"
+    class="deadline-menu-trigger"
+    [style.position]="'fixed'"
+    [style.left.px]="deadlineMenuPosition.x"
+    [style.top.px]="deadlineMenuPosition.y"
+    [style.width]="'1px'"
+    [style.height]="'1px'"
+    [style.visibility]="'hidden'"
+  ></div>
+</ng-container>
 
 <!-- Hidden trigger for reminder menu positioned at cursor -->
 <div

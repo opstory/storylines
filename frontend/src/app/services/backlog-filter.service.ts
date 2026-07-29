@@ -5,6 +5,7 @@ import {
   BacklogFilter,
   defaultBacklogFilter,
   DynamicCollectionFilters,
+  normalizeDynamicCollectionFilters,
 } from '../models/backlog-filter';
 
 @Injectable({
@@ -88,6 +89,10 @@ export class BacklogFilterService {
     if (filter.status.length > 0)
       filteredCards = filteredCards.filter(card => filter.status.includes(card.status));
 
+    // Filter by card type (info / todo)
+    if (filter.types.length > 0)
+      filteredCards = filteredCards.filter(card => filter.types.includes(card.type));
+
     // Filter by source
     if (filter.source.length > 0)
       filteredCards = filteredCards.filter(card => filter.source.includes(card.source.type));
@@ -105,6 +110,8 @@ export class BacklogFilterService {
     const sortedCards = [...cards];
 
     sortedCards.sort((a, b) => {
+      if (sortBy === 'deadline') return this.compareByDeadline(a, b, direction);
+
       let comparison = 0;
 
       switch (sortBy) {
@@ -126,30 +133,52 @@ export class BacklogFilterService {
     return sortedCards;
   }
 
-  // Checks whether a single card matches a dynamic collection's filters.
-  // Reuses filterCards so membership rules stay identical to the backlog filter behavior.
-  cardMatchesFilters(card: Card, filters: DynamicCollectionFilters): boolean {
-    const { titleContains, ...rest } = filters;
+  /**
+   * Orders cards by how urgent they are. Cards without a deadline (info cards,
+   * and todo cards nobody dated) always sink to the bottom, whichever direction
+   * is selected — only the dated cards get flipped.
+   */
+  private compareByDeadline(a: Card, b: Card, direction: 'asc' | 'desc'): number {
+    const aTime = a.deadline ? new Date(a.deadline).getTime() : null;
+    const bTime = b.deadline ? new Date(b.deadline).getTime() : null;
+
+    if (aTime === null || bTime === null) {
+      if (aTime === bTime) return 0;
+      return aTime === null ? 1 : -1;
+    }
+
+    const comparison = aTime - bTime;
+    return direction === 'desc' ? -comparison : comparison;
+  }
+
+  // Cards displayed by a dynamic collection: everything matching its filters, in the
+  // order the collection defines. Reuses filterCards so membership and ordering stay
+  // identical to the backlog filter behavior.
+  dynamicCollectionCards(cards: Card[], filters: DynamicCollectionFilters): Card[] {
+    const { titleContains, ...rest } = normalizeDynamicCollectionFilters(filters);
     const fullFilter: BacklogFilter = {
       ...defaultBacklogFilter,
       ...rest,
-      searchText: titleContains || '',
+      searchText: titleContains,
     };
-    return this.filterCards([card], fullFilter).length > 0;
+    return this.filterCards(cards, fullFilter);
   }
 
-  // Check if a dynamic collection's filters would match anything (i.e. at least one is set)
+  // Check if a dynamic collection's filters would match anything (i.e. at least one is
+  // set). Sorting is deliberately ignored: it orders the cards, it doesn't select them.
   hasActiveDynamicFilters(filters: DynamicCollectionFilters): boolean {
+    const normalized = normalizeDynamicCollectionFilters(filters);
     return !!(
-      (filters.titleContains || '').trim() ||
-      filters.tags.length > 0 ||
-      filters.status.length > 0 ||
-      filters.source.length > 0 ||
-      filters.user ||
-      filters.withReminder !== null ||
-      filters.isUnread !== null ||
-      filters.dateRange.start ||
-      filters.dateRange.end
+      normalized.titleContains.trim() ||
+      normalized.tags.length > 0 ||
+      normalized.status.length > 0 ||
+      normalized.types.length > 0 ||
+      normalized.source.length > 0 ||
+      normalized.user ||
+      normalized.withReminder !== null ||
+      normalized.isUnread !== null ||
+      normalized.dateRange.start ||
+      normalized.dateRange.end
     );
   }
 
@@ -165,6 +194,7 @@ export class BacklogFilterService {
       filter.isUnread !== null ||
       filter.user ||
       filter.status.length > 0 ||
+      filter.types.length > 0 ||
       filter.source.length > 0 ||
       filter.sortBy !== 'timestamp' ||
       filter.sortDirection !== 'desc'

@@ -65,6 +65,16 @@ import { CommonModule } from '@angular/common';
           <span class="shortcut-keys">[Escape]</span>
           <span class="shortcut-description">{{ 'helpDialog.clearGrouped' | translate }}</span>
         </div>
+        <mat-divider class="shortcut-divider"></mat-divider>
+        <b>{{ 'helpDialog.timeline' | translate }}</b>
+        <div class="shortcut-item">
+          <span class="shortcut-keys">{{ 'helpDialog.wheelShortcut' | translate }}</span>
+          <span class="shortcut-description">{{ 'helpDialog.timelineShift' | translate }}</span>
+        </div>
+        <div class="shortcut-item">
+          <span class="shortcut-keys">{{ 'helpDialog.shiftWheelShortcut' | translate }}</span>
+          <span class="shortcut-description">{{ 'helpDialog.timelineZoom' | translate }}</span>
+        </div>
       </div>
     </mat-dialog-content>
     <mat-dialog-actions align="end">

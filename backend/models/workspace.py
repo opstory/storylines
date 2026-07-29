@@ -3,7 +3,7 @@ from beanie import Document
 from pymongo import IndexModel
 from typing import List, Optional
 from models.storyline import StorylineResponse
-from models.collection import Collection
+from models.collection import Collection, default_collections
 from models.card import Card, CardResponse
 
 
@@ -30,12 +30,7 @@ class WorkspaceResponse(WorkspaceDisplay):  # Full details of a workspace
 class Workspace(Document):
     name: str
     organization_id: str
-    collections: List[Collection] = Field(
-        default_factory=lambda: [
-            Collection(_id="incident-default", name="Incidents"),
-            Collection(_id="todo-default", name="À faire"),
-        ]
-    )
+    collections: List[Collection] = Field(default_factory=default_collections)
     deleted_cards: List["Card"] = Field(default_factory=list)
 
     class Settings:
