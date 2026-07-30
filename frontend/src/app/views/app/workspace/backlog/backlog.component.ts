@@ -54,6 +54,9 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
   loading = true;
   panelCollapsed = false;
   hoverEnabled = false;
+  // Shown while dragging a card out of a storyline, so it can be dropped back to remove it
+  showRemoveFromStorylineDropZone$: Observable<boolean>;
+  isRemoveDropZoneActive = false;
   selectedCardId$: Observable<string | null>;
   isNavigationActive$: Observable<boolean>;
   private addCardDialogRef: MatDialogRef<NewCardDialogComponent> | null = null;
@@ -105,6 +108,13 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
     this.cardsService.loading$.subscribe(loading => {
       this.loading = loading;
     });
+
+    // Only show the "remove from storyline" drop zone while dragging a card
+    // that was picked up from a storyline
+    this.showRemoveFromStorylineDropZone$ = combineLatest([
+      this.dragStateService.isDragging$,
+      this.dragStateService.draggedCardSource$,
+    ]).pipe(map(([isDragging, source]) => isDragging && source?.type === 'storyline'));
   }
 
   ngAfterViewInit(): void {
@@ -281,6 +291,33 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
   toggleHoverEffect(): void {
     this.cardHoverService.toggleHoverEffect();
     this.hoverEnabled = this.cardHoverService.isHoverEnabled();
+  }
+
+  // "Remove from storyline" drop zone, shown while dragging a card out of a storyline
+  onStorylineDropZoneDragOver(event: DragEvent): void {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+  }
+
+  onStorylineDropZoneDragEnter(event: DragEvent): void {
+    event.preventDefault();
+    this.isRemoveDropZoneActive = true;
+  }
+
+  onStorylineDropZoneDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    this.isRemoveDropZoneActive = false;
+  }
+
+  onStorylineDropZoneDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.isRemoveDropZoneActive = false;
+
+    const card = this.dragStateService.getDraggedCard();
+    const source = this.dragStateService.getDraggedCardSource();
+    if (card && source?.type === 'storyline') {
+      this.storylineService.removeCardFromStoryline(source.id, card._id);
+    }
   }
 
   private scrollToSelectedCard(cardId: string): void {

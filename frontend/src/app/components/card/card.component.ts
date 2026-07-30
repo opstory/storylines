@@ -18,7 +18,7 @@ import { map, take } from 'rxjs/operators';
 import { CardsService } from '../../services/cards.service';
 import { AttachmentService, Attachment } from '../../services/attachment.service';
 import { AttachmentViewerDialogComponent } from '../attachment-viewer-dialog/attachment-viewer-dialog.component';
-import { DragStateService } from '../../services/drag-state.service';
+import { DragStateService, DragSource } from '../../services/drag-state.service';
 import { Card, CardStatus, CardType } from '../../models/card';
 import { Storyline } from '../../models/storyline';
 import { Collection } from '../../models/organizations';
@@ -80,6 +80,7 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit, OnChange
   @Input() public discreteIfPlaced: boolean = false;
   @Input() public isBacklogCard: boolean = false;
   @Input() public noMargin: boolean = false;
+  @Input() public sourceStorylineId: string | null = null;
   public isHovered: boolean = false;
   public featuredAttachment: Attachment | null = null;
   public featuredThumbnailUrl: string | null = null;
@@ -259,7 +260,8 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit, OnChange
     this.attachmentService.getAttachment(attachmentId).subscribe({
       next: attachment => {
         this.featuredAttachment = attachment;
-        if (attachment.is_image && attachment.has_thumbnail) this.loadFeaturedThumbnail(attachment.id);
+        if (attachment.is_image && attachment.has_thumbnail)
+          this.loadFeaturedThumbnail(attachment.id);
       },
       error: () => (this.featuredAttachment = null),
     });
@@ -325,8 +327,13 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit, OnChange
 
     event.dataTransfer.effectAllowed = 'move';
 
-    // Use the drag state service to manage global state
-    this.dragStateService.startDragging(this.card);
+    // Use the drag state service to manage global state. Only track a source
+    // for single-card drags, not grouped selections.
+    const source: DragSource | null =
+      groupedCardIds.length === 0 && this.sourceStorylineId
+        ? { type: 'storyline', id: this.sourceStorylineId }
+        : null;
+    this.dragStateService.startDragging(this.card, source);
 
     // Create custom drag ghost with card count if multiple cards are grouped
     let cardCount = groupedCardIds.length;
