@@ -79,11 +79,15 @@ export class OrganizationStoreService {
     return firstValueFrom(this.http.get<Organization[]>(`${apiUrl}/userOrganizations`));
   }
 
-  async switchActiveOrganization(organizationId: string): Promise<void> {
+  async switchActiveOrganization(organization: Organization): Promise<void> {
     const apiUrl = environment.apiBaseUrl;
     await firstValueFrom(
-      this.http.patch(`${apiUrl}/auth/me/active-organization`, { organization_id: organizationId })
+      this.http.patch(`${apiUrl}/auth/me/active-organization`, { organization_id: organization._id })
     );
-    window.location.reload();
+    // Update the cache directly (rather than a forced refetch) so callers see
+    // the new active organization immediately, with no round trip or race
+    // against the promise-once-resolved pattern used by getUserOrganizationId.
+    this.userOrganization = organization;
+    this.userOrganizationLoaded = true;
   }
 }

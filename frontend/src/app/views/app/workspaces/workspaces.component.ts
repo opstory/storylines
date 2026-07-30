@@ -3,7 +3,7 @@ import { SharedMaterialModule } from '../../../shared/shared-material.module';
 import { ApiService } from '../../../services/api.service';
 import { OrganizationStoreService } from '../../../services/organization-store.service';
 import { AuthService } from '../../../services/auth.service';
-import { Workspace } from '../../../models/organizations';
+import { Organization, Workspace } from '../../../models/organizations';
 import { ErrorMessageComponent } from '../../../components/error-message/error-message.component';
 import { CounterComponent } from '../../../components/counter/counter.component';
 import { Router, ActivatedRoute } from '@angular/router';
@@ -19,6 +19,7 @@ export class WorkspacesComponent {
   displayedColumns: string[] = ['name'];
 
   workspaces: Workspace[] = [];
+  organizations: Organization[] = [];
   userOrganizationId: string | null = null;
   userOrganizationName: string | null = null;
   userPreferredWorkspaceId: string | null = null;
@@ -42,6 +43,9 @@ export class WorkspacesComponent {
   }
 
   loadOrganization() {
+    this.organizationStore.getUserOrganizations().then((organizations: Organization[]) => {
+      this.organizations = organizations;
+    });
     this.organizationStore.getUserOrganizationId(true).then((organizationId: string | null) => {
       if (!organizationId) {
         this.noOrganizationAssigned = true;
@@ -64,6 +68,17 @@ export class WorkspacesComponent {
       .finally(() => {
         if (!this.noOrganizationAssigned && !this.preferredWorkspaceNotFound) this.loading = false;
       });
+  }
+
+  selectOrganization(organization: Organization) {
+    if (organization._id === this.userOrganizationId) return;
+
+    this.organizationStore.switchActiveOrganization(organization).then(() => {
+      this.userOrganizationId = organization._id;
+      this.userOrganizationName = organization.name;
+      this.preferredWorkspaceNotFound = false;
+      this.getWorkspaces();
+    });
   }
 
   refreshOrganization() {

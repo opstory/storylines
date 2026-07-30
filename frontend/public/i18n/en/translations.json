@@ -490,11 +490,7 @@
       "languageOptions": {
         "en": "English",
         "fr": "French"
-      },
-      "organizationTitle": "Organization",
-      "organizationDescription": "Choose which organization you are currently working in.",
-      "organizationSelectLabel": "Choose an organization",
-      "organizationUpdateError": "Failed to switch organization."
+      }
     },
     "apiKeys": {
       "title": "API keys",

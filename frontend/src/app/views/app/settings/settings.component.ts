@@ -8,7 +8,7 @@ import { AdminService } from '../../../services/admin.service';
 import { ActivatedRoute } from '@angular/router';
 import { UserInfo } from '../../../models/user';
 import { NotificationSettings } from '../../../models/notification';
-import { Organization, Workspace } from '../../../models/organizations';
+import { Workspace } from '../../../models/organizations';
 import { CommonModule } from '@angular/common';
 import {
   MAT_DIALOG_DATA,
@@ -66,8 +66,6 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   // Profile
   userInfo: UserInfo | null = null;
-  userOrganizations: Organization[] = [];
-  activeOrganizationId: string | null = null;
 
   // API Keys
   apiKeys: ApiKey[] | null = null;
@@ -150,7 +148,6 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
     this.loadApiKeys();
     this.loadWorkspaces();
-    this.loadUserOrganizations();
 
     // Get current user info to check for self-admin removal
     try {
@@ -272,23 +269,6 @@ export class SettingsComponent implements OnInit, OnDestroy {
           this.isLoadingWorkspaces = false;
         },
       });
-    });
-  }
-
-  loadUserOrganizations(): void {
-    this.organizationStore.getUserOrganizations().then(organizations => {
-      this.userOrganizations = organizations;
-    });
-    this.organizationStore.getUserOrganizationId().then(orgId => {
-      this.activeOrganizationId = orgId;
-    });
-  }
-
-  switchActiveOrganization(organizationId: string | null): void {
-    if (!organizationId) return;
-    this.organizationStore.switchActiveOrganization(organizationId).catch(error => {
-      console.error('Error switching organization:', error);
-      this.openTranslatedSnackBar('settings.profile.organizationUpdateError');
     });
   }
 

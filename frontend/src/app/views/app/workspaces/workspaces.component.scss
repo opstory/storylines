@@ -4,6 +4,21 @@
   align-items: center;
 }
 
+.organization-switcher {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+
+  &.clickable {
+    cursor: pointer;
+    border-radius: 4px;
+
+    &:hover {
+      color: var(--mat-sys-primary);
+    }
+  }
+}
+
 .workspaceContainer {
   width: 100%;
   max-width: 800px;
