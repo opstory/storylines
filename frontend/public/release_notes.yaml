@@ -1,3 +1,17 @@
+1.38.0:
+  date: '2026-07-30'
+  features:
+    - title: 'Vignettes de cartes'
+      description: 'Les pièces jointes des cartes sont maintenant affichées sous forme de vignettes dans les cartes. La pièce jointe affichée peut être changée via le menu contextuel des pièces jointes.'
+    - title: 'Les users peuvent maintenant appartenir à plusieurs organisations'
+      description: 'Les administrateurs peuvent maintenant assigner plusieurs organisations à un utilisateur et les utilisateurs peuvent basculer entre elles.'
+  improvements:
+    - title: "Les cartes peuvent être enlevées d'une storyline avec le drag and drop vers le backlog"
+    - title: 'CTRL+F met le focus sur la bar de de recherche des cartes'
+  fix:
+    - title: 'Problème de cache résolu'
+      description: "L'application devrait s'afficher correctement après une mise à jour sans nécessiter de rechargement forcé du navigateur."
+    - title: 'Copier du texte devrait fonctionner de nouveau'
 1.37.0:
   date: '2026-07-28'
   features:

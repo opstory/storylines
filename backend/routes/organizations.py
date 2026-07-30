@@ -18,7 +18,6 @@ async def api_get_user_organization(
 ):
     """
     Get user's currently active organization (display only).
-    Supports both Bearer token and API key authentication.
     """
 
     if not user_info.active_organization_id:
@@ -38,7 +37,6 @@ async def api_get_user_organizations(
 ):
     """
     Get every organization the caller belongs to.
-    Supports both Bearer token and API key authentication.
     """
 
     organizations = [
