@@ -1,5 +1,5 @@
-from fastapi import APIRouter, Depends
-from models.user import UserInfo as UserInfoModel
+from fastapi import APIRouter, Depends, HTTPException
+from models.user import UserInfo as UserInfoModel, UpdateActiveOrganization
 from utils.auth import verify_token
 from utils.dual_auth import verify_dual_auth
 from utils.logging_config import get_logger
@@ -56,8 +56,38 @@ async def update_user_preferences(
         id=user.user_id,
         email=current_user.email,
         is_admin=user.is_admin,
-        organization_id=user.organization_id,
+        organization_ids=user.organization_ids,
+        active_organization_id=user.active_organization_id,
         snooze_duration=user.snooze_duration,
         preferred_workspace=user.preferred_workspace,
     )
     return updated_user_info
+
+
+@router.patch("/auth/me/active-organization", response_model=UserInfoModel, tags=["Auth"])
+async def update_active_organization(
+    update: UpdateActiveOrganization,
+    current_user: UserInfoModel = Depends(verify_token),
+):
+    """Switch the caller's currently active organization to one they belong to"""
+    from models.user import User
+
+    user = await User.find_one(User.user_id == current_user.id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    if update.organization_id not in user.organization_ids:
+        raise HTTPException(status_code=403, detail="You are not a member of this organization")
+
+    user.active_organization_id = update.organization_id
+    await user.save()
+
+    return UserInfoModel(
+        id=user.user_id,
+        email=current_user.email,
+        is_admin=user.is_admin,
+        organization_ids=user.organization_ids,
+        active_organization_id=user.active_organization_id,
+        snooze_duration=user.snooze_duration,
+        preferred_workspace=user.preferred_workspace,
+    )

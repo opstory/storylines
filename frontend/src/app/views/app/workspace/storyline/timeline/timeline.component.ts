@@ -247,9 +247,11 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   getToTimeLabel(): string {
-    const time = this.formatTimeLabel(this.toDate);
-    const date = this.formatShortDateLabel(this.toDate);
-    return `${date} ${time}`;
+    // If same day, show only time, else show date and time
+    if (this.fromDate.toDateString() === this.toDate.toDateString()) {
+      return `${this.formatShortDateLabel(this.toDate)} ${this.formatTimeLabel(this.toDate)}`;
+    }
+    return this.formatShortDateLabel(this.toDate);
   }
 
   getCurrentTimeLabel(): string {

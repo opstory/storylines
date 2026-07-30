@@ -106,7 +106,8 @@
     "disableHover": "Disable card hover highlighting",
     "enableHover": "Enable card hover highlighting",
     "restoreDeleted": "Restore deleted cards",
-    "empty": "No cards found for the current filters."
+    "empty": "No cards found for the current filters.",
+    "removeFromStoryline": "Remove from storyline"
   },
   "deletedCards": {
     "title": "Deleted cards",
@@ -394,7 +395,8 @@
       "collectionUpdated": "Collection updated successfully.",
       "collectionCreatedAssigned": "Collection \"{{name}}\" created and assigned successfully.",
       "storylinesUpdated": "Storylines updated successfully.",
-      "tabTitle": "Title",
+      "tabTitle": "Content",
+      "tabAttachment": "Attachment",
       "tabNer": "NER",
       "ner": {
         "labels": {
@@ -570,6 +572,9 @@
     "uploadInProgress": "Uploading file... {{progress}}%",
     "addedOn": "Added on {{date}}",
     "openAttachment": "Open attachment",
+    "setAsFeatured": "Set as featured attachment",
+    "setFeaturedSuccess": "Featured attachment updated.",
+    "featuredBadge": "Featured attachment",
     "download": "Download",
     "delete": "Delete",
     "loadError": "Failed to load attachments.",

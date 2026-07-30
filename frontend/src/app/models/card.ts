@@ -62,6 +62,7 @@ export class Card extends CardCreation {
   override tags: string[] = [];
   is_unread: boolean = true;
   is_sticky: boolean = false;
+  featured_attachment_id: string | null = null;
   override type: CardType = 'info';
   override deadline: Date | null = null;
   source: CardSource;
@@ -103,6 +104,7 @@ export class Card extends CardCreation {
     this.status = cardData.status ?? 'ongoing';
     this.is_unread = cardData.is_unread ?? false;
     this.is_sticky = cardData.is_sticky ?? false;
+    this.featured_attachment_id = cardData.featured_attachment_id ?? null;
     this.type = cardData.type ?? 'info';
     this.deadline = cardData.deadline ? new Date(cardData.deadline) : null;
     this.source = cardData.source || { type: 'manual', metadata: {} };

@@ -1,5 +1,4 @@
 from fastapi import APIRouter, Depends
-from utils.auth import UserInfo, verify_token
 from utils.dual_auth import verify_dual_auth, get_organization_id_for_user
 from models.user import DualAuthUserInfo
 from services.database_service import StorylineService
@@ -16,16 +15,17 @@ router = APIRouter()
 @router.post(
     "/organizations/{organization_id}/workspaces/{workspace_id}/storylines",
     response_model=StorylineResponse,
-    tags=["Storylines"],
+    tags=["Storylines", "API Key Access"],
 )
 async def create_storyline(
     organization_id: str,
     workspace_id: str,
     storyline_data: StorylineCreation,
-    user_info: UserInfo = Depends(verify_token),
+    user_info: DualAuthUserInfo = Depends(verify_dual_auth),
 ):
     """Create a new storyline in a workspace."""
-    return await StorylineService.create_storyline(storyline_data, workspace_id, organization_id)
+    validated_org_id = await get_organization_id_for_user(user_info, organization_id)
+    return await StorylineService.create_storyline(storyline_data, workspace_id, validated_org_id)
 
 
 @router.put(
@@ -49,14 +49,15 @@ async def update_storyline(
 
 @router.delete(
     "/organizations/{organization_id}/workspaces/{workspace_id}/storylines/{storyline_id}",  # noqa: E501
-    tags=["Storylines"],
+    tags=["Storylines", "API Key Access"],
 )
 async def delete_storyline(
     organization_id: str,
     workspace_id: str,
     storyline_id: str,
-    user_info: UserInfo = Depends(verify_token),
+    user_info: DualAuthUserInfo = Depends(verify_dual_auth),
 ):
     """Delete a storyline."""
-    await StorylineService.delete_storyline(storyline_id, workspace_id, organization_id)
+    validated_org_id = await get_organization_id_for_user(user_info, organization_id)
+    await StorylineService.delete_storyline(storyline_id, workspace_id, validated_org_id)
     return {"message": "Storyline deleted successfully"}

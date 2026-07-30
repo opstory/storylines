@@ -52,11 +52,11 @@ export class AdminService {
     return this.http.patch<UserProfile>(`${this.apiUrl}/admin/users/${userId}/admin`, updateData);
   }
 
-  assignUserToOrganization(userId: string, organizationId: string | null): Observable<UserProfile> {
-    const assignData = { organization_id: organizationId };
+  updateUserOrganizations(userId: string, organizationIds: string[]): Observable<UserProfile> {
+    const updateData = { organization_ids: organizationIds };
     return this.http.patch<UserProfile>(
-      `${this.apiUrl}/admin/users/${userId}/organization`,
-      assignData
+      `${this.apiUrl}/admin/users/${userId}/organizations`,
+      updateData
     );
   }
 

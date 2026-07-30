@@ -9,6 +9,7 @@ from bson import ObjectId
 from fastapi import HTTPException
 from pydantic import ValidationError
 from models.card import Card, CardCreation, CardSource, CardUpdate
+from models.attachment import Attachment
 from models.organization import Organization, OrganizationDisplay
 from models.collection import Collection, CollectionUpdate
 from models.workspace import (
@@ -31,9 +32,12 @@ from models.completed_passing import (
     CompletedPassingResponse,
     CompletedPassingCreation,
 )
-from utils.hashing import hash_key
+from utils.hashing import hash_key, verify_hash
 from utils.websocket_manager import websocket_manager
 from utils.config import get_config
+from utils.logging_config import get_logger
+
+logger = get_logger(__name__)
 
 
 class OrganizationService:
@@ -92,7 +96,7 @@ class OrganizationService:
         # Make sure to check both workspace ID and organization ID
         workspace = await Workspace.get(workspace_id)
 
-        if not workspace:
+        if not workspace or workspace.organization_id != organization_id:
             raise HTTPException(status_code=404, detail="Workspace not found")
         return workspace
 
@@ -463,6 +467,15 @@ class CardService:
                 new_values["position"] = card_data.position
                 # Do not save audit for position changes
 
+        # Validate featured_attachment_id if being updated: must belong to this card
+        if "featured_attachment_id" in update_fields and card_data.featured_attachment_id is not None:
+            featured_attachment = await Attachment.get(card_data.featured_attachment_id)
+            if not featured_attachment or featured_attachment.card_id != card_id:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Attachment does not belong to this card",
+                )
+
         # Validate collection_id if being updated
         if "collection_id" in update_fields and card_data.collection_id is not None:
             workspace = await OrganizationService.get_workspace_by_id(card.organization_id, card.workspace_id)
@@ -528,6 +541,9 @@ class CardService:
             card.is_unread = False
         if "is_sticky" in update_fields and card_data.is_sticky is not None:
             card.is_sticky = card_data.is_sticky
+        # No `is not None` guard: sending an explicit null clears the featured attachment
+        if "featured_attachment_id" in update_fields:
+            card.featured_attachment_id = card_data.featured_attachment_id
 
         await card.save()
 
@@ -913,10 +929,10 @@ class UserService:
         # Ensure user exists
         user = await UserService.get_or_create_user_by_id(user_id)
 
-        # Generate a random secret
-        raw_key = secrets.token_hex(16)
-        # Hash the key before storing
-        hashed_key = hash_key(raw_key)
+        # Generate a random secret. Only its hash is stored - the secret
+        # itself is returned once so it can be embedded in the token.
+        raw_secret = secrets.token_urlsafe(32)
+        hashed_key = hash_key(raw_secret)
 
         # Create the API key object
         api_key = ApiKey(
@@ -933,8 +949,8 @@ class UserService:
         user.updated_at = paris_now()
         await user.save()
 
-        # Return both the raw key (to be shown to user once) and the stored key object
-        return raw_key, api_key
+        # Return both the raw secret (to be shown to user once) and the stored key object
+        return raw_secret, api_key
 
     @staticmethod
     async def get_api_keys(user_id: str) -> List[ApiKey]:
@@ -966,32 +982,32 @@ class UserService:
 
     @staticmethod
     async def get_user_by_api_key(token: str) -> Optional[tuple[User, ApiKey]]:
-        """Find a user by API key with O(1) lookup"""
+        """Find a user by API key: O(1) lookup by the embedded key id, then verify the secret"""
         from utils.api_keys import parse_structured_token
 
-        # Try to parse structured token for O(1) lookup
         parsed = parse_structured_token(token)
-        if parsed:
-            user_id, key_id = parsed
-            try:
-                user = await User.find_one(User.user_id == user_id)
-                if user:
-                    api_key = next((key for key in user.api_keys if key.id == key_id), None)
-                    if api_key:
-                        # For structured tokens, we trust the token parsing
-                        # since it validates the structure and user/key IDs
-                        return user, api_key
-            except Exception as e:
-                print(f"Exception during O(1) lookup: {e}")
+        if not parsed:
+            return None
 
-        # # Fallback for legacy tokens - scan all users (slow)
-        # users = await User.find(User.api_keys != []).to_list()
-        # for user in users:
-        #     for api_key in user.api_keys:
-        #         if verify_hash(token, api_key.hashed_key):
-        #             return user, api_key
+        user_id, key_id, secret = parsed
+        try:
+            user = await User.find_one(User.user_id == user_id)
+            if not user:
+                return None
 
-        return None
+            api_key = next((key for key in user.api_keys if key.id == key_id), None)
+            if not api_key:
+                return None
+
+            # The embedded user/key ids only locate the key in O(1); the
+            # secret against its bcrypt hash is what actually authenticates.
+            if not verify_hash(secret, api_key.hashed_key):
+                return None
+
+            return user, api_key
+        except Exception as e:
+            logger.error(f"Exception during API key lookup: {e}")
+            return None
 
 
 class StorylineService:

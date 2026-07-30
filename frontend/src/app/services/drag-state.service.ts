@@ -1,7 +1,18 @@
 import { Injectable, Injector } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { Card } from '../models/card';
 import { KeyboardNavigationService } from './keyboard-navigation.service';
+
+// Where a dragged card was picked up from, if anywhere in particular. Lets a drop
+// target (e.g. the backlog) react based on what kind of place the card came from,
+// without the drag state service needing to know about every possible source.
+export type DragSourceType = 'storyline';
+
+export interface DragSource {
+  type: DragSourceType;
+  id: string;
+}
 
 @Injectable({
   providedIn: 'root',
@@ -9,17 +20,25 @@ import { KeyboardNavigationService } from './keyboard-navigation.service';
 export class DragStateService {
   private isDraggingSubject = new BehaviorSubject<boolean>(false);
   private draggedCardSubject = new BehaviorSubject<Card | null>(null);
-  private groupedCardsSubject = new BehaviorSubject<Set<string>>(new Set());
+  // Sources of the cards currently being dragged, keyed by card id. A card is
+  // absent from the map if it has no particular source (e.g. dragged straight
+  // from the backlog), which lets a group mix cards from different sources.
+  private draggedCardSourcesSubject = new BehaviorSubject<Map<string, DragSource>>(new Map());
+  // Selection group, keyed by card id, each paired with the source it was selected
+  // from (if any) so a mixed-origin group can later be dragged as a whole.
+  private groupedCardsSubject = new BehaviorSubject<Map<string, DragSource | null>>(new Map());
 
   public isDragging$ = this.isDraggingSubject.asObservable();
   public draggedCard$ = this.draggedCardSubject.asObservable();
-  public groupedCards$ = this.groupedCardsSubject.asObservable();
+  public draggedCardSources$ = this.draggedCardSourcesSubject.asObservable();
+  public groupedCards$ = this.groupedCardsSubject.pipe(map(group => new Set(group.keys())));
 
   constructor(private injector: Injector) {}
 
   // Dragging state management methods
-  startDragging(card: Card): void {
+  startDragging(card: Card, sources: Map<string, DragSource> = new Map()): void {
     this.draggedCardSubject.next(card);
+    this.draggedCardSourcesSubject.next(sources);
     this.isDraggingSubject.next(true);
 
     requestAnimationFrame(() => {
@@ -30,29 +49,38 @@ export class DragStateService {
   stopDragging(): void {
     this.isDraggingSubject.next(false);
     this.draggedCardSubject.next(null);
+    this.draggedCardSourcesSubject.next(new Map());
 
     requestAnimationFrame(() => {
       document.body.classList.remove('dragging');
     });
   }
 
+  getDraggedCard(): Card | null {
+    return this.draggedCardSubject.value;
+  }
+
+  getDraggedCardSources(): Map<string, DragSource> {
+    return this.draggedCardSourcesSubject.value;
+  }
+
   // Group cards management methods
-  toggleGroupMembership(cardId: string): void {
-    const currentGroup = new Set(this.groupedCardsSubject.value);
+  toggleGroupMembership(cardId: string, source: DragSource | null = null): void {
+    const currentGroup = new Map(this.groupedCardsSubject.value);
     if (currentGroup.has(cardId)) currentGroup.delete(cardId);
-    else currentGroup.add(cardId);
+    else currentGroup.set(cardId, source);
     this.groupedCardsSubject.next(currentGroup);
     this.injector.get(KeyboardNavigationService).clearSelection();
   }
 
-  addToGroup(cardId: string): void {
-    const currentGroup = new Set(this.groupedCardsSubject.value);
-    currentGroup.add(cardId);
+  addToGroup(cardId: string, source: DragSource | null = null): void {
+    const currentGroup = new Map(this.groupedCardsSubject.value);
+    currentGroup.set(cardId, source);
     this.groupedCardsSubject.next(currentGroup);
   }
 
   removeFromGroup(cardId: string): void {
-    const currentGroup = new Set(this.groupedCardsSubject.value);
+    const currentGroup = new Map(this.groupedCardsSubject.value);
     currentGroup.delete(cardId);
     this.groupedCardsSubject.next(currentGroup);
   }
@@ -62,10 +90,14 @@ export class DragStateService {
   }
 
   getGroupedCardIds(): string[] {
-    return Array.from(this.groupedCardsSubject.value);
+    return Array.from(this.groupedCardsSubject.value.keys());
+  }
+
+  getGroupedCardSource(cardId: string): DragSource | null {
+    return this.groupedCardsSubject.value.get(cardId) ?? null;
   }
 
   clearGroup(): void {
-    this.groupedCardsSubject.next(new Set());
+    this.groupedCardsSubject.next(new Map());
   }
 }

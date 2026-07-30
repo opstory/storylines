@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from utils.auth import verify_token, UserInfo
 from utils.api_keys import ApiKeyCreation, create_api_key_async
 from models.user import ApiKeyToSend
@@ -42,6 +42,9 @@ async def api_create_api_key(
     api_key_data: ApiKeyCreation,
     userInfo: UserInfo = Depends(verify_token),
 ) -> str:
+    if api_key_data.organization_id not in userInfo.organization_ids:
+        raise HTTPException(status_code=403, detail="You are not a member of this organization")
+
     # Generate a structured token
     structured_token = await create_api_key_async(api_key_data, userInfo.id)
     return structured_token

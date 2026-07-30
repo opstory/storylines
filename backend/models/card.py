@@ -32,6 +32,7 @@ class CardBase(BaseModel):
     source: CardSource = Field(default_factory=lambda: CardSource(type="manual", metadata={}))
     is_unread: bool = True
     is_sticky: bool = False
+    featured_attachment_id: Optional[str] = None
 
     # Todo cards:
     deadline: Optional[datetime] = None
@@ -65,6 +66,7 @@ class CardUpdate(BaseModel):  # Used for partial updates
     source: Optional[CardSource] = None
     status: Optional[CardStatus] = None
     deadline: Optional[datetime] = None
+    featured_attachment_id: Optional[str] = None
 
 
 class CardReorderRequest(BaseModel):  # Used for reordering cards
@@ -130,6 +132,7 @@ class Card(Document, CardBase):  # Document for MongoDB
             deleted_at=convert_utc_to_paris_iso(self.deleted_at),
             deleted_by=self.deleted_by,
             source=self.source,
+            featured_attachment_id=self.featured_attachment_id,
         )
 
 
@@ -158,3 +161,4 @@ class CardResponse(BaseModel):  # Used for API responses
     deleted_by: Optional[str] = None
     position: int = 0
     source: CardSource = Field(default_factory=lambda: CardSource(type="manual", metadata={}))
+    featured_attachment_id: Optional[str] = None

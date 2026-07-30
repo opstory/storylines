@@ -91,11 +91,59 @@
       }
     }
 
+    .featured-attachment {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 8px;
+      padding: 4px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+
+      &:hover {
+        background-color: var(--mat-sys-surface-container-low);
+      }
+
+      .featured-attachment-thumbnail {
+        flex-shrink: 0;
+        width: 250px;
+        height: 180px;
+        border-radius: 6px;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: var(--mat-sys-surface-container-low);
+
+        img {
+          width: 100%;
+          height: 100%;
+          object-fit: contain;
+        }
+      }
+
+      .featured-attachment-icon {
+        flex-shrink: 0;
+        color: var(--mat-sys-primary);
+      }
+
+      .featured-attachment-name {
+        font-size: 0.8rem;
+        color: var(--mat-sys-on-surface-variant);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
+
     // Tags and storyline badges on same row
     .tags-and-badges {
       display: flex;
       align-items: center;
       flex-wrap: wrap;
+      gap: 8px;
       margin-top: 16px;
 
       &.status-badges {

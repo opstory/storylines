@@ -106,7 +106,8 @@
     "disableHover": "Désactiver la mise en valeur des cartes au survol",
     "enableHover": "Activer la mise en valeur des cartes au survol",
     "restoreDeleted": "Restaurer les cartes supprimées",
-    "empty": "Aucune carte trouvée pour les filtres appliqués."
+    "empty": "Aucune carte trouvée pour les filtres appliqués.",
+    "removeFromStoryline": "Retirer de la storyline"
   },
   "deletedCards": {
     "title": "Cartes supprimées",
@@ -394,7 +395,8 @@
       "collectionUpdated": "Collection mise à jour avec succès.",
       "collectionCreatedAssigned": "Collection \"{{name}}\" créée et assignée avec succès.",
       "storylinesUpdated": "Storylines mises à jour avec succès.",
-      "tabTitle": "Titre",
+      "tabTitle": "Content",
+      "tabAttachment": "Pièce jointe",
       "tabNer": "NER",
       "ner": {
         "labels": {
@@ -570,6 +572,9 @@
     "uploadInProgress": "Ajout du fichier en cours... {{progress}}%",
     "addedOn": "Ajoutée le {{date}}",
     "openAttachment": "Ouvrir la pièce jointe",
+    "setAsFeatured": "Définir comme pièce jointe principale",
+    "setFeaturedSuccess": "Pièce jointe principale mise à jour.",
+    "featuredBadge": "Pièce jointe principale",
     "download": "Télécharger",
     "delete": "Supprimer",
     "loadError": "Échec du chargement des pièces jointes.",

@@ -1,10 +1,12 @@
 import json
 import base64
-import secrets
 from pydantic import Field
 from services.database_service import UserService
 from models.user import ApiKey as ApiKeyModel, ApiKeyBase
+from utils.logging_config import get_logger
 import asyncio
+
+logger = get_logger(__name__)
 
 
 class ApiKeyCreation(ApiKeyBase):
@@ -15,66 +17,53 @@ class ApiKeyCreation(ApiKeyBase):
     )
 
 
-def generate_structured_token(user_id: str, api_key_id: str) -> str:
-    """Generate a structured token that allows O(1) user lookup"""
-    # Create token payload
-    payload = {
-        "user_id": user_id,
-        "key_id": api_key_id,
-        "random": secrets.token_hex(8),
-    }
+def generate_structured_token(user_id: str, api_key_id: str, secret: str) -> str:
+    """Generate a structured token: sk_<base64(user_id, key_id)>.<secret>
 
-    # Encode payload
-    payload_json = json.dumps(payload)
-    payload_b64 = base64.urlsafe_b64encode(payload_json.encode()).decode()
-
-    # Add random suffix for additional entropy
-    random_suffix = secrets.token_hex(4)
-
-    return f"sk_{payload_b64}_{random_suffix}"
+    The base64 part only carries what's needed for an O(1) lookup (which
+    user, which key) - it is NOT what authenticates the request. The secret
+    is the actual credential: it's checked against a bcrypt hash server-side
+    and is never stored anywhere in recoverable form.
+    """
+    payload = {"user_id": user_id, "key_id": api_key_id}
+    payload_b64 = base64.urlsafe_b64encode(json.dumps(payload).encode()).decode()
+    return f"sk_{payload_b64}.{secret}"
 
 
-def parse_structured_token(token: str) -> tuple[str, str] | None:
-    """Parse structured token to extract user_id and key_id"""
+def parse_structured_token(token: str) -> tuple[str, str, str] | None:
+    """Parse a structured token into (user_id, key_id, secret)"""
     try:
         if not token.startswith("sk_"):
             return None
 
-        # Remove prefix and suffix
-        parts = token[3:].rsplit("_", 1)
-        if len(parts) != 2:
+        payload_b64, sep, secret = token[3:].partition(".")
+        if not sep or not secret:
             return None
 
-        payload_b64 = parts[0]
-
-        # Decode payload
-        payload_json = base64.urlsafe_b64decode(payload_b64).decode()
-        payload = json.loads(payload_json)
-
-        return payload["user_id"], payload["key_id"]
+        payload = json.loads(base64.urlsafe_b64decode(payload_b64).decode())
+        return payload["user_id"], payload["key_id"], secret
     except Exception as e:
-        print(f"Error parsing token: {e}")
+        logger.warning(f"Error parsing API key token: {e}")
         return None
 
 
 async def create_api_key_async(api_key: ApiKeyCreation, user_id: str) -> str:
     """Async version of create_api_key that uses the database"""
-    raw_key, api_key_obj = await UserService.create_api_key(api_key, user_id)
-    # Generate the structured token instead of returning the raw key
-    structured_token = generate_structured_token(user_id, api_key_obj.id)
-    return structured_token
+    raw_secret, api_key_obj = await UserService.create_api_key(api_key, user_id)
+    # Embed the raw secret in the token; only its hash was persisted to the database
+    return generate_structured_token(user_id, api_key_obj.id, raw_secret)
 
 
-async def get_user_api_key_async(raw_key: str) -> ApiKeyModel | None:
+async def get_user_api_key_async(token: str) -> ApiKeyModel | None:
     """Get user API key from the database"""
-    result = await UserService.get_user_by_api_key(raw_key)
+    result = await UserService.get_user_by_api_key(token)
     if result:
         _, api_key = result
         return api_key
     return None
 
 
-def get_user_api_key(raw_key: str) -> ApiKeyModel | None:
+def get_user_api_key(token: str) -> ApiKeyModel | None:
     """Sync wrapper for the async function"""
     loop = asyncio.get_event_loop()
-    return loop.run_until_complete(get_user_api_key_async(raw_key))
+    return loop.run_until_complete(get_user_api_key_async(token))

@@ -16,13 +16,12 @@ import { BacklogComponent } from './backlog/backlog.component';
 import { WorkspaceHeaderComponent } from './workspace-header/workspace-header.component';
 import { TimelinePanelComponent } from './timeline-panel/timeline-panel.component';
 import { NewCardDialogComponent } from './new-card-dialog/new-card-dialog.component';
+import { generatePastedImageFilename } from '../../../utils/clipboard';
 import { CardsService } from '../../../services/cards.service';
 import { StorylineService } from '../../../services/storyline.service';
 import { WorkspacePanelsService } from '../../../services/resizable-panels.service';
 import { CardDetailDialogService } from '../../../services/card-detail-dialog.service';
 import { Card, CardCreation, CardCreationWithAttachments } from '../../../models/card';
-import { PendingAttachment } from '../../../components/attachment-manager/pending-attachment-manager.component';
-import { AttachmentService } from '../../../services/attachment.service';
 import { DEFAULT_WORKSPACE_PANEL_SETTINGS } from '../../../config/workspace-panels.config';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -89,7 +88,6 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     private sidenavService: SidenavService,
     private storylineService: StorylineService,
     private cardDetailDialogService: CardDetailDialogService,
-    private attachmentService: AttachmentService,
     private changingService: ChangingService,
     private notificationService: NotificationService,
     private keyboardShortcutService: KeyboardShortcutService,
@@ -347,14 +345,14 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   }
 
   // Card creation methods
-  openAddCardModal(content: string = ''): void {
+  openAddCardModal(content: string = '', initialFiles: File[] = []): void {
     if (this.addCardDialogRef && this.addCardDialogRef.getState() !== 2) {
       // Dialog is already open (state 2 = CLOSED)
       return;
     }
 
     this.addCardDialogRef = this.dialog.open(NewCardDialogComponent, {
-      data: { title: content },
+      data: { title: content, initialFiles },
       width: '500px',
     });
 
@@ -369,38 +367,7 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   }
 
   addCardWithAttachments(cardData: CardCreationWithAttachments): void {
-    const attachments = (cardData.attachments as PendingAttachment[]) || [];
-
-    // Create the basic card first using the existing service
-    const basicCard: CardCreation = {
-      title: cardData.title,
-      tags: cardData.tags,
-      type: cardData.type,
-      deadline: cardData.deadline,
-    };
-
-    // If there are no attachments, just create the card normally
-    if (attachments.length === 0) {
-      this.CardsService.addCard(basicCard);
-      return;
-    }
-
-    // For cards with attachments, use the callback version
-    this.CardsService.addCardWithCallback(basicCard, createdCard => {
-      // Upload each attachment
-      for (const attachment of attachments) {
-        this.attachmentService.uploadAttachment(createdCard._id, attachment.file).subscribe({
-          next: progress => {
-            if (progress.type === 'complete') {
-              console.log(`Attachment ${attachment.file.name} uploaded successfully`);
-            }
-          },
-          error: error => {
-            console.error(`Failed to upload ${attachment.file.name}:`, error);
-          },
-        });
-      }
-    });
+    this.CardsService.addCardWithAttachments(cardData);
   }
 
   handleCardCreation(cardData: { content?: string }): void {
@@ -409,9 +376,18 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
 
   @HostListener('paste', ['$event'])
   onPaste(event: ClipboardEvent) {
-    // Get clipboard content as text
     const clipboardData = event.clipboardData;
-    const pastedText = clipboardData?.getData('text');
+    if (!clipboardData) return;
+
+    // Pasting a file or image opens the card creation panel with it attached
+    const pastedFiles = this.extractPastedFiles(clipboardData);
+    if (pastedFiles.length > 0) {
+      this.openAddCardModal('', pastedFiles);
+      return;
+    }
+
+    // Get clipboard content as text
+    const pastedText = clipboardData.getData('text');
 
     if (pastedText === null || pastedText === undefined || pastedText.trim() === '') return;
 
@@ -425,6 +401,25 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
       data: { cards: parsedCards },
       width: '600px',
     });
+  }
+
+  private extractPastedFiles(clipboardData: DataTransfer): File[] {
+    const files: File[] = [];
+
+    for (const item of Array.from(clipboardData.items)) {
+      if (item.kind !== 'file') continue;
+      const file = item.getAsFile();
+      if (!file) continue;
+
+      // Clipboard images come with a generic/empty name, so give them a unique one
+      files.push(
+        file.type.startsWith('image/')
+          ? new File([file], generatePastedImageFilename(), { type: file.type })
+          : file
+      );
+    }
+
+    return files;
   }
 
   // Shortcuts

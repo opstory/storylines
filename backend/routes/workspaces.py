@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends
-from utils.auth import UserInfo, verify_token
+from utils.auth import UserInfo
 from utils.dual_auth import verify_dual_auth, verify_user_organization_access
 from utils.websocket_manager import websocket_manager
 from services.database_service import (
@@ -54,6 +54,9 @@ async def api_get_workspace_by_id(
     Returns workspace with all cards and storylines in a single response.
     If the user doesn't have a preferred workspace, sets this workspace as their preferred one.
     """
+    # Validate that the user has access to this organization
+    await verify_user_organization_access(user_info, organization_id)
+
     # Verify organization exists
     await OrganizationService.get_organization_by_id(organization_id)
 
@@ -113,6 +116,7 @@ async def api_create_workspace_collection(
     """
     Create a new collection in a workspace.
     """
+    await verify_user_organization_access(user_info, organization_id)
     return await OrganizationService.create_workspace_collection(
         organization_id, workspace_id, collection_data
     )
@@ -133,6 +137,7 @@ async def api_update_workspace_collection(
     """
     Update a collection in a workspace.
     """
+    await verify_user_organization_access(user_info, organization_id)
     updated_collection = await OrganizationService.update_workspace_collection(
         organization_id, workspace_id, collection_id, collection_data
     )
@@ -156,6 +161,7 @@ async def api_delete_workspace_collection(
     """
     Delete a collection from a workspace.
     """
+    await verify_user_organization_access(user_info, organization_id)
     await OrganizationService.delete_workspace_collection(organization_id, workspace_id, collection_id)
 
     # Send WebSocket notification for collection deletion
@@ -179,6 +185,7 @@ async def api_create_completed_passing(
     """
     Record a completed passing with all steps status.
     """
+    await verify_user_organization_access(user_info, organization_id)
     passing = await CompletedPassingService.create_completed_passing(
         organization_id,
         workspace_id,

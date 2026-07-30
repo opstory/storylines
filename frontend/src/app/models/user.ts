@@ -11,7 +11,8 @@ export interface UserProfile {
   id: string;
   user_id: string;
   email?: string;
-  organization_id?: string | null;
+  organization_ids: string[];
+  active_organization_id?: string | null;
   is_admin: boolean;
   created_at: string;
   last_connection?: string | null;

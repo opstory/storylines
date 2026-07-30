@@ -16,7 +16,7 @@ class WebSocketManager:
         await websocket.accept()
         self.active_connections[websocket] = user_info
         logger.info(
-            f"WebSocket connected: user={user_info.id} org={user_info.organization_id} "
+            f"WebSocket connected: user={user_info.id} orgs={user_info.organization_ids} "
             f"(active={len(self.active_connections)})"
         )
 
@@ -24,7 +24,7 @@ class WebSocketManager:
         user_info = self.active_connections.pop(websocket, None)
         if user_info:
             logger.info(
-                f"WebSocket disconnected: user={user_info.id} org={user_info.organization_id} "
+                f"WebSocket disconnected: user={user_info.id} orgs={user_info.organization_ids} "
                 f"(active={len(self.active_connections)})"
             )
 
@@ -56,11 +56,11 @@ class WebSocketManager:
         await self._send_to_connections(list(self.active_connections.keys()), message)
 
     async def broadcast_to_organization(self, organization_id: str, message: dict):
-        """Broadcast a message only to users in a specific organization"""
+        """Broadcast a message only to users who are members of a specific organization"""
         connections = [
             connection
             for connection, user_info in list(self.active_connections.items())
-            if user_info.organization_id == organization_id
+            if organization_id in user_info.organization_ids
         ]
         await self._send_to_connections(connections, message)
 

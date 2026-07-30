@@ -309,16 +309,10 @@ export class StorylineComponent implements OnInit, OnDestroy {
     dialogRef.afterClosed().subscribe(result => {
       if (result) {
         // Add the new card to the workspace first
-        this.cardsService.addCardWithCallback(
-          {
-            title: result.title,
-            tags: result.tags || [],
-          },
-          (card: Card) => {
-            // Once card is created, add it to the storyline
-            this.storylineService.addCardToStoryline(storyline.id, card, this.cardsService);
-          }
-        );
+        this.cardsService.addCardWithAttachments(result, (card: Card) => {
+          // Once card is created, add it to the storyline
+          this.storylineService.addCardToStoryline(storyline.id, card, this.cardsService);
+        });
       }
     });
   }

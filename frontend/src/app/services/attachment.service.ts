@@ -68,6 +68,11 @@ export class AttachmentService {
     return this.http.get<Attachment[]>(`${this.apiUrl}/cards/${cardId}/attachments`);
   }
 
+  // Get a single attachment's metadata
+  getAttachment(attachmentId: string): Observable<Attachment> {
+    return this.http.get<Attachment>(`${this.apiUrl}/attachments/${attachmentId}`);
+  }
+
   // Download an attachment
   downloadAttachment(attachmentId: string): Observable<Blob> {
     return this.http.get(`${this.apiUrl}/attachments/${attachmentId}/download`, {

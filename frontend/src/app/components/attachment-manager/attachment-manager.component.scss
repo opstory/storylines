@@ -45,6 +45,7 @@
 }
 
 .attachment-item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -53,6 +54,18 @@
   background-color: var(--mat-sys-surface);
   transition: all 0.2s ease;
   cursor: pointer;
+
+  .featured-badge {
+    position: absolute;
+    top: -6px;
+    left: -6px;
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    color: var(--mat-sys-primary);
+    background-color: var(--mat-sys-surface);
+    border-radius: 50%;
+  }
 
   &:hover {
     background-color: var(--mat-sys-surface-container-low);

@@ -16,6 +16,7 @@ import { MatMenuTrigger } from '@angular/material/menu';
 import { Subscription } from 'rxjs';
 import { CounterComponent } from '../counter/counter.component';
 import { TranslateService } from '@ngx-translate/core';
+import { generatePastedImageFilename } from '../../utils/clipboard';
 
 export interface PendingAttachment {
   id: string;
@@ -80,9 +81,7 @@ export class PendingAttachmentManagerComponent implements OnDestroy {
       if (item.type.includes('image')) {
         const file = item.getAsFile();
         if (file) {
-          // Generate filename for pasted image
-          const timestamp = new Date().toISOString().replaceAll(/[:.]/g, '-');
-          const renamedFile = new File([file], `pasted-image-${timestamp}.png`, {
+          const renamedFile = new File([file], generatePastedImageFilename(), {
             type: file.type,
           });
           this.handleFiles([renamedFile]);

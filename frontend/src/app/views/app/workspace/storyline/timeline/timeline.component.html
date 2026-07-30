@@ -1,14 +1,25 @@
 <div class="timeline-container">
   <!-- Timeline & time labels -->
   <div class="top">
-    <rte-tag
-      [label]="getFromTimeLabel()"
-      [compactSpacing]="true"
-      tagType="decorative"
-      color="brand"
-      class="clickable"
-      (click)="openFromDateAdjustment()"
-    ></rte-tag>
+    <div class="dates">
+      <rte-tag
+        [label]="getFromTimeLabel()"
+        [compactSpacing]="true"
+        tagType="decorative"
+        color="brand"
+        class="clickable"
+        (click)="openFromDateAdjustment()"
+      ></rte-tag>
+      to
+      <rte-tag
+        [label]="getToTimeLabel()"
+        [compactSpacing]="true"
+        tagType="decorative"
+        color="brand"
+        class="clickable"
+        (click)="openToDateAdjustment()"
+      ></rte-tag>
+    </div>
     <button rteButton rteButtonSize="s" (click)="resetDate()" rteButtonVariant="text">Reset</button>
   </div>
 

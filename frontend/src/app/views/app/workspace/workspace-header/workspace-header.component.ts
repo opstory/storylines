@@ -28,6 +28,7 @@ export class WorkspaceHeaderComponent implements OnInit, OnDestroy {
   isChangingPanelOpen$: Observable<boolean>;
   searchText = '';
   private toggleChangingPanelShortcut = 'ctrl+b, command+b';
+  private focusSearchShortcut = 'ctrl+f, command+f';
 
   constructor(
     private changingService: ChangingService,
@@ -43,10 +44,16 @@ export class WorkspaceHeaderComponent implements OnInit, OnDestroy {
     this.keyboardShortcutService.registerShortcut(this.toggleChangingPanelShortcut, () => {
       this.toggleChangingPanel();
     });
+
+    // Register keyboard shortcut to focus the search bar
+    this.keyboardShortcutService.registerShortcut(this.focusSearchShortcut, () => {
+      document.getElementById('workspace-searchbar')?.focus();
+    });
   }
 
   ngOnDestroy(): void {
     this.keyboardShortcutService.unregisterShortcut(this.toggleChangingPanelShortcut);
+    this.keyboardShortcutService.unregisterShortcut(this.focusSearchShortcut);
   }
 
   toggleChangingPanel(): void {
