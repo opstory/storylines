@@ -47,13 +47,17 @@ async def get_default_user_info() -> UserInfo:
     if not user:
         user = User(
             user_id=default_user_id,
-            organization_id=default_organization.id,
+            organization_ids=[default_organization.id],
+            active_organization_id=default_organization.id,
             is_admin=True,
             last_connection=now,
         )
         await user.insert()
     else:
-        user.organization_id = user.organization_id or default_organization.id
+        if not user.organization_ids:
+            user.organization_ids = [default_organization.id]
+        if not user.active_organization_id:
+            user.active_organization_id = default_organization.id
         user.is_admin = True
         user.last_connection = now
         user.updated_at = now
@@ -63,7 +67,8 @@ async def get_default_user_info() -> UserInfo:
         id=user.user_id,
         email=user.user_id,
         is_admin=user.is_admin,
-        organization_id=user.organization_id,
+        organization_ids=user.organization_ids,
+        active_organization_id=user.active_organization_id,
         snooze_duration=user.snooze_duration,
         preferred_workspace=user.preferred_workspace,
     )
@@ -167,7 +172,8 @@ async def get_user_from_token(token: str | None) -> UserInfo | None:
         if not user:
             user = User(
                 user_id=user_id,
-                organization_id=None,
+                organization_ids=[],
+                active_organization_id=None,
                 is_admin=is_admin,
                 last_connection=paris_now(),
             )
@@ -185,7 +191,8 @@ async def get_user_from_token(token: str | None) -> UserInfo | None:
             id=user_id,
             email=email,
             is_admin=is_admin,
-            organization_id=user.organization_id,
+            organization_ids=user.organization_ids,
+            active_organization_id=user.active_organization_id,
             snooze_duration=user.snooze_duration,
             preferred_workspace=user.preferred_workspace,
         )

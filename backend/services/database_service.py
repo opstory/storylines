@@ -93,7 +93,7 @@ class OrganizationService:
         # Make sure to check both workspace ID and organization ID
         workspace = await Workspace.get(workspace_id)
 
-        if not workspace:
+        if not workspace or workspace.organization_id != organization_id:
             raise HTTPException(status_code=404, detail="Workspace not found")
         return workspace
 

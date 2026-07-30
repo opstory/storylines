@@ -118,15 +118,15 @@ import { UserFormDialogComponent } from './user-form-dialog.component';
               </ng-container>
 
               <!-- Organization Column -->
-              <ng-container matColumnDef="organization_id">
-                <th mat-header-cell *matHeaderCellDef>Organization</th>
+              <ng-container matColumnDef="organization_ids">
+                <th mat-header-cell *matHeaderCellDef>Organizations</th>
                 <td mat-cell *matCellDef="let user">
                   <mat-form-field appearance="outline" subscriptSizing="dynamic" class="org-select">
                     <mat-select
-                      [value]="user.organization_id || ''"
-                      (selectionChange)="assignUserToOrganization(user, $event)"
+                      [value]="user.organization_ids || []"
+                      multiple
+                      (selectionChange)="updateUserOrganizations(user, $event)"
                     >
-                      <mat-option value="">None</mat-option>
                       <mat-option *ngFor="let org of organizations" [value]="org._id">
                         {{ org.name }}
                       </mat-option>
@@ -305,7 +305,7 @@ export class AdminUsersComponent implements OnInit {
     'user_id',
     'created_at',
     'last_connection',
-    'organization_id',
+    'organization_ids',
     'is_admin',
     'actions',
   ];
@@ -402,15 +402,20 @@ export class AdminUsersComponent implements OnInit {
     });
   }
 
-  assignUserToOrganization(user: UserProfile, event: any): void {
-    const organizationId = event.value || null;
+  updateUserOrganizations(user: UserProfile, event: any): void {
+    const organizationIds: string[] = event.value || [];
 
-    this.adminService.assignUserToOrganization(user.id, organizationId).subscribe({
+    this.adminService.updateUserOrganizations(user.id, organizationIds).subscribe({
       next: (updatedUser: UserProfile) => {
-        const orgName = this.organizations.find(org => org._id === organizationId)?.name || 'None';
-        this.snackBar.open(`${user.user_id} assigned to organization: ${orgName}`, 'Close', {
-          duration: 3000,
-        });
+        const orgNames = organizationIds
+          .map(id => this.organizations.find(org => org._id === id)?.name)
+          .filter(Boolean)
+          .join(', ');
+        this.snackBar.open(
+          `${user.user_id} assigned to: ${orgNames || 'no organization'}`,
+          'Close',
+          { duration: 3000 }
+        );
         // Update user in list
         const userIndex = this.users.findIndex(u => u.id === user.id);
         if (userIndex >= 0) {
@@ -419,7 +424,7 @@ export class AdminUsersComponent implements OnInit {
       },
       error: error => {
         console.error('Error during assignment', error);
-        const errorMessage = error.error?.detail || 'Error assigning the organization';
+        const errorMessage = error.error?.detail || 'Error assigning the organizations';
         this.snackBar.open(errorMessage, 'Close', {
           duration: 3000,
         });

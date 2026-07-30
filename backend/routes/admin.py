@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from fastapi.responses import StreamingResponse
 from typing import List
 import io
-from models.user import User, UserProfile, UpdateUserAdmin, UserInfo, AssignUserToOrganization
+from models.user import User, UserProfile, UpdateUserAdmin, UserInfo, UpdateUserOrganizations
 from models.workspace import WorkspaceAdmin, WorkspaceCreation, WorkspaceUpdate
 from models.organization import OrganizationDisplay, Organization
 from utils.auth import verify_admin
@@ -31,7 +31,8 @@ async def get_all_users(admin_user: UserInfo = Depends(verify_admin)):
             user_profile = UserProfile(
                 id=str(user.id),
                 user_id=user.user_id,
-                organization_id=user.organization_id,
+                organization_ids=user.organization_ids,
+                active_organization_id=user.active_organization_id,
                 is_admin=user.is_admin,
                 created_at=created_at,
                 last_connection=convert_utc_to_paris(user.last_connection),
@@ -98,29 +99,47 @@ async def update_user_admin_status(
         raise HTTPException(status_code=500, detail="Failed to update user")
 
 
-@router.patch("/admin/users/{user_id}/organization", tags=["Admin"])
-async def assign_user_to_organization(
+@router.patch("/admin/users/{user_id}/organizations", tags=["Admin"])
+async def update_user_organizations(
     user_id: str,
-    assign_data: AssignUserToOrganization,
+    assign_data: UpdateUserOrganizations,
     admin_user: UserInfo = Depends(verify_admin),
 ):
-    """Assign a user to an organization (or unassign if organization_id is null) - admin only"""
+    """Set a user's organization memberships (full replace) - admin only"""
     try:
         # Find user
         user = await User.get(user_id)
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
 
-        # If organization_id is provided, verify it exists
-        if assign_data.organization_id is not None:
-            from services.database_service import OrganizationService
+        # Verify every requested organization exists
+        from services.database_service import OrganizationService
 
-            organization = await OrganizationService.get_organization_by_id(assign_data.organization_id)
+        for organization_id in assign_data.organization_ids:
+            organization = await OrganizationService.get_organization_by_id(organization_id)
             if not organization:
-                raise HTTPException(status_code=404, detail="Organization not found")
+                raise HTTPException(status_code=404, detail=f"Organization not found: {organization_id}")
 
-        # Update organization assignment
-        user.organization_id = assign_data.organization_id
+        # Determine the active organization: honor an explicit, valid choice;
+        # otherwise keep the current one if it's still a member; otherwise
+        # fall back to the first membership, or None if there are none left.
+        if assign_data.active_organization_id is not None:
+            if assign_data.active_organization_id not in assign_data.organization_ids:
+                raise HTTPException(
+                    status_code=400,
+                    detail="active_organization_id must be one of organization_ids",
+                )
+            new_active_organization_id = assign_data.active_organization_id
+        elif user.active_organization_id in assign_data.organization_ids:
+            new_active_organization_id = user.active_organization_id
+        elif assign_data.organization_ids:
+            new_active_organization_id = assign_data.organization_ids[0]
+        else:
+            new_active_organization_id = None
+
+        # Update organization memberships
+        user.organization_ids = assign_data.organization_ids
+        user.active_organization_id = new_active_organization_id
         user.updated_at = paris_now()
         await user.save()
 
@@ -128,7 +147,8 @@ async def assign_user_to_organization(
         message = {
             "type": "userOrganizationUpdated",
             "data": {
-                "organization_id": assign_data.organization_id,
+                "organization_ids": user.organization_ids,
+                "active_organization_id": user.active_organization_id,
             },
         }
         await websocket_manager.send_message_to_user(user.user_id, message)
@@ -136,15 +156,16 @@ async def assign_user_to_organization(
         return UserProfile(
             id=str(user.id),
             user_id=user.user_id,
-            organization_id=user.organization_id,
+            organization_ids=user.organization_ids,
+            active_organization_id=user.active_organization_id,
             is_admin=user.is_admin,
             created_at=user.created_at,
         )
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error assigning user to organization: {e}")
-        raise HTTPException(status_code=500, detail="Failed to assign user to organization")
+        logger.error(f"Error updating user organizations: {e}")
+        raise HTTPException(status_code=500, detail="Failed to update user organizations")
 
 
 @router.delete("/admin/users/{user_id}", tags=["Admin"])

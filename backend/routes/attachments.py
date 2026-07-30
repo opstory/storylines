@@ -14,7 +14,8 @@ from utils.minio_client import (
     delete_file,
     THUMBNAILS_BUCKET,
 )
-from utils.auth import verify_token, UserInfo
+from utils.dual_auth import verify_dual_auth, verify_user_organization_access
+from models.user import DualAuthUserInfo
 from utils.websocket_manager import websocket_manager
 
 router = APIRouter()
@@ -75,12 +76,13 @@ async def upload_attachment(
     card_id: str,
     file: UploadFile = File(...),
     description: Optional[str] = Form(None),
-    user_info: UserInfo = Depends(verify_token),
+    user_info: DualAuthUserInfo = Depends(verify_dual_auth),
 ):
     """Upload an attachment to a card."""
 
     # Verify that the card exists before processing the attachment
     card = await CardService.get_card_by_id(card_id)
+    await verify_user_organization_access(user_info, card.organization_id)
 
     # Validate file size
     file_content = await file.read()
@@ -163,10 +165,11 @@ async def upload_attachment(
     response_model=List[AttachmentResponse],
     tags=["Cards"],
 )
-async def get_attachments(card_id: str, user_info: UserInfo = Depends(verify_token)):
+async def get_attachments(card_id: str, user_info: DualAuthUserInfo = Depends(verify_dual_auth)):
     """Get all attachments for a card."""
     # Verify that the card exists
-    await CardService.get_card_by_id(card_id)
+    card = await CardService.get_card_by_id(card_id)
+    await verify_user_organization_access(user_info, card.organization_id)
 
     attachments = await Attachment.find(Attachment.card_id == card_id).to_list()
     return [attachment.to_response() for attachment in attachments]
@@ -177,22 +180,28 @@ async def get_attachments(card_id: str, user_info: UserInfo = Depends(verify_tok
     response_model=AttachmentResponse,
     tags=["Attachments"],
 )
-async def get_attachment(attachment_id: str, user_info: UserInfo = Depends(verify_token)):
+async def get_attachment(attachment_id: str, user_info: DualAuthUserInfo = Depends(verify_dual_auth)):
     """Get a single attachment's metadata."""
     attachment = await Attachment.get(attachment_id)
     if not attachment:
         raise HTTPException(status_code=404, detail="Attachment not found")
 
+    card = await CardService.get_card_by_id(attachment.card_id)
+    await verify_user_organization_access(user_info, card.organization_id)
+
     return attachment.to_response()
 
 
 @router.get("/attachments/{attachment_id}/download", tags=["Attachments"])
-async def download_attachment(attachment_id: str, user_info: UserInfo = Depends(verify_token)):
+async def download_attachment(attachment_id: str, user_info: DualAuthUserInfo = Depends(verify_dual_auth)):
     """Download an attachment file. Converts DOCX/PPTX to PDF if needed."""
     # Get attachment from database
     attachment = await Attachment.get(attachment_id)
     if not attachment:
         raise HTTPException(status_code=404, detail="Attachment not found")
+
+    card = await CardService.get_card_by_id(attachment.card_id)
+    await verify_user_organization_access(user_info, card.organization_id)
 
     # Download file from MinIO
     file_data = download_file(attachment.object_key)
@@ -225,12 +234,15 @@ async def download_attachment(attachment_id: str, user_info: UserInfo = Depends(
 
 
 @router.get("/attachments/{attachment_id}/thumbnail", tags=["Attachments"])
-async def get_thumbnail(attachment_id: str, user_info: UserInfo = Depends(verify_token)):
+async def get_thumbnail(attachment_id: str, user_info: DualAuthUserInfo = Depends(verify_dual_auth)):
     """Get thumbnail for an image attachment."""
     # Get attachment from database
     attachment = await Attachment.get(attachment_id)
     if not attachment or not attachment.thumbnail_object_key:
         raise HTTPException(status_code=404, detail="Thumbnail not found")
+
+    card = await CardService.get_card_by_id(attachment.card_id)
+    await verify_user_organization_access(user_info, card.organization_id)
 
     # Download thumbnail from MinIO
     thumbnail_data = download_file(attachment.thumbnail_object_key, bucket_name=THUMBNAILS_BUCKET)
@@ -242,7 +254,7 @@ async def get_thumbnail(attachment_id: str, user_info: UserInfo = Depends(verify
 
 
 @router.delete("/attachments/{attachment_id}", tags=["Attachments"])
-async def delete_attachment(attachment_id: str, user_info: UserInfo = Depends(verify_token)):
+async def delete_attachment(attachment_id: str, user_info: DualAuthUserInfo = Depends(verify_dual_auth)):
     """Delete an attachment."""
     # Get attachment from database
     attachment = await Attachment.get(attachment_id)
@@ -251,6 +263,7 @@ async def delete_attachment(attachment_id: str, user_info: UserInfo = Depends(ve
 
     # Get card info for audit logging
     card = await CardService.get_card_by_id(attachment.card_id)
+    await verify_user_organization_access(user_info, card.organization_id)
 
     # Delete main file from MinIO
     delete_file(attachment.object_key)

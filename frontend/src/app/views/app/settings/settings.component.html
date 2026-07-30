@@ -80,6 +80,26 @@
               </mat-form-field>
             </div>
           </div>
+
+          <div class="setting-row" *ngIf="userOrganizations.length > 1">
+            <div class="setting-info">
+              <h3>{{ 'settings.profile.organizationTitle' | translate }}</h3>
+              <p>{{ 'settings.profile.organizationDescription' | translate }}</p>
+            </div>
+            <div class="setting-control">
+              <mat-form-field appearance="outline" style="min-width: 200px">
+                <mat-label>{{ 'settings.profile.organizationSelectLabel' | translate }}</mat-label>
+                <mat-select
+                  [(value)]="activeOrganizationId"
+                  (selectionChange)="switchActiveOrganization(activeOrganizationId)"
+                >
+                  <mat-option *ngFor="let org of userOrganizations" [value]="org._id">
+                    {{ org.name }}
+                  </mat-option>
+                </mat-select>
+              </mat-form-field>
+            </div>
+          </div>
         </mat-card-content>
       </mat-card>
     </section>

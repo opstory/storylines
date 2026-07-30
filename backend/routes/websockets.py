@@ -24,7 +24,8 @@ async def _authenticate(websocket: WebSocket) -> UserInfo | None:
         return UserInfo(
             id=user_api_key.user_id,
             email="",
-            organization_id=user_api_key.organization_id,
+            organization_ids=[user_api_key.organization_id],
+            active_organization_id=user_api_key.organization_id,
         )
 
     token = websocket.query_params.get("token")

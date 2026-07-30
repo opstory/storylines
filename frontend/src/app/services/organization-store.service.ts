@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { environment } from '../../environments/environment';
 import { Organization } from '../models/organizations';
@@ -71,5 +72,18 @@ export class OrganizationStoreService {
     if (this.userOrganizationLoaded) return this.userOrganization.name;
     await this.userOrganizationSubject;
     return this.userOrganization.name;
+  }
+
+  async getUserOrganizations(): Promise<Organization[]> {
+    const apiUrl = environment.apiBaseUrl;
+    return firstValueFrom(this.http.get<Organization[]>(`${apiUrl}/userOrganizations`));
+  }
+
+  async switchActiveOrganization(organizationId: string): Promise<void> {
+    const apiUrl = environment.apiBaseUrl;
+    await firstValueFrom(
+      this.http.patch(`${apiUrl}/auth/me/active-organization`, { organization_id: organizationId })
+    );
+    window.location.reload();
   }
 }

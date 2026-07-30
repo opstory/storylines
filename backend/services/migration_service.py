@@ -1,6 +1,7 @@
 from typing import Any, Dict, Optional
 
 from models.card import Card
+from models.user import User
 from models.workspace import Workspace
 from utils.logging_config import get_logger
 
@@ -21,6 +22,7 @@ class MigrationService:
         await MigrationService._rename_note_card_type_to_info()
         await MigrationService._rename_obsolete_card_status_to_expired()
         await MigrationService._rename_obsolete_status_in_dynamic_collections()
+        await MigrationService._migrate_organization_id_to_membership()
         logger.info("Data migrations complete.")
 
     @staticmethod
@@ -68,6 +70,40 @@ class MigrationService:
                 f" - Migrated the 'obsolete' status filter of {result.modified_count} "
                 "workspace(s) dynamic collections to 'expired'."
             )
+
+    @staticmethod
+    async def _migrate_organization_id_to_membership() -> None:
+        """
+        Users used to belong to a single organization (`organization_id`).
+        They can now belong to several (`organization_ids`), with one of
+        them selected as `active_organization_id`.
+        """
+        assigned = await User.get_motor_collection().update_many(
+            {
+                "organization_id": {"$exists": True, "$ne": None},
+                "organization_ids": {"$exists": False},
+            },
+            [
+                {
+                    "$set": {
+                        "organization_ids": ["$organization_id"],
+                        "active_organization_id": "$organization_id",
+                    }
+                },
+                {"$unset": "organization_id"},
+            ],
+        )
+        unassigned = await User.get_motor_collection().update_many(
+            {"organization_ids": {"$exists": False}},
+            [
+                {"$set": {"organization_ids": [], "active_organization_id": None}},
+                {"$unset": "organization_id"},
+            ],
+        )
+
+        migrated = assigned.modified_count + unassigned.modified_count
+        if migrated:
+            logger.info(f" - Migrated {migrated} user(s) from a single organization_id to organization_ids.")
 
     @staticmethod
     async def _set_card_field(match: Dict[str, Optional[str]], field: str, value: Any) -> int:
