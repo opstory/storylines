@@ -275,6 +275,15 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit, OnChange
 
   openFeaturedAttachment(event: MouseEvent): void {
     event.stopPropagation();
+
+    // Ctrl/Cmd+click on the thumbnail should toggle group selection like
+    // clicking anywhere else on the card, not open the attachment viewer
+    if (event.ctrlKey || event.metaKey) {
+      event.preventDefault();
+      this.dragStateService.toggleGroupMembership(this.card._id, this.getOwnSource());
+      return;
+    }
+
     if (!this.featuredAttachment) return;
 
     this.dialog.open(AttachmentViewerDialogComponent, {
@@ -313,6 +322,7 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit, OnChange
 
     // Get grouped cards and determine what to transfer
     const groupedCardIds = this.dragStateService.getGroupedCardIds();
+    const ownSource = this.getOwnSource();
 
     if (groupedCardIds.length > 0) {
       // If there are grouped cards, transfer the list of IDs
@@ -327,13 +337,15 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit, OnChange
 
     event.dataTransfer.effectAllowed = 'move';
 
-    // Use the drag state service to manage global state. Only track a source
-    // for single-card drags, not grouped selections.
-    const source: DragSource | null =
-      groupedCardIds.length === 0 && this.sourceStorylineId
-        ? { type: 'storyline', id: this.sourceStorylineId }
-        : null;
-    this.dragStateService.startDragging(this.card, source);
+    // Use the drag state service to manage global state. Each dragged card keeps
+    // its own source (if any), so a group can mix cards from different storylines.
+    const sources = new Map<string, DragSource>();
+    for (const cardId of groupedCardIds) {
+      const source = this.dragStateService.getGroupedCardSource(cardId);
+      if (source) sources.set(cardId, source);
+    }
+    if (ownSource) sources.set(this.card._id, ownSource);
+    this.dragStateService.startDragging(this.card, sources);
 
     // Create custom drag ghost with card count if multiple cards are grouped
     let cardCount = groupedCardIds.length;
@@ -452,7 +464,8 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit, OnChange
     // Check if there are grouped cards
     let groupedCardIds = this.dragStateService.getGroupedCardIds();
     // Add this card to the group if not already present
-    if (groupedCardIds.length > 0) this.dragStateService.addToGroup(this.card._id);
+    if (groupedCardIds.length > 0)
+      this.dragStateService.addToGroup(this.card._id, this.getOwnSource());
     groupedCardIds = this.dragStateService.getGroupedCardIds();
     if (groupedCardIds.length > 1) this.groupedMenuTrigger.openMenu();
     else this.menuTrigger.openMenu();
@@ -684,13 +697,18 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit, OnChange
     }
   }
 
+  // Where this card instance was rendered from, if anywhere in particular
+  private getOwnSource(): DragSource | null {
+    return this.sourceStorylineId ? { type: 'storyline', id: this.sourceStorylineId } : null;
+  }
+
   // Group selection management
   onCardClick(event: MouseEvent): void {
     // Handle Ctrl+click for grouping
     if (event.ctrlKey || event.metaKey) {
       event.preventDefault();
       event.stopPropagation();
-      this.dragStateService.toggleGroupMembership(this.card._id);
+      this.dragStateService.toggleGroupMembership(this.card._id, this.getOwnSource());
     } else {
       // Normal click behavior
       this.openCardDetails();

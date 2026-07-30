@@ -109,12 +109,17 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
       this.loading = loading;
     });
 
-    // Only show the "remove from storyline" drop zone while dragging a card
-    // that was picked up from a storyline
+    // Only show the "remove from storyline" drop zone while dragging at least one
+    // card that was picked up from a storyline (a group may mix several sources)
     this.showRemoveFromStorylineDropZone$ = combineLatest([
       this.dragStateService.isDragging$,
-      this.dragStateService.draggedCardSource$,
-    ]).pipe(map(([isDragging, source]) => isDragging && source?.type === 'storyline'));
+      this.dragStateService.draggedCardSources$,
+    ]).pipe(
+      map(
+        ([isDragging, sources]) =>
+          isDragging && Array.from(sources.values()).some(source => source.type === 'storyline')
+      )
+    );
   }
 
   ngAfterViewInit(): void {
@@ -313,11 +318,22 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
     event.preventDefault();
     this.isRemoveDropZoneActive = false;
 
-    const card = this.dragStateService.getDraggedCard();
-    const source = this.dragStateService.getDraggedCardSource();
-    if (card && source?.type === 'storyline') {
-      this.storylineService.removeCardFromStoryline(source.id, card._id);
-    }
+    // Group dragged cards by their source storyline, so cards sharing a storyline
+    // are removed together in a single update instead of racing separate ones
+    const cardIdsByStoryline = new Map<string, string[]>();
+    this.dragStateService.getDraggedCardSources().forEach((source, cardId) => {
+      if (source.type !== 'storyline') return;
+      const cardIds = cardIdsByStoryline.get(source.id) ?? [];
+      cardIds.push(cardId);
+      cardIdsByStoryline.set(source.id, cardIds);
+    });
+    cardIdsByStoryline.forEach((cardIds, storylineId) => {
+      this.storylineService.removeCardsFromStoryline(storylineId, cardIds);
+    });
+
+    // The dragged card's element can be destroyed by the update above before its
+    // native dragend event fires, so stop dragging explicitly here as well.
+    this.dragStateService.stopDragging();
   }
 
   private scrollToSelectedCard(cardId: string): void {
