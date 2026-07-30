@@ -18,7 +18,7 @@ import { map, take } from 'rxjs/operators';
 import { CardsService } from '../../services/cards.service';
 import { AttachmentService, Attachment } from '../../services/attachment.service';
 import { AttachmentViewerDialogComponent } from '../attachment-viewer-dialog/attachment-viewer-dialog.component';
-import { DragStateService } from '../../services/drag-state.service';
+import { DragStateService, DragSource } from '../../services/drag-state.service';
 import { Card, CardStatus, CardType } from '../../models/card';
 import { Storyline } from '../../models/storyline';
 import { Collection } from '../../models/organizations';
@@ -80,6 +80,7 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit, OnChange
   @Input() public discreteIfPlaced: boolean = false;
   @Input() public isBacklogCard: boolean = false;
   @Input() public noMargin: boolean = false;
+  @Input() public sourceStorylineId: string | null = null;
   public isHovered: boolean = false;
   public featuredAttachment: Attachment | null = null;
   public featuredThumbnailUrl: string | null = null;
@@ -259,7 +260,8 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit, OnChange
     this.attachmentService.getAttachment(attachmentId).subscribe({
       next: attachment => {
         this.featuredAttachment = attachment;
-        if (attachment.is_image && attachment.has_thumbnail) this.loadFeaturedThumbnail(attachment.id);
+        if (attachment.is_image && attachment.has_thumbnail)
+          this.loadFeaturedThumbnail(attachment.id);
       },
       error: () => (this.featuredAttachment = null),
     });
@@ -273,6 +275,15 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit, OnChange
 
   openFeaturedAttachment(event: MouseEvent): void {
     event.stopPropagation();
+
+    // Ctrl/Cmd+click on the thumbnail should toggle group selection like
+    // clicking anywhere else on the card, not open the attachment viewer
+    if (event.ctrlKey || event.metaKey) {
+      event.preventDefault();
+      this.dragStateService.toggleGroupMembership(this.card._id, this.getOwnSource());
+      return;
+    }
+
     if (!this.featuredAttachment) return;
 
     this.dialog.open(AttachmentViewerDialogComponent, {
@@ -311,6 +322,7 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit, OnChange
 
     // Get grouped cards and determine what to transfer
     const groupedCardIds = this.dragStateService.getGroupedCardIds();
+    const ownSource = this.getOwnSource();
 
     if (groupedCardIds.length > 0) {
       // If there are grouped cards, transfer the list of IDs
@@ -325,8 +337,15 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit, OnChange
 
     event.dataTransfer.effectAllowed = 'move';
 
-    // Use the drag state service to manage global state
-    this.dragStateService.startDragging(this.card);
+    // Use the drag state service to manage global state. Each dragged card keeps
+    // its own source (if any), so a group can mix cards from different storylines.
+    const sources = new Map<string, DragSource>();
+    for (const cardId of groupedCardIds) {
+      const source = this.dragStateService.getGroupedCardSource(cardId);
+      if (source) sources.set(cardId, source);
+    }
+    if (ownSource) sources.set(this.card._id, ownSource);
+    this.dragStateService.startDragging(this.card, sources);
 
     // Create custom drag ghost with card count if multiple cards are grouped
     let cardCount = groupedCardIds.length;
@@ -445,7 +464,8 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit, OnChange
     // Check if there are grouped cards
     let groupedCardIds = this.dragStateService.getGroupedCardIds();
     // Add this card to the group if not already present
-    if (groupedCardIds.length > 0) this.dragStateService.addToGroup(this.card._id);
+    if (groupedCardIds.length > 0)
+      this.dragStateService.addToGroup(this.card._id, this.getOwnSource());
     groupedCardIds = this.dragStateService.getGroupedCardIds();
     if (groupedCardIds.length > 1) this.groupedMenuTrigger.openMenu();
     else this.menuTrigger.openMenu();
@@ -677,13 +697,18 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit, OnChange
     }
   }
 
+  // Where this card instance was rendered from, if anywhere in particular
+  private getOwnSource(): DragSource | null {
+    return this.sourceStorylineId ? { type: 'storyline', id: this.sourceStorylineId } : null;
+  }
+
   // Group selection management
   onCardClick(event: MouseEvent): void {
     // Handle Ctrl+click for grouping
     if (event.ctrlKey || event.metaKey) {
       event.preventDefault();
       event.stopPropagation();
-      this.dragStateService.toggleGroupMembership(this.card._id);
+      this.dragStateService.toggleGroupMembership(this.card._id, this.getOwnSource());
     } else {
       // Normal click behavior
       this.openCardDetails();

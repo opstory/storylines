@@ -38,6 +38,27 @@
     }
   }
 
+  .storyline-drop-zone {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 8px;
+    border-radius: 8px;
+    background-color: var(--background-brand-unselected-hover);
+    font-size: 14px;
+    font-weight: 500;
+    transition: box-shadow 0.2s ease;
+
+    &.drag-over {
+      box-shadow: inset 0 0 50px var(--background-brand-default);
+    }
+  }
+
   .cards-list {
     display: flex;
     flex-direction: column;

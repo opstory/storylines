@@ -132,7 +132,11 @@
 
           <!-- Cards list -->
           <div class="storyline-cards" *ngIf="storyline.cards.length > 0">
-            <app-card *ngFor="let card of storyline.cards" [card]="card" />
+            <app-card
+              *ngFor="let card of storyline.cards"
+              [card]="card"
+              [sourceStorylineId]="storyline.id"
+            />
           </div>
 
           <!-- Close/Reopen button -->

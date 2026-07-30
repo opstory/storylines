@@ -8,6 +8,20 @@
   (addItemClicked)="openAddCardModal()"
   addButtonPosition="after"
 >
+  <!-- Drop zone to remove a card from its storyline by dragging it back to the backlog -->
+  <div
+    class="storyline-drop-zone"
+    *ngIf="showRemoveFromStorylineDropZone$ | async"
+    [class.drag-over]="isRemoveDropZoneActive"
+    (dragover)="onStorylineDropZoneDragOver($event)"
+    (dragenter)="onStorylineDropZoneDragEnter($event)"
+    (dragleave)="onStorylineDropZoneDragLeave($event)"
+    (drop)="onStorylineDropZoneDrop($event)"
+  >
+    <rte-icon name="undo" [size]="24"></rte-icon>
+    <span>{{ 'backlog.removeFromStoryline' | translate }}</span>
+  </div>
+
   <!-- Header extras: add card btn, loading spinner and counter -->
   <div slot="header-actions" class="header-actions" [ngClass]="{ collapsed: panelCollapsed }">
     <div *ngIf="loading" style="display: inline-block">

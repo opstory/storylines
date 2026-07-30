@@ -54,6 +54,9 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
   loading = true;
   panelCollapsed = false;
   hoverEnabled = false;
+  // Shown while dragging a card out of a storyline, so it can be dropped back to remove it
+  showRemoveFromStorylineDropZone$: Observable<boolean>;
+  isRemoveDropZoneActive = false;
   selectedCardId$: Observable<string | null>;
   isNavigationActive$: Observable<boolean>;
   private addCardDialogRef: MatDialogRef<NewCardDialogComponent> | null = null;
@@ -105,6 +108,18 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
     this.cardsService.loading$.subscribe(loading => {
       this.loading = loading;
     });
+
+    // Only show the "remove from storyline" drop zone while dragging at least one
+    // card that was picked up from a storyline (a group may mix several sources)
+    this.showRemoveFromStorylineDropZone$ = combineLatest([
+      this.dragStateService.isDragging$,
+      this.dragStateService.draggedCardSources$,
+    ]).pipe(
+      map(
+        ([isDragging, sources]) =>
+          isDragging && Array.from(sources.values()).some(source => source.type === 'storyline')
+      )
+    );
   }
 
   ngAfterViewInit(): void {
@@ -281,6 +296,44 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
   toggleHoverEffect(): void {
     this.cardHoverService.toggleHoverEffect();
     this.hoverEnabled = this.cardHoverService.isHoverEnabled();
+  }
+
+  // "Remove from storyline" drop zone, shown while dragging a card out of a storyline
+  onStorylineDropZoneDragOver(event: DragEvent): void {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+  }
+
+  onStorylineDropZoneDragEnter(event: DragEvent): void {
+    event.preventDefault();
+    this.isRemoveDropZoneActive = true;
+  }
+
+  onStorylineDropZoneDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    this.isRemoveDropZoneActive = false;
+  }
+
+  onStorylineDropZoneDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.isRemoveDropZoneActive = false;
+
+    // Group dragged cards by their source storyline, so cards sharing a storyline
+    // are removed together in a single update instead of racing separate ones
+    const cardIdsByStoryline = new Map<string, string[]>();
+    this.dragStateService.getDraggedCardSources().forEach((source, cardId) => {
+      if (source.type !== 'storyline') return;
+      const cardIds = cardIdsByStoryline.get(source.id) ?? [];
+      cardIds.push(cardId);
+      cardIdsByStoryline.set(source.id, cardIds);
+    });
+    cardIdsByStoryline.forEach((cardIds, storylineId) => {
+      this.storylineService.removeCardsFromStoryline(storylineId, cardIds);
+    });
+
+    // The dragged card's element can be destroyed by the update above before its
+    // native dragend event fires, so stop dragging explicitly here as well.
+    this.dragStateService.stopDragging();
   }
 
   private scrollToSelectedCard(cardId: string): void {
