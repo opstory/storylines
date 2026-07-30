@@ -1,6 +1,24 @@
 <div class="workspaceContainer">
   <h1 *ngIf="loading"></h1>
-  <h1 *ngIf="!loading && userOrganizationName">{{ userOrganizationName }}</h1>
+  <h1
+    *ngIf="!loading && userOrganizationName"
+    class="organization-switcher"
+    [class.clickable]="organizations.length > 1"
+    [matMenuTriggerFor]="organizations.length > 1 ? orgMenu : null"
+  >
+    {{ userOrganizationName }}
+    <mat-icon *ngIf="organizations.length > 1">arrow_drop_down</mat-icon>
+  </h1>
+  <mat-menu #orgMenu="matMenu">
+    <button
+      mat-menu-item
+      *ngFor="let org of organizations"
+      [disabled]="org._id === userOrganizationId"
+      (click)="selectOrganization(org)"
+    >
+      {{ org.name }}
+    </button>
+  </mat-menu>
 
   <app-error-message [errorMessage]="errorMessage" (refreshClick)="loadOrganization()" />
 
