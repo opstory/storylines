@@ -32,9 +32,12 @@ from models.completed_passing import (
     CompletedPassingResponse,
     CompletedPassingCreation,
 )
-from utils.hashing import hash_key
+from utils.hashing import hash_key, verify_hash
 from utils.websocket_manager import websocket_manager
 from utils.config import get_config
+from utils.logging_config import get_logger
+
+logger = get_logger(__name__)
 
 
 class OrganizationService:
@@ -926,10 +929,10 @@ class UserService:
         # Ensure user exists
         user = await UserService.get_or_create_user_by_id(user_id)
 
-        # Generate a random secret
-        raw_key = secrets.token_hex(16)
-        # Hash the key before storing
-        hashed_key = hash_key(raw_key)
+        # Generate a random secret. Only its hash is stored - the secret
+        # itself is returned once so it can be embedded in the token.
+        raw_secret = secrets.token_urlsafe(32)
+        hashed_key = hash_key(raw_secret)
 
         # Create the API key object
         api_key = ApiKey(
@@ -946,8 +949,8 @@ class UserService:
         user.updated_at = paris_now()
         await user.save()
 
-        # Return both the raw key (to be shown to user once) and the stored key object
-        return raw_key, api_key
+        # Return both the raw secret (to be shown to user once) and the stored key object
+        return raw_secret, api_key
 
     @staticmethod
     async def get_api_keys(user_id: str) -> List[ApiKey]:
@@ -979,32 +982,32 @@ class UserService:
 
     @staticmethod
     async def get_user_by_api_key(token: str) -> Optional[tuple[User, ApiKey]]:
-        """Find a user by API key with O(1) lookup"""
+        """Find a user by API key: O(1) lookup by the embedded key id, then verify the secret"""
         from utils.api_keys import parse_structured_token
 
-        # Try to parse structured token for O(1) lookup
         parsed = parse_structured_token(token)
-        if parsed:
-            user_id, key_id = parsed
-            try:
-                user = await User.find_one(User.user_id == user_id)
-                if user:
-                    api_key = next((key for key in user.api_keys if key.id == key_id), None)
-                    if api_key:
-                        # For structured tokens, we trust the token parsing
-                        # since it validates the structure and user/key IDs
-                        return user, api_key
-            except Exception as e:
-                print(f"Exception during O(1) lookup: {e}")
+        if not parsed:
+            return None
 
-        # # Fallback for legacy tokens - scan all users (slow)
-        # users = await User.find(User.api_keys != []).to_list()
-        # for user in users:
-        #     for api_key in user.api_keys:
-        #         if verify_hash(token, api_key.hashed_key):
-        #             return user, api_key
+        user_id, key_id, secret = parsed
+        try:
+            user = await User.find_one(User.user_id == user_id)
+            if not user:
+                return None
 
-        return None
+            api_key = next((key for key in user.api_keys if key.id == key_id), None)
+            if not api_key:
+                return None
+
+            # The embedded user/key ids only locate the key in O(1); the
+            # secret against its bcrypt hash is what actually authenticates.
+            if not verify_hash(secret, api_key.hashed_key):
+                return None
+
+            return user, api_key
+        except Exception as e:
+            logger.error(f"Exception during API key lookup: {e}")
+            return None
 
 
 class StorylineService:
