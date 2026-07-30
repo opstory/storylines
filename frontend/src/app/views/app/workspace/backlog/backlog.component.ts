@@ -203,13 +203,17 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
       });
     }
 
-    // Ctrl+C - Copy selected card(s) content
-    this.keyboardShortcutService.registerShortcut('ctrl+c', async (event: KeyboardEvent) => {
-      if (this.isDialogOpen()) return;
-      const selectedCardsIds = this.dragStateService.getGroupedCardIds();
-      const cards = this.cardsService.getCardsByIds(selectedCardsIds);
-      if (cards.length > 0) this.cardContentFormatterService.copyMultipleCards(cards);
-    });
+    // Ctrl+C - Copy grouped card(s) content. Only intercepted when cards are actually
+    // grouped, so a plain text selection still copies normally via the browser.
+    this.keyboardShortcutService.registerShortcut(
+      'ctrl+c',
+      async () => {
+        const selectedCardsIds = this.dragStateService.getGroupedCardIds();
+        const cards = this.cardsService.getCardsByIds(selectedCardsIds);
+        if (cards.length > 0) this.cardContentFormatterService.copyMultipleCards(cards);
+      },
+      () => !this.isDialogOpen() && this.dragStateService.getGroupedCardIds().length > 0
+    );
   }
 
   private unregisterKeyboardShortcuts(): void {
