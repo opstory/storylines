@@ -1,5 +1,27 @@
 .card {
   margin: 0px !important;
+  position: relative;
+
+  // Anchor point for the unread badge, pinned to the card's own top-left corner
+  .unread-indicator {
+    position: absolute !important;
+    top: -2px !important;
+    left: 4px !important;
+    z-index: 2;
+
+    ::ng-deep .badge {
+      top: 0;
+      right: auto;
+      left: 0;
+      box-shadow: none;
+      background: linear-gradient(
+          0deg,
+          var(--decorative-bleu-digital-bold, #53aaff),
+          var(--decorative-bleu-digital-bold, #53aaff)
+        ),
+        linear-gradient(0deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0));
+    }
+  }
 
   ::ng-deep .card {
     padding: 15px;
@@ -175,7 +197,9 @@
 
   &.no-margin {
     ::ng-deep .card {
-      margin: 0 !important;
+      margin-top: 0 !important;
+      margin-right: 0 !important;
+      margin-bottom: 0 !important;
     }
   }
 
@@ -200,13 +224,6 @@
       cursor: grabbing;
       transform: scale(0.97) rotate(1deg);
       background-color: var(--mat-sys-surface-variant);
-    }
-  }
-
-  &.unread-card {
-    font-weight: bold;
-    .card-header .timestamp {
-      font-weight: bold;
     }
   }
 

@@ -48,6 +48,7 @@ import { CardContentFormatterService } from '../../services/card-content-formatt
 import { CardComponent as RteCardComponent } from '@design-system-rte/angular';
 import { IconComponent as RteIconComponent } from '@design-system-rte/angular';
 import { IconButtonComponent as RteIconButtonComponent } from '@design-system-rte/angular';
+import { BadgeDirective as RteBadgeDirective } from '@design-system-rte/angular';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 @Component({
@@ -69,6 +70,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
     RteCardComponent,
     RteIconComponent,
     RteIconButtonComponent,
+    RteBadgeDirective,
     TranslateModule,
   ],
   templateUrl: './card.component.html',

@@ -9,6 +9,10 @@
     }
   }
 
+  .rte-tag {
+    color: var(--content-decorative) !important;
+  }
+
   &.overdue .rte-tag {
     font-weight: 600;
   }

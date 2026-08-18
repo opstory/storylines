@@ -4,10 +4,10 @@
   class="card"
   [class.hovered]="isHovered"
   [class.list-view]="isListView"
-  [class.unread-card]="card.is_unread"
   [class.selected]="isSelected$ | async"
   [class.grouped]="isGrouped$ | async"
   [class.no-margin]="noMargin"
+  [class.padding-left]="card.is_unread"
   (click)="onCardClick($event)"
   (contextmenu)="onRightClick($event)"
   (mouseenter)="onMouseEnter()"
@@ -16,6 +16,16 @@
   (dragstart)="onDragStart($event)"
   (dragend)="onDragEnd($event)"
 >
+  <!-- Unread indicator: blue dot anchored on the card's top-left corner -->
+  <span
+    *ngIf="card.is_unread"
+    class="unread-indicator"
+    rteBadge
+    [rteBadgeType]="'indicator'"
+    [rteBadgeSize]="'m'"
+    [rteBadgeContent]="'empty'"
+  ></span>
+
   <!-- Timestamp, notification & status -->
   <div class="card-header">
     <!-- Type icon -->
