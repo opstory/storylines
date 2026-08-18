@@ -11,13 +11,15 @@ import { DragStateService } from './drag-state.service';
 })
 export class CardDetailDialogService {
   private currentDialogRef: MatDialogRef<CardDetailDialogComponent> | null = null;
+  private currentCardId: string | null = null;
 
   constructor(
     private dialog: MatDialog,
     private dragStateService: DragStateService
   ) {}
 
-  // Opens a card detail dialog. If another dialog is already open, it will be closed first.
+  // Opens a card detail dialog. If another dialog is already open for a different card,
+  // it will be closed first. If it's already open for the same card, it is left as-is.
   openCardDetailDialog(
     card: Card,
     cardsService: CardsService,
@@ -26,13 +28,16 @@ export class CardDetailDialogService {
     // Clear grouped card selection
     this.dragStateService.clearGroup();
 
-    // Close existing dialog if open
-    if (this.currentDialogRef && this.currentDialogRef.getState() !== 2) {
-      this.currentDialogRef.close();
-    }
+    const isDialogOpen = !!this.currentDialogRef && this.currentDialogRef.getState() !== 2;
+
+    // Already open on the same card: nothing to do
+    if (isDialogOpen && this.currentCardId === card._id) return this.currentDialogRef!;
+
+    // Close existing dialog if open on a different card
+    if (isDialogOpen) this.currentDialogRef!.close();
 
     // Open new dialog
-    this.currentDialogRef = this.dialog.open(CardDetailDialogComponent, {
+    const dialogRef = this.dialog.open(CardDetailDialogComponent, {
       data: {
         card: card,
         cardsService: cardsService,
@@ -41,13 +46,19 @@ export class CardDetailDialogService {
       maxWidth: '90vw',
       panelClass: 'card-dialog-container',
     });
+    this.currentDialogRef = dialogRef;
+    this.currentCardId = card._id;
 
-    // Clean up reference when dialog is closed
-    this.currentDialogRef.afterClosed().subscribe(() => {
-      this.currentDialogRef = null;
+    // Clean up reference when dialog is closed, but only if it's still the tracked one
+    // (a newer dialog may have replaced it before this one's close animation finished)
+    dialogRef.afterClosed().subscribe(() => {
+      if (this.currentDialogRef === dialogRef) {
+        this.currentDialogRef = null;
+        this.currentCardId = null;
+      }
     });
 
-    return this.currentDialogRef;
+    return dialogRef;
   }
 
   // Closes the currently open card detail dialog if any
