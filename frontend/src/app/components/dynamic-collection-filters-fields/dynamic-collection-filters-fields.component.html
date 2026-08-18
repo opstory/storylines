@@ -9,15 +9,16 @@
     <mat-icon matSuffix>search</mat-icon>
   </mat-form-field>
 
-  <mat-form-field appearance="outline" class="filters-field">
-    <mat-label>{{ 'backlogFilter.tags' | translate }}</mat-label>
-    <mat-select formControlName="tags" multiple>
-      <mat-option *ngFor="let tag of availableTags" [value]="tag">
-        {{ tag }}
-      </mat-option>
-    </mat-select>
-    <mat-icon matSuffix>label</mat-icon>
-  </mat-form-field>
+  <app-filterable-select
+    class="filters-field"
+    [label]="'backlogFilter.tags' | translate"
+    [control]="filtersForm.controls['tags']"
+    [options]="tagOptions"
+    [multiple]="true"
+    icon="label"
+    [searchPlaceholder]="'backlogFilter.searchPlaceholder' | translate"
+    [noResultsLabel]="'backlogFilter.noResults' | translate"
+  ></app-filterable-select>
 
   <mat-form-field appearance="outline" class="filters-field">
     <mat-label>{{ 'backlogFilter.type' | translate }}</mat-label>
@@ -50,16 +51,16 @@
     <mat-icon matSuffix>info</mat-icon>
   </mat-form-field>
 
-  <mat-form-field appearance="outline" class="filters-field">
-    <mat-label>{{ 'backlogFilter.user' | translate }}</mat-label>
-    <mat-select formControlName="user">
-      <mat-option [value]="null">{{ 'backlogFilter.allUsers' | translate }}</mat-option>
-      <mat-option *ngFor="let user of availableUsers" [value]="user">
-        {{ user }}
-      </mat-option>
-    </mat-select>
-    <mat-icon matSuffix>person</mat-icon>
-  </mat-form-field>
+  <app-filterable-select
+    class="filters-field"
+    [label]="'backlogFilter.user' | translate"
+    [control]="filtersForm.controls['user']"
+    [options]="userOptions"
+    [allOptionLabel]="'backlogFilter.allUsers' | translate"
+    icon="person"
+    [searchPlaceholder]="'backlogFilter.searchPlaceholder' | translate"
+    [noResultsLabel]="'backlogFilter.noResults' | translate"
+  ></app-filterable-select>
 
   <mat-form-field appearance="outline" class="filters-field">
     <mat-label>{{ 'backlogFilter.reminder' | translate }}</mat-label>

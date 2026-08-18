@@ -13,6 +13,10 @@ import {
   CARD_SORT_OPTIONS,
   sortDirectionLabelKeys,
 } from '../../models/filter-options';
+import {
+  FilterableSelectComponent,
+  FilterableSelectOption,
+} from '../filterable-select/filterable-select.component';
 
 // Renders the filter fields (tags, type, status, source, user, reminder, unread, date
 // range) used to define dynamic collection membership, plus the order the matching
@@ -21,15 +25,15 @@ import {
 // edit dialogs.
 @Component({
   selector: 'app-dynamic-collection-filters-fields',
-  imports: [CommonModule, SharedMaterialModule, ReactiveFormsModule],
+  imports: [CommonModule, SharedMaterialModule, ReactiveFormsModule, FilterableSelectComponent],
   templateUrl: './dynamic-collection-filters-fields.component.html',
   styleUrl: './dynamic-collection-filters-fields.component.scss',
 })
 export class DynamicCollectionFiltersFieldsComponent implements OnInit, OnDestroy {
   @Input({ required: true }) filtersForm!: FormGroup;
 
-  availableTags: string[] = [];
-  availableUsers: string[] = [];
+  tagOptions: FilterableSelectOption<string>[] = [];
+  userOptions: FilterableSelectOption<string>[] = [];
   statusOptions: { value: CardStatus; labelKey: string }[] = CARD_STATUS_OPTIONS;
   typeOptions: { value: CardType; labelKey: string }[] = CARD_TYPE_OPTIONS;
   sourceOptions: { value: CardSourceType; labelKey: string }[] = CARD_SOURCE_OPTIONS;
@@ -50,14 +54,14 @@ export class DynamicCollectionFiltersFieldsComponent implements OnInit, OnDestro
   ngOnInit(): void {
     this.subscriptions.add(
       this.cardsService.cards$.subscribe(cards => {
-        this.availableTags = [
+        this.tagOptions = [
           ...new Set(cards.flatMap(card => card.tags || []).filter(tag => !!tag)),
-        ].sort();
-        this.availableUsers = [
+        ].map(tag => ({ value: tag, label: tag }));
+        this.userOptions = [
           ...new Set(
             cards.map(card => card.user_id).filter((userId): userId is string => !!userId)
           ),
-        ].sort();
+        ].map(userId => ({ value: userId, label: userId }));
       })
     );
 

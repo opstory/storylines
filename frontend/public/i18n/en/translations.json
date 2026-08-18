@@ -98,7 +98,9 @@
     "deadline": "Deadline",
     "deadlineSortHint": "Cards without a deadline are listed last.",
     "mostUrgentFirst": "Most urgent first",
-    "leastUrgentFirst": "Least urgent first"
+    "leastUrgentFirst": "Least urgent first",
+    "searchPlaceholder": "Search...",
+    "noResults": "No results"
   },
   "backlog": {
     "title": "Cards",
