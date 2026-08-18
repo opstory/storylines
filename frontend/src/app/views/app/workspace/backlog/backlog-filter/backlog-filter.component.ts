@@ -38,10 +38,14 @@ import {
   CreateCollectionDialogComponent,
   CreateCollectionDialogResult,
 } from '../../../../../components/create-collection-dialog/create-collection-dialog.component';
+import {
+  FilterableSelectComponent,
+  FilterableSelectOption,
+} from '../../../../../components/filterable-select/filterable-select.component';
 
 @Component({
   selector: 'app-backlog-filter',
-  imports: [CommonModule, SharedMaterialModule, ReactiveFormsModule],
+  imports: [CommonModule, SharedMaterialModule, ReactiveFormsModule, FilterableSelectComponent],
   templateUrl: './backlog-filter.component.html',
   styleUrl: './backlog-filter.component.scss',
 })
@@ -60,8 +64,8 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
 
   // Available filter options (computed from cards)
   availableCollections: Collection[] = [];
-  availableTags: string[] = [];
-  availableUsers: string[] = [];
+  tagOptions: FilterableSelectOption<string>[] = [];
+  userOptions: FilterableSelectOption<string>[] = [];
 
   // Status filter options
   statusOptions: { value: CardStatus; labelKey: string }[] = CARD_STATUS_OPTIONS;
@@ -199,20 +203,20 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
       .sort((a, b) => a!.name.localeCompare(b!.name));
 
     // Extract unique tags
-    this.availableTags = [
+    this.tagOptions = [
       ...new Set(
         this.cards.flatMap(card => card.tags || []).filter(tag => tag !== null && tag !== undefined)
       ),
-    ].sort();
+    ].map(tag => ({ value: tag, label: tag }));
 
     // Extract unique users
-    this.availableUsers = [
+    this.userOptions = [
       ...new Set(
         this.cards
           .map(card => card.user_id)
-          .filter(userId => userId !== null && userId !== undefined)
+          .filter((userId): userId is string => userId !== null && userId !== undefined)
       ),
-    ].sort();
+    ].map(userId => ({ value: userId, label: userId }));
   }
 
   clearFilters() {
@@ -260,6 +264,10 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
 
   setMyFilter() {
     if (this.currentUser) this.filterForm.patchValue({ user: this.currentUser });
+  }
+
+  isCurrentUserAvailable(): boolean {
+    return !!this.currentUser && this.userOptions.some(option => option.value === this.currentUser);
   }
 
   // Dynamic collections don't support filtering by collection (that would be

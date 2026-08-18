@@ -23,7 +23,7 @@
         [matTooltip]="'backlogFilter.myCards' | translate"
         (click)="setMyFilter()"
         *ngIf="currentUser"
-        [disabled]="!availableUsers.includes(currentUser)"
+        [disabled]="!isCurrentUserAvailable()"
       >
         <mat-icon>person</mat-icon>
       </button>
@@ -57,15 +57,16 @@
         <mat-icon matSuffix>category</mat-icon>
       </mat-form-field>
 
-      <mat-form-field appearance="outline" class="tags-field">
-        <mat-label>{{ 'backlogFilter.tags' | translate }}</mat-label>
-        <mat-select formControlName="tags" multiple>
-          <mat-option *ngFor="let tag of availableTags" [value]="tag">
-            {{ tag }}
-          </mat-option>
-        </mat-select>
-        <mat-icon matSuffix>label</mat-icon>
-      </mat-form-field>
+      <app-filterable-select
+        class="tags-field"
+        [label]="'backlogFilter.tags' | translate"
+        [control]="filterForm.controls['tags']"
+        [options]="tagOptions"
+        [multiple]="true"
+        icon="label"
+        [searchPlaceholder]="'backlogFilter.searchPlaceholder' | translate"
+        [noResultsLabel]="'backlogFilter.noResults' | translate"
+      ></app-filterable-select>
 
       <mat-form-field appearance="outline" class="source-field">
         <mat-label>{{ 'backlogFilter.source' | translate }}</mat-label>
@@ -119,16 +120,16 @@
     <!-- User Filter & reminder-->
     <div class="filter-row">
       <!-- User Filter -->
-      <mat-form-field appearance="outline" class="user-field">
-        <mat-label>{{ 'backlogFilter.user' | translate }}</mat-label>
-        <mat-select formControlName="user">
-          <mat-option value="">{{ 'backlogFilter.allUsers' | translate }}</mat-option>
-          <mat-option *ngFor="let user of availableUsers" [value]="user">
-            {{ user }}
-          </mat-option>
-        </mat-select>
-        <mat-icon matSuffix>person</mat-icon>
-      </mat-form-field>
+      <app-filterable-select
+        class="user-field"
+        [label]="'backlogFilter.user' | translate"
+        [control]="filterForm.controls['user']"
+        [options]="userOptions"
+        [allOptionLabel]="'backlogFilter.allUsers' | translate"
+        icon="person"
+        [searchPlaceholder]="'backlogFilter.searchPlaceholder' | translate"
+        [noResultsLabel]="'backlogFilter.noResults' | translate"
+      ></app-filterable-select>
 
       <!-- Reminder Filter -->
       <mat-form-field appearance="outline" class="reminder-field">

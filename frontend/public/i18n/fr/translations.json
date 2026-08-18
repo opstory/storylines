@@ -98,7 +98,9 @@
     "deadline": "Échéance",
     "deadlineSortHint": "Les cartes sans échéance sont affichées en dernier.",
     "mostUrgentFirst": "Plus urgentes d'abord",
-    "leastUrgentFirst": "Moins urgentes d'abord"
+    "leastUrgentFirst": "Moins urgentes d'abord",
+    "searchPlaceholder": "Rechercher...",
+    "noResults": "Aucun résultat"
   },
   "backlog": {
     "title": "Cartes",
