@@ -897,6 +897,119 @@ class CardService:
 
         return affected_cards
 
+    @staticmethod
+    async def copy_card_to_workspace(
+        card: Card,
+        source_organization_name: str,
+        source_workspace_name: str,
+        target_organization_id: str,
+        target_organization_name: str,
+        target_workspace_id: str,
+        target_workspace_name: str,
+        user_id: str,
+    ) -> Card:
+        """Copy a card into another workspace (possibly another organization) as a fully
+        independent card: same content/authors, cloned audit history, duplicated
+        attachments. Does not modify the original card besides its audit log."""
+        # Import here to avoid circular imports
+        from services.audit_service import AuditService
+
+        new_card = Card(
+            title=card.title,
+            type=card.type,
+            collection_id=None,
+            tags=list(card.tags),
+            timestamp=card.timestamp,
+            content=card.content,
+            reminder_date=None,
+            reminder_acknowledged=False,
+            high_priority=card.high_priority,
+            position=0,
+            source=card.source,
+            is_unread=True,
+            is_sticky=False,
+            featured_attachment_id=None,
+            deadline=card.deadline,
+            status=card.status,
+            user_id=card.user_id,
+            workspace_id=target_workspace_id,
+            organization_id=target_organization_id,
+        )
+        await new_card.insert()
+
+        # Duplicate attachment records (metadata only, same underlying storage object)
+        attachment_id_map = await AttachmentService.copy_attachments_for_card(
+            str(card.id), str(new_card.id)
+        )
+        if card.featured_attachment_id and card.featured_attachment_id in attachment_id_map:
+            new_card.featured_attachment_id = attachment_id_map[card.featured_attachment_id]
+            await new_card.save()
+
+        # Clone the full audit history, preserving original authors and timestamps
+        await AuditService.clone_card_history(
+            source_card_id=str(card.id),
+            target_card_id=str(new_card.id),
+            target_organization_id=target_organization_id,
+            target_workspace_id=target_workspace_id,
+        )
+
+        # Record the copy on both ends
+        await AuditService.log_card_copied(
+            organization_id=card.organization_id,
+            workspace_id=card.workspace_id,
+            card_id=str(card.id),
+            user_id=user_id,
+            direction="copied_to",
+            other_organization_id=target_organization_id,
+            other_organization_name=target_organization_name,
+            other_workspace_id=target_workspace_id,
+            other_workspace_name=target_workspace_name,
+            other_card_id=str(new_card.id),
+        )
+        await AuditService.log_card_copied(
+            organization_id=target_organization_id,
+            workspace_id=target_workspace_id,
+            card_id=str(new_card.id),
+            user_id=user_id,
+            direction="copied_from",
+            other_organization_id=card.organization_id,
+            other_organization_name=source_organization_name,
+            other_workspace_id=card.workspace_id,
+            other_workspace_name=source_workspace_name,
+            other_card_id=str(card.id),
+        )
+
+        return new_card
+
+
+class AttachmentService:
+    @staticmethod
+    async def copy_attachments_for_card(source_card_id: str, target_card_id: str) -> dict:
+        """Duplicate attachment metadata from one card to another, reusing the same
+        MinIO object_key/thumbnail_object_key (no byte duplication). Returns a map of
+        {old_attachment_id: new_attachment_id}."""
+        source_attachments = await Attachment.find(Attachment.card_id == source_card_id).to_list()
+
+        id_map = {}
+        for attachment in source_attachments:
+            new_attachment = Attachment(
+                card_id=target_card_id,
+                filename=attachment.filename,
+                original_filename=attachment.original_filename,
+                content_type=attachment.content_type,
+                file_size=attachment.file_size,
+                description=attachment.description,
+                object_key=attachment.object_key,
+                uploaded_by=attachment.uploaded_by,
+                uploaded_at=attachment.uploaded_at,
+                is_image=attachment.is_image,
+                thumbnail_object_key=attachment.thumbnail_object_key,
+            )
+            await new_attachment.insert()
+            id_map[attachment.id] = new_attachment.id
+
+        return id_map
+
 
 class UserService:
     @staticmethod

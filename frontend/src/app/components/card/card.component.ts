@@ -33,6 +33,10 @@ import { StorylineService } from '../../services/storyline.service';
 import { CollectionService } from '../../services/collections.service';
 import { CardMenuComponent, CardMenuAction } from './card-menu/card-menu.component';
 import { CardsMenuComponent, CardsMenuAction } from './cards-menu/cards-menu.component';
+import {
+  CopyToWorkspaceDialogComponent,
+  CopyToWorkspaceDialogResult,
+} from '../copy-to-workspace-dialog/copy-to-workspace-dialog.component';
 import { ReminderMenuComponent } from './reminder-menu/reminder-menu.component';
 import { DeadlineMenuComponent } from './deadline-menu/deadline-menu.component';
 import { Router } from '@angular/router';
@@ -136,6 +140,7 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit, OnChange
     editCollection: () => {},
     editCard: () => this.openCardDetails(),
     editStorylines: () => {},
+    copyToWorkspace: () => this.openCopyToWorkspaceDialog([this.card._id]),
   };
 
   // Grouped cards menu actions
@@ -151,6 +156,8 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit, OnChange
     copyCards: () => this.copyGroupedCards(),
     deleteCards: () => this.deleteGroupedCards(),
     clearSelection: () => this.dragStateService.clearGroup(),
+    copyToWorkspace: () =>
+      this.openCopyToWorkspaceDialog(this.dragStateService.getGroupedCardIds()),
   };
 
   // Event emitters for drag operations
@@ -596,6 +603,20 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit, OnChange
     if (!this.card) return;
 
     this.cardContentFormatterService.copySingleCard(this.card);
+  }
+
+  openCopyToWorkspaceDialog(cardIds: string[]): void {
+    if (cardIds.length === 0) return;
+
+    const dialogRef = this.dialog.open(CopyToWorkspaceDialogComponent, {
+      data: { cardCount: cardIds.length },
+      width: '520px',
+    });
+
+    dialogRef.afterClosed().subscribe((result?: CopyToWorkspaceDialogResult) => {
+      if (!result) return;
+      this.CardsService.copyCardsToWorkspace(cardIds, result.organizationId, result.workspaceId);
+    });
   }
 
   // Mouse hover event handlers

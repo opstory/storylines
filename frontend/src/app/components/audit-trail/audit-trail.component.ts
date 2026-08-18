@@ -101,6 +101,8 @@ export class AuditTrailComponent implements OnInit, OnDestroy {
         return 'cancel';
       case AuditActionType.COMMENT_ADDED:
         return 'comment';
+      case AuditActionType.CARD_COPIED:
+        return 'copy';
       default:
         return 'info';
     }
@@ -123,6 +125,8 @@ export class AuditTrailComponent implements OnInit, OnDestroy {
         return 'completion-icon';
       case AuditActionType.COMMENT_ADDED:
         return 'comment-icon';
+      case AuditActionType.CARD_COPIED:
+        return 'copy-icon';
       default:
         return '';
     }

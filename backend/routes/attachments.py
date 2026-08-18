@@ -265,12 +265,23 @@ async def delete_attachment(attachment_id: str, user_info: DualAuthUserInfo = De
     card = await CardService.get_card_by_id(attachment.card_id)
     await verify_user_organization_access(user_info, card.organization_id)
 
-    # Delete main file from MinIO
-    delete_file(attachment.object_key)
+    # Copied cards can share their object_key/thumbnail_object_key with another
+    # attachment record (see CardService.copy_card_to_workspace) — only remove the
+    # underlying MinIO object once no attachment record still references it.
+    other_main_refs = await Attachment.find(
+        Attachment.object_key == attachment.object_key,
+        Attachment.id != attachment.id,
+    ).count()
+    if other_main_refs == 0:
+        delete_file(attachment.object_key)
 
-    # Delete thumbnail if exists
     if attachment.thumbnail_object_key:
-        delete_file(attachment.thumbnail_object_key, bucket_name=THUMBNAILS_BUCKET)
+        other_thumbnail_refs = await Attachment.find(
+            Attachment.thumbnail_object_key == attachment.thumbnail_object_key,
+            Attachment.id != attachment.id,
+        ).count()
+        if other_thumbnail_refs == 0:
+            delete_file(attachment.thumbnail_object_key, bucket_name=THUMBNAILS_BUCKET)
 
     # Log attachment removal before deleting from database
     await AuditService.log_attachment_removed(
