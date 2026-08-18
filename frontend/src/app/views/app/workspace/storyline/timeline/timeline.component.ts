@@ -53,6 +53,8 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
     label?: string;
   }[] = [];
 
+  private readonly minRangeMs = 3 * 60 * 60 * 1000; // 3 hours in milliseconds
+  private readonly maxRangeMs = 100 * 365.25 * 24 * 60 * 60 * 1000; // 100 years in milliseconds
   private timeUpdateInterval?: number;
   private hoverSubscription?: Subscription;
   private dialog = inject(MatDialog);
@@ -434,10 +436,16 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
     else this.toDateChange.emit(newDate);
   }
 
-  zoomIn(strength: number = 1): void {
-    const minRange = 3 * 60 * 60 * 1000; // 3 hours in milliseconds
+  // Scales zoom strength to how zoomed out the timeline currently is, so a single
+  // button click has a comparable effect to a single wheel tick at that zoom level.
+  private getZoomMultiplier(): number {
+    const daysShown = this.range / (24 * 60 * 60 * 1000);
+    return Math.max(1, Math.floor(daysShown));
+  }
+
+  zoomIn(strength: number = this.getZoomMultiplier()): void {
     // Prevent zooming in if already at minimum range
-    if (this.range <= minRange) return;
+    if (this.range <= this.minRangeMs) return;
     const newFromDate = new Date(this.fromDate);
     const newToDate = new Date(this.toDate);
     newFromDate.setHours(newFromDate.getHours() + strength);
@@ -446,7 +454,9 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
     this.toDateChange.emit(newToDate);
   }
 
-  zoomOut(strength: number = 1): void {
+  zoomOut(strength: number = this.getZoomMultiplier()): void {
+    // Prevent zooming out if already at maximum range
+    if (this.range >= this.maxRangeMs) return;
     const newFromDate = new Date(this.fromDate);
     const newToDate = new Date(this.toDate);
     newFromDate.setHours(newFromDate.getHours() - strength);
@@ -455,7 +465,7 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
     this.toDateChange.emit(newToDate);
   }
 
-  shiftTimeline(direction: 'up' | 'down', strength: number = 1): void {
+  shiftTimeline(direction: 'up' | 'down', strength: number = this.getZoomMultiplier()): void {
     const offset = direction === 'up' ? -strength : strength;
     const newFromDate = new Date(this.fromDate);
     const newToDate = new Date(this.toDate);
@@ -469,12 +479,7 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
     event.preventDefault();
     const direction = event.deltaY > 0 ? 'down' : 'up';
     const wheelStrength = Math.max(1, Math.floor(Math.abs(event.deltaY) / 100));
-
-    // Calculate zoom multiplier based on how zoomed out we are
-    const daysShown = this.range / (24 * 60 * 60 * 1000);
-    const zoomMultiplier = Math.max(1, Math.floor(daysShown));
-
-    const strength = wheelStrength * zoomMultiplier;
+    const strength = wheelStrength * this.getZoomMultiplier();
 
     if (event.shiftKey || event.ctrlKey) {
       if (direction === 'down') this.zoomOut(strength);
@@ -518,7 +523,9 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
     });
 
     dialogRef.afterClosed().subscribe((adjustedDate: Date | null) => {
-      if (adjustedDate) this.fromDateChange.emit(adjustedDate);
+      if (!adjustedDate) return;
+      const minDate = new Date(this.toDate.getTime() - this.maxRangeMs);
+      this.fromDateChange.emit(adjustedDate < minDate ? minDate : adjustedDate);
     });
   }
 
@@ -533,7 +540,9 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
     });
 
     dialogRef.afterClosed().subscribe((adjustedDate: Date | null) => {
-      if (adjustedDate) this.toDateChange.emit(adjustedDate);
+      if (!adjustedDate) return;
+      const maxDate = new Date(this.fromDate.getTime() + this.maxRangeMs);
+      this.toDateChange.emit(adjustedDate > maxDate ? maxDate : adjustedDate);
     });
   }
 

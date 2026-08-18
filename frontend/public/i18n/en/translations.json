@@ -264,6 +264,7 @@
     "closed": "Closed",
     "closedSingular": "Closed",
     "actions": "Storyline actions",
+    "seeInTimeline": "See in timeline",
     "empty": "No cards in this storyline",
     "renameAction": "Rename",
     "closeAction": "Close",

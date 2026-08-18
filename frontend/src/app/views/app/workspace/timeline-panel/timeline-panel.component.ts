@@ -62,6 +62,7 @@ export class TimelinePanelComponent implements OnInit, OnDestroy {
   private translate = inject(TranslateService);
   private panelStateSubscription?: Subscription;
   private dragStateSub: Subscription | null = null;
+  private rangeRequestSub?: Subscription;
 
   constructor(
     public storylineService: StorylineService,
@@ -110,11 +111,21 @@ export class TimelinePanelComponent implements OnInit, OnDestroy {
 
     // Emit initial state
     this.emitTimelineFilterState();
+
+    // Apply range requests coming from elsewhere (e.g. "see in timeline" on a storyline)
+    this.rangeRequestSub = this.timelineFilterService.rangeRequest$.subscribe(
+      ({ fromDate, toDate }) => {
+        this.currentShiftFromDate = fromDate;
+        this.currentShiftToDate = toDate;
+        this.emitTimelineFilterState();
+      }
+    );
   }
 
   ngOnDestroy(): void {
     this.panelStateSubscription?.unsubscribe();
     if (this.dragStateSub) this.dragStateSub.unsubscribe();
+    this.rangeRequestSub?.unsubscribe();
   }
 
   onCollapseChanged(event: boolean): void {
