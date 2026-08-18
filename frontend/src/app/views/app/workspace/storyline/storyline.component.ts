@@ -319,9 +319,15 @@ export class StorylineComponent implements OnInit, OnDestroy {
 
   // Context menu methods
   getStorylineMenuItems(storyline: Storyline): DropdownItemConfig[] {
+    // Cache key includes the closed state so that closing/reopening a storyline
+    // (which happens asynchronously, after this getter may already have re-run
+    // and re-cached the pre-change items) always resolves to the right items
+    // instead of a stale cached entry from before the change.
+    const cacheKey = `${storyline.id}:${storyline.closed}`;
+
     // Return cached items if available
-    if (this.menuItemsCache.has(storyline.id)) {
-      return this.menuItemsCache.get(storyline.id)!;
+    if (this.menuItemsCache.has(cacheKey)) {
+      return this.menuItemsCache.get(cacheKey)!;
     }
 
     const items: DropdownItemConfig[] = [
@@ -355,7 +361,7 @@ export class StorylineComponent implements OnInit, OnDestroy {
     });
 
     // Cache the items
-    this.menuItemsCache.set(storyline.id, items);
+    this.menuItemsCache.set(cacheKey, items);
     return items;
   }
 
@@ -371,7 +377,6 @@ export class StorylineComponent implements OnInit, OnDestroy {
 
   renameStoryline(storyline: Storyline): void {
     if (!storyline) return;
-    this.menuItemsCache.delete(storyline.id);
 
     this.storylines$.pipe(take(1)).subscribe(storylines => {
       const dialogRef = this.dialog.open(RenameStorylineDialogComponent, {
@@ -407,7 +412,6 @@ export class StorylineComponent implements OnInit, OnDestroy {
 
   closeStoryline(storyline: Storyline): void {
     if (!storyline) return;
-    this.menuItemsCache.delete(storyline.id);
 
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
       data: {
@@ -434,7 +438,17 @@ export class StorylineComponent implements OnInit, OnDestroy {
 
   reopenStoryline(storyline: Storyline): void {
     if (!storyline) return;
-    this.menuItemsCache.delete(storyline.id);
+
+    if (!this.storylineService.hasCapacityForNewStoryline()) {
+      this.snackBar.open(
+        this.translate.instant('storylinePanel.maxReachedReopenTooltip', {
+          max: this.storylineService.maxStorylines,
+        }),
+        this.translate.instant('common.close'),
+        { duration: 3000 }
+      );
+      return;
+    }
 
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
       data: {
@@ -447,12 +461,19 @@ export class StorylineComponent implements OnInit, OnDestroy {
 
     dialogRef.afterClosed().subscribe((confirmed: boolean) => {
       if (confirmed) {
-        this.storylineService.reopenStoryline(storyline.id);
-        this.snackBar.open(
-          this.translate.instant('storylinePanel.reopenSuccess', { name: storyline.name }),
-          this.translate.instant('common.close'),
-          {
-            duration: 3000,
+        this.storylineService.reopenStoryline(
+          storyline.id,
+          () => {
+            this.snackBar.open(
+              this.translate.instant('storylinePanel.reopenSuccess', { name: storyline.name }),
+              this.translate.instant('common.close'),
+              { duration: 3000 }
+            );
+          },
+          message => {
+            this.snackBar.open(message, this.translate.instant('common.close'), {
+              duration: 3000,
+            });
           }
         );
       }
@@ -466,7 +487,7 @@ export class StorylineComponent implements OnInit, OnDestroy {
 
   deleteStoryline(storyline: Storyline): void {
     if (!storyline) return;
-    this.menuItemsCache.delete(storyline.id);
+    this.menuItemsCache.delete(`${storyline.id}:${storyline.closed}`);
 
     let confirmMessage = this.translate.instant('storylinePanel.deleteConfirm', {
       name: storyline.name,

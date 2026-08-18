@@ -1072,10 +1072,13 @@ class StorylineService:
         # Verify workspace exists
         await OrganizationService.get_workspace_by_id(organization_id, workspace_id)
 
-        # Enforce the max storylines per workspace limit
+        # Enforce the max storylines per workspace limit (closed storylines don't count)
         max_storylines = StorylineService.get_max_storylines()
-        storyline_count = await Storyline.find(Storyline.workspace_id == workspace_id).count()
-        if storyline_count >= max_storylines:
+        open_storyline_count = await Storyline.find(
+            Storyline.workspace_id == workspace_id,
+            Storyline.closed == False,  # noqa: E712 (MongoDB comparison)
+        ).count()
+        if open_storyline_count >= max_storylines:
             raise HTTPException(
                 status_code=400,
                 detail=f"Maximum number of storylines ({max_storylines}) reached for this workspace",
@@ -1144,6 +1147,20 @@ class StorylineService:
         storyline = await Storyline.get(storyline_id)
         if not storyline or storyline.workspace_id != workspace_id:
             raise HTTPException(status_code=404, detail="Storyline not found")
+
+        # Reopening a closed storyline still has to respect the max number of
+        # concurrently open storylines (closed storylines themselves don't count)
+        if storyline_data.closed is False and storyline.closed:
+            max_storylines = StorylineService.get_max_storylines()
+            open_storyline_count = await Storyline.find(
+                Storyline.workspace_id == workspace_id,
+                Storyline.closed == False,  # noqa: E712 (MongoDB comparison)
+            ).count()
+            if open_storyline_count >= max_storylines:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Maximum number of storylines ({max_storylines}) reached for this workspace",  # noqa: E501
+                )
 
         # Verify card_ids
         if storyline_data.card_ids is not None:

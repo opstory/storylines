@@ -28,7 +28,7 @@ export class StorylineService implements OnDestroy {
   public canAddStoryline$: Observable<boolean> = combineLatest([
     this.storylines$,
     this.maxStorylines$,
-  ]).pipe(map(([storylines, max]) => storylines.length < max));
+  ]).pipe(map(([storylines, max]) => storylines.filter(s => !s.closed).length < max));
 
   constructor(
     private apiService: ApiService,
@@ -213,10 +213,13 @@ export class StorylineService implements OnDestroy {
   }
 
   /**
-   * Synchronous check against the last known storyline count/limit
+   * Synchronous check against the last known count of open (non-closed)
+   * storylines and the limit. Also used to check whether a closed storyline
+   * can be reopened, since reopening turns it back into an open storyline.
    */
   public hasCapacityForNewStoryline(): boolean {
-    return this.storylinesSubject.value.length < this.maxStorylinesSubject.value;
+    const openCount = this.storylinesSubject.value.filter(s => !s.closed).length;
+    return openCount < this.maxStorylinesSubject.value;
   }
 
   public get maxStorylines(): number {
@@ -560,7 +563,11 @@ export class StorylineService implements OnDestroy {
       });
   }
 
-  public reopenStoryline(storylineId: string): void {
+  public reopenStoryline(
+    storylineId: string,
+    onSuccess?: () => void,
+    onError?: (message: string) => void
+  ): void {
     if (!this.workspaceId) return;
 
     const currentStorylines = this.storylinesSubject.value;
@@ -581,14 +588,17 @@ export class StorylineService implements OnDestroy {
             storyline.open();
             storyline.updateColor();
             this.storylinesSubject.next([...currentStorylines]);
+            if (onSuccess) onSuccess();
           },
-          error: error => {
+          error: (error: HttpErrorResponse) => {
             console.error('Error reopening storyline:', error);
+            if (onError) onError(error.error?.detail || 'Error reopening storyline');
           },
         });
       })
       .catch(error => {
         console.error('Error reopening storyline:', error);
+        if (onError) onError(error?.error?.detail || 'Error reopening storyline');
       });
   }
 

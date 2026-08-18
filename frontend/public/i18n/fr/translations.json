@@ -285,7 +285,8 @@
     "deleteConfirm": "Êtes-vous sûr de vouloir supprimer la storyline \"{{name}}\" ?",
     "deleteContains": "Cette storyline contient {{count}} carte(s).",
     "deleteSuccess": "La storyline \"{{name}}\" a été supprimée avec succès.",
-    "maxReachedTooltip": "Nombre maximum de storylines atteint ({{max}}). Supprimez-en une pour en créer une nouvelle."
+    "maxReachedTooltip": "Nombre maximum de storylines atteint ({{max}}). Supprimez-en une pour en créer une nouvelle.",
+    "maxReachedReopenTooltip": "Nombre maximum de storylines ouvertes atteint ({{max}}). Clôturez-en une pour rouvrir celle-ci."
   },
   "timelinePanel": {
     "newStoryline": "Nouvelle storyline"

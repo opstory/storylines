@@ -285,7 +285,8 @@
     "deleteConfirm": "Are you sure you want to delete the storyline \"{{name}}\"?",
     "deleteContains": "This storyline contains {{count}} card(s).",
     "deleteSuccess": "The storyline \"{{name}}\" was deleted successfully.",
-    "maxReachedTooltip": "Maximum number of storylines reached ({{max}}). Delete one to create a new one."
+    "maxReachedTooltip": "Maximum number of storylines reached ({{max}}). Delete one to create a new one.",
+    "maxReachedReopenTooltip": "Maximum number of open storylines reached ({{max}}). Close one to reopen this storyline."
   },
   "timelinePanel": {
     "newStoryline": "New storyline"
