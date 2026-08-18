@@ -297,6 +297,13 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
     });
   }
 
+  selectAllCards(): void {
+    this.dragStateService.clearGroup();
+    this.filteredCards$.pipe(take(1)).subscribe(cards => {
+      cards.forEach(card => this.dragStateService.addToGroup(card._id, null));
+    });
+  }
+
   toggleHoverEffect(): void {
     this.cardHoverService.toggleHoverEffect();
     this.hoverEnabled = this.cardHoverService.isHoverEnabled();

@@ -32,6 +32,13 @@ import { ConfirmDialogComponent } from '../../../../shared/components/confirm-di
 import { Collection } from '../../../../models/organizations';
 import { CollapsiblePanelComponent } from '../../../../components/collapsible-panel/collapsible-panel.component';
 import { TranslateService } from '@ngx-translate/core';
+import {
+  IconButtonComponent,
+  DropdownDirective,
+  DropdownTriggerDirective,
+  DropdownMenuComponent,
+  DropdownItemConfig,
+} from '@design-system-rte/angular';
 
 @Component({
   selector: 'app-collections',
@@ -41,6 +48,10 @@ import { TranslateService } from '@ngx-translate/core';
     CardComponent,
     CounterComponent,
     CollapsiblePanelComponent,
+    IconButtonComponent,
+    DropdownDirective,
+    DropdownTriggerDirective,
+    DropdownMenuComponent,
   ],
   templateUrl: './collections.component.html',
   styleUrl: './collections.component.scss',
@@ -55,11 +66,11 @@ export class CollectionsComponent implements OnInit, OnDestroy {
   // Drag and drop state
   dragOverPosition: string | null = null;
 
-  // Selected collection for context menu
-  selectedCollection: Collection | null = null;
-
   // Individually folded collections
   collapsedCollectionIds: Set<string> = new Set();
+
+  // Cache for menu items to prevent infinite change detection
+  private menuItemsCache = new Map<string, DropdownItemConfig[]>();
 
   // Event emitters
   @Output() createCard = new EventEmitter<{
@@ -103,6 +114,7 @@ export class CollectionsComponent implements OnInit, OnDestroy {
   ngOnDestroy() {
     // Clean up shortcuts when component is destroyed
     this.keyboardShortcutService.unregisterShortcut(this.newCardShortcut);
+    this.menuItemsCache.clear();
   }
 
   // TrackBy function to prevent unnecessary re-rendering of cards
@@ -235,9 +247,62 @@ export class CollectionsComponent implements OnInit, OnDestroy {
     this.createCard.emit({ content });
   }
 
-  // Collection management methods
-  setSelectedCollection(collection: Collection): void {
-    this.selectedCollection = collection;
+  // Context menu methods
+  getCollectionMenuItems(collection: Collection): DropdownItemConfig[] {
+    const cardCount = this.getCardFromCollection(collection).length;
+    const cacheKey = `${collection._id}:${collection.is_dynamic}:${cardCount > 0}`;
+
+    // Return cached items if available
+    if (this.menuItemsCache.has(cacheKey)) {
+      return this.menuItemsCache.get(cacheKey)!;
+    }
+
+    const items: DropdownItemConfig[] = [
+      {
+        id: `rename-${collection._id}`,
+        label: this.translate.instant('collections.renameAction'),
+        leftIcon: 'edit',
+      },
+    ];
+
+    if (collection.is_dynamic) {
+      items.push({
+        id: `edit-filters-${collection._id}`,
+        label: this.translate.instant('collections.editFiltersAction'),
+        leftIcon: 'tune',
+      });
+    }
+
+    if (cardCount > 0) {
+      items.push({
+        id: `select-all-${collection._id}`,
+        label: this.translate.instant('collections.selectAllAction'),
+        leftIcon: 'checkbox',
+      });
+    }
+
+    // Separate the destructive delete action from the rest of the menu
+    items[items.length - 1].hasSeparator = true;
+
+    items.push({
+      id: `delete-${collection._id}`,
+      label: this.translate.instant('collections.deleteAction'),
+      leftIcon: 'delete',
+    });
+
+    // Cache the items
+    this.menuItemsCache.set(cacheKey, items);
+    return items;
+  }
+
+  onCollectionMenuEvent(event: any, collection: Collection): void {
+    const itemId = event?.id || event?.item?.id;
+    if (!itemId) return;
+
+    if (itemId.startsWith('rename-')) this.renameCollection(collection);
+    else if (itemId.startsWith('edit-filters-')) this.editCollectionFilters(collection);
+    else if (itemId.startsWith('select-all-')) this.selectAllInCollection(collection);
+    else if (itemId.startsWith('delete-')) this.deleteCollection(collection);
   }
 
   isCollectionCollapsed(collectionId: string): boolean {

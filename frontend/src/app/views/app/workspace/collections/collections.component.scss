@@ -42,7 +42,7 @@
     min-width: 300px;
 
     .name {
-      margin-bottom: 8px;
+      margin-top: 4px;
       display: flex;
       align-items: center;
       gap: 4px;
@@ -113,6 +113,12 @@
       // Drag and drop styles
       &.drag-over {
         background-color: var(--mat-sys-surface-variant);
+      }
+
+      .no-cards {
+        font-size: 12px;
+        font-style: italic;
+        opacity: 0.5;
       }
 
       // Drop zone styles

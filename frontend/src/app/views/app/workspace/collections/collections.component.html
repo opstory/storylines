@@ -37,14 +37,21 @@
           [count]="cards.length"
           [clearBackground]="true"
         />
-        <button
-          mat-icon-button
-          [matMenuTriggerFor]="collectionMenu"
-          (click)="setSelectedCollection(collection)"
+        <div
+          rteDropdown
+          rteDropdownPosition="left"
+          (menuEvent)="onCollectionMenuEvent($event, collection)"
           class="collection-menu-btn"
         >
-          <mat-icon>more_vert</mat-icon>
-        </button>
+          <rte-icon-button
+            rteDropdownTrigger
+            name="more-vert"
+            [ariaLabel]="'collections.actions' | translate"
+            variant="neutral"
+            size="m"
+          ></rte-icon-button>
+          <rte-dropdown-menu [items]="getCollectionMenuItems(collection)" />
+        </div>
       </div>
 
       <!-- Cards -->
@@ -65,6 +72,10 @@
           (drop)="onDropAtPosition($event, collection, 0)"
           *ngIf="!collection.is_dynamic && getCardFromCollection(collection).length > 0"
         ></div>
+
+        <div *ngIf="getCardFromCollection(collection).length === 0" class="no-cards">
+          <p>{{ 'collections.empty' | translate }}</p>
+        </div>
 
         <ng-container
           *ngFor="
@@ -88,31 +99,3 @@
     </div>
   </div>
 </app-collapsible-panel>
-
-<!-- Collection context menu -->
-<mat-menu #collectionMenu="matMenu">
-  <button mat-menu-item (click)="renameCollection(selectedCollection)" *ngIf="selectedCollection">
-    <mat-icon>edit</mat-icon>
-    <span>{{ 'collections.renameAction' | translate }}</span>
-  </button>
-  <button
-    mat-menu-item
-    (click)="editCollectionFilters(selectedCollection)"
-    *ngIf="selectedCollection && selectedCollection.is_dynamic"
-  >
-    <mat-icon>tune</mat-icon>
-    <span>{{ 'collections.editFiltersAction' | translate }}</span>
-  </button>
-  <button
-    mat-menu-item
-    (click)="selectAllInCollection(selectedCollection)"
-    *ngIf="selectedCollection && getCardFromCollection(selectedCollection).length > 0"
-  >
-    <mat-icon>select_all</mat-icon>
-    <span>{{ 'collections.selectAllAction' | translate }}</span>
-  </button>
-  <button mat-menu-item (click)="deleteCollection(selectedCollection)" *ngIf="selectedCollection">
-    <mat-icon color="warn">delete</mat-icon>
-    <span>{{ 'collections.deleteAction' | translate }}</span>
-  </button>
-</mat-menu>

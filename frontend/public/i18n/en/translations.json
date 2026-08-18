@@ -105,6 +105,7 @@
   "backlog": {
     "title": "Cards",
     "createCard": "Create a new card",
+    "selectAllAction": "Select all cards",
     "disableHover": "Disable card hover highlighting",
     "enableHover": "Enable card hover highlighting",
     "restoreDeleted": "Restore deleted cards",
@@ -123,6 +124,7 @@
   },
   "collections": {
     "title": "Collections",
+    "actions": "Collection actions",
     "createTooltip": "Create a new collection",
     "renameAction": "Rename collection",
     "selectAllAction": "Select all cards",
@@ -139,7 +141,8 @@
     "dynamicTooltip": "Dynamic collection – cards are added and removed automatically based on filters.",
     "editFiltersAction": "Edit filters",
     "editFiltersSuccess": "Filters for \"{{name}}\" updated successfully.",
-    "editFiltersError": "Failed to update the collection filters."
+    "editFiltersError": "Failed to update the collection filters.",
+    "empty": "No cards in this collection."
   },
   "collectionDialogs": {
     "createTitle": "Create a new collection",
