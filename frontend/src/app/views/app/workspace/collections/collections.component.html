@@ -103,6 +103,14 @@
     <mat-icon>tune</mat-icon>
     <span>{{ 'collections.editFiltersAction' | translate }}</span>
   </button>
+  <button
+    mat-menu-item
+    (click)="selectAllInCollection(selectedCollection)"
+    *ngIf="selectedCollection && getCardFromCollection(selectedCollection).length > 0"
+  >
+    <mat-icon>select_all</mat-icon>
+    <span>{{ 'collections.selectAllAction' | translate }}</span>
+  </button>
   <button mat-menu-item (click)="deleteCollection(selectedCollection)" *ngIf="selectedCollection">
     <mat-icon color="warn">delete</mat-icon>
     <span>{{ 'collections.deleteAction' | translate }}</span>

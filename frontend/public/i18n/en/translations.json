@@ -125,6 +125,7 @@
     "title": "Collections",
     "createTooltip": "Create a new collection",
     "renameAction": "Rename collection",
+    "selectAllAction": "Select all cards",
     "deleteAction": "Delete collection",
     "createSuccess": "Collection \"{{name}}\" created successfully.",
     "createError": "Failed to create the collection.",

@@ -324,6 +324,15 @@ export class CollectionsComponent implements OnInit, OnDestroy {
     });
   }
 
+  selectAllInCollection(collection: Collection): void {
+    if (!collection) return;
+
+    this.dragStateService.clearGroup();
+    for (const card of this.getCardFromCollection(collection)) {
+      this.dragStateService.addToGroup(card._id, null);
+    }
+  }
+
   renameCollection(collection: Collection): void {
     if (!collection || !this.CardsService.workspaceId) return;
 

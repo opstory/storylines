@@ -125,6 +125,7 @@
     "title": "Collections",
     "createTooltip": "Créer une nouvelle collection",
     "renameAction": "Renommer la collection",
+    "selectAllAction": "Tout sélectionner",
     "deleteAction": "Supprimer la collection",
     "createSuccess": "La collection \"{{name}}\" a été créée avec succès.",
     "createError": "Erreur lors de la création de la collection.",
