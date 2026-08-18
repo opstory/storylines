@@ -1,3 +1,4 @@
+import { ParamMap, Params } from '@angular/router';
 import { CardStatus, CardSourceType, CardType } from './card';
 
 export type BacklogSortBy = 'timestamp' | 'title' | 'deadline';
@@ -102,6 +103,81 @@ export function normalizeDynamicCollectionFilters(
 
 function toFilterDate(value: Date | string | null | undefined): Date | null {
   return value ? new Date(value) : null;
+}
+
+// yyyy-MM-dd in local time, so a date picked in the datepicker round-trips to the
+// same calendar day regardless of timezone (an ISO/UTC string can shift by a day).
+function dateToQueryParam(date: Date | null): string | null {
+  if (!date) return null;
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function dateFromQueryParam(value: string | null): Date | null {
+  if (!value) return null;
+  const [year, month, day] = value.split('-').map(Number);
+  if (!year || !month || !day) return null;
+  const date = new Date(year, month - 1, day);
+  return isNaN(date.getTime()) ? null : date;
+}
+
+function listFromQueryParam(value: string | null): string[] {
+  return value ? value.split(',').filter(Boolean) : [];
+}
+
+function boolFromQueryParam(value: string | null): boolean | null {
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  return null;
+}
+
+// Serializes a BacklogFilter to URL query params, so the current filter state can be
+// shared by copying the URL. Fields left at their default are omitted (rather than
+// written as their default value) to keep the URL as short as possible, and so a
+// plain `Params` replace (the default queryParamsHandling) clears them when reset.
+export function backlogFilterToQueryParams(filter: BacklogFilter): Params {
+  return {
+    q: filter.searchText || null,
+    collections: filter.collection_ids.length ? filter.collection_ids.join(',') : null,
+    tags: filter.tags.length ? filter.tags.join(',') : null,
+    dateStart: dateToQueryParam(filter.dateRange.start),
+    dateEnd: dateToQueryParam(filter.dateRange.end),
+    reminder: filter.withReminder === null ? null : String(filter.withReminder),
+    unread: filter.isUnread === null ? null : String(filter.isUnread),
+    user: filter.user || null,
+    status: filter.status.length ? filter.status.join(',') : null,
+    types: filter.types.length ? filter.types.join(',') : null,
+    source: filter.source.length ? filter.source.join(',') : null,
+    sortBy: filter.sortBy !== defaultBacklogFilter.sortBy ? filter.sortBy : null,
+    sortDirection:
+      filter.sortDirection !== defaultBacklogFilter.sortDirection ? filter.sortDirection : null,
+  };
+}
+
+// Rebuilds a BacklogFilter from URL query params. Missing or malformed params fall
+// back to their default, so a hand-edited or partial URL never produces an invalid
+// filter — at worst it under-filters.
+export function backlogFilterFromQueryParams(params: ParamMap): BacklogFilter {
+  return {
+    searchText: params.get('q') || '',
+    collection_ids: listFromQueryParam(params.get('collections')),
+    tags: listFromQueryParam(params.get('tags')),
+    dateRange: {
+      start: dateFromQueryParam(params.get('dateStart')),
+      end: dateFromQueryParam(params.get('dateEnd')),
+    },
+    withReminder: boolFromQueryParam(params.get('reminder')),
+    isUnread: boolFromQueryParam(params.get('unread')),
+    user: params.get('user') || null,
+    status: listFromQueryParam(params.get('status')) as CardStatus[],
+    types: listFromQueryParam(params.get('types')) as CardType[],
+    source: listFromQueryParam(params.get('source')) as CardSourceType[],
+    sortBy: (params.get('sortBy') as BacklogSortBy | null) || defaultBacklogFilter.sortBy,
+    sortDirection:
+      (params.get('sortDirection') as 'asc' | 'desc' | null) || defaultBacklogFilter.sortDirection,
+  };
 }
 
 // Shape of the reactive form used to edit dynamic collection filters

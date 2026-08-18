@@ -57,6 +57,7 @@
     *ngIf="allCards$ | async as allCards"
     [cards]="allCards"
     [filteredCards]="(filteredCards$ | async) || []"
+    [initialFilter]="initialFilter"
     (filterChange)="onFilterChange($event)"
   >
   </app-backlog-filter>
