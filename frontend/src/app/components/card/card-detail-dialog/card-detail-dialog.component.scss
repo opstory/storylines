@@ -154,6 +154,13 @@
     }
   }
 
+  .markdown-preview {
+    margin: 6px 12px 16px 0px;
+    color: var(--content-primary);
+    word-break: break-word;
+    line-height: 1.5;
+  }
+
   .ner-content {
     flex: 1;
     display: flex;

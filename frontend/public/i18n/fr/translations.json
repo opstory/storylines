@@ -408,6 +408,7 @@
       "collectionCreatedAssigned": "Collection \"{{name}}\" créée et assignée avec succès.",
       "storylinesUpdated": "Storylines mises à jour avec succès.",
       "tabTitle": "Content",
+      "tabPreview": "Aperçu",
       "tabAttachment": "Pièce jointe",
       "tabNer": "NER",
       "ner": {
