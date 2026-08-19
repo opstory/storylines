@@ -12,6 +12,7 @@ export interface CardMenuAction {
   editCard?: () => void;
   copyContent: () => void;
   copyUrl?: () => void;
+  copyToWorkspace?: () => void;
   toggleReminder?: (event: MouseEvent) => void;
   toggleHighPriority?: () => void;
   setStatus?: (status: CardStatus) => void;
@@ -126,6 +127,12 @@ export interface CardMenuAction {
       <button mat-menu-item [matMenuTriggerFor]="storylineMenu" *ngIf="actions.editStorylines">
         <mat-icon>timeline</mat-icon>
         <span>{{ 'cards.menu.assignStoryline' | translate }}</span>
+      </button>
+
+      <!-- Copy to another workspace -->
+      <button mat-menu-item (click)="actions.copyToWorkspace!()" *ngIf="actions.copyToWorkspace">
+        <mat-icon>drive_file_move</mat-icon>
+        <span>{{ 'cards.menu.copyToWorkspace' | translate }}</span>
       </button>
 
       <!-- Delete card -->

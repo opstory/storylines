@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { Router } from '@angular/router';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { Card } from '../models/card';
 import {
@@ -12,10 +13,19 @@ import {
   providedIn: 'root',
 })
 export class BacklogFilterService {
-  private searchTextSubject = new BehaviorSubject<string>('');
-  public searchText$: Observable<string> = this.searchTextSubject.asObservable();
+  private searchTextSubject: BehaviorSubject<string>;
+  public searchText$: Observable<string>;
 
-  constructor() {}
+  constructor(private router: Router) {
+    // Seeded from the URL here (rather than in a component) so it's correct
+    // regardless of whether the search box or the backlog is constructed first.
+    this.searchTextSubject = new BehaviorSubject<string>(this.readInitialSearchText());
+    this.searchText$ = this.searchTextSubject.asObservable();
+  }
+
+  private readInitialSearchText(): string {
+    return this.router.parseUrl(this.router.url).queryParamMap.get('q') || '';
+  }
 
   setSearchText(searchText: string): void {
     this.searchTextSubject.next(searchText);

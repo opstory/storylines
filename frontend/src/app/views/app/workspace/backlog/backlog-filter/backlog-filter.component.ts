@@ -54,6 +54,9 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
   @Input() filteredCards: Card[] = [];
   @Input() defaultSortBy: BacklogSortBy = 'timestamp';
   @Input() defaultSortDirection: 'asc' | 'desc' = 'desc';
+  // Seeds the form on init, e.g. with filters restored from the URL. Search text
+  // is excluded: it's seeded separately, directly in BacklogFilterService.
+  @Input() initialFilter: BacklogFilter | null = null;
   @Output() filterChange = new EventEmitter<BacklogFilter>();
   @Output() exportRequest = new EventEmitter<Card[]>();
 
@@ -114,11 +117,28 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   ngOnInit() {
-    // Update form with input values (inputs are set after constructor but before ngOnInit)
-    this.filterForm.patchValue({
-      sortBy: this.defaultSortBy,
-      sortDirection: this.defaultSortDirection,
-    });
+    // Seed the form from initialFilter (e.g. restored from the URL) where set,
+    // falling back to the plain defaults otherwise (inputs are set after the
+    // constructor but before ngOnInit). Quiet, since the parent already holds
+    // this exact value as its current filter.
+    const seed = this.initialFilter;
+    this.filterForm.patchValue(
+      {
+        collection_ids: seed?.collection_ids ?? [],
+        tags: seed?.tags ?? [],
+        dateStart: seed?.dateRange.start ?? null,
+        dateEnd: seed?.dateRange.end ?? null,
+        source: seed?.source ?? [],
+        withReminder: seed?.withReminder ?? null,
+        isUnread: seed?.isUnread ?? null,
+        user: seed?.user ?? null,
+        status: seed?.status ?? [],
+        types: seed?.types ?? [],
+        sortBy: seed?.sortBy ?? this.defaultSortBy,
+        sortDirection: seed?.sortDirection ?? this.defaultSortDirection,
+      },
+      { emitEvent: false }
+    );
     this.loadUserInfo();
     this.updateAvailableOptions();
     this.setupFormSubscription();

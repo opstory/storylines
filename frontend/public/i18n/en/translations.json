@@ -261,6 +261,14 @@
     "typeLabel": "Card type",
     "deadlineLabel": "Deadline date (optional)"
   },
+  "copyToWorkspaceDialog": {
+    "titleSingular": "Copy card to workspace",
+    "titlePlural": "Copy {{count}} cards to workspace",
+    "selectOrganization": "Organization",
+    "selectWorkspace": "Workspace",
+    "noWorkspaces": "No workspace available in this organization",
+    "copyAction": "Copy"
+  },
   "storylinePanel": {
     "title": "Storylines",
     "createTooltip": "Create a new storyline",
@@ -268,6 +276,7 @@
     "closed": "Closed",
     "closedSingular": "Closed",
     "actions": "Storyline actions",
+    "seeInTimeline": "See in timeline",
     "empty": "No cards in this storyline",
     "renameAction": "Rename",
     "closeAction": "Close",
@@ -432,6 +441,7 @@
       "openCard": "Open card",
       "copyContent": "Copy content",
       "copyUrl": "Copy card URL",
+      "copyToWorkspace": "Copy to another workspace",
       "removeReminder": "Remove reminder",
       "addReminder": "Add reminder",
       "removePriority": "Remove priority",

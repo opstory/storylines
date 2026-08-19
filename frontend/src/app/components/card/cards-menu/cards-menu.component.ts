@@ -19,6 +19,7 @@ export interface CardsMenuAction {
   setCollection?: (collectionId: string | null) => void;
   addToStorylines?: (storylineIds: string[]) => void;
   copyCards?: () => void;
+  copyToWorkspace?: () => void;
   deleteCards?: () => void;
   clearSelection?: () => void;
 }
@@ -92,6 +93,12 @@ export interface CardsMenuAction {
       <button mat-menu-item [matMenuTriggerFor]="storylineMenu" *ngIf="actions.addToStorylines">
         <mat-icon>timeline</mat-icon>
         <span>{{ 'cards.menu.assignStoryline' | translate }}</span>
+      </button>
+
+      <!-- Copy to another workspace -->
+      <button mat-menu-item (click)="actions.copyToWorkspace!()" *ngIf="actions.copyToWorkspace">
+        <mat-icon>drive_file_move</mat-icon>
+        <span>{{ 'cards.menu.copyToWorkspace' | translate }}</span>
       </button>
 
       <!-- Delete cards -->

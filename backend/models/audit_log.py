@@ -19,6 +19,7 @@ class AuditActionType(str, Enum):
     MARKED_EXPIRED = "marked_expired"
     MARKED_OBSOLETE = "marked_obsolete"
     COMMENT_ADDED = "comment_added"
+    CARD_COPIED = "card_copied"
 
 
 class AuditLogBase(BaseModel):

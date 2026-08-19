@@ -494,6 +494,39 @@ export class CardsService implements OnDestroy {
       });
   }
 
+  public async copyCardsToWorkspace(
+    cardIds: string[],
+    targetOrganizationId: string,
+    targetWorkspaceId: string
+  ): Promise<void> {
+    if (!this.workspaceId || cardIds.length === 0) return;
+
+    try {
+      const copyObservable = await this.apiService.copyCards(
+        this.workspaceId,
+        cardIds,
+        targetOrganizationId,
+        targetWorkspaceId
+      );
+      copyObservable.subscribe({
+        next: newCards => {
+          this.snackBar.open(
+            newCards.length === 1 ? 'Card copied' : `${newCards.length} cards copied`,
+            'Close',
+            { duration: 3000 }
+          );
+        },
+        error: (error: any) => {
+          console.error('Error copying cards:', error);
+          this.snackBar.open('Failed to copy the card(s)', 'Close', { duration: 3000 });
+        },
+      });
+    } catch (error) {
+      console.error('Error in copyCardsToWorkspace:', error);
+      this.snackBar.open('Failed to copy the card(s)', 'Close', { duration: 3000 });
+    }
+  }
+
   // Deleted cards methods
   public loadDeletedCards(): Promise<void> {
     if (!this.workspaceId) return Promise.resolve();

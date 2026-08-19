@@ -11,6 +11,7 @@ export enum AuditActionType {
   // Kept so audit logs written before the obsolete -> expired rename stay readable
   MARKED_OBSOLETE = 'marked_obsolete',
   COMMENT_ADDED = 'comment_added',
+  CARD_COPIED = 'card_copied',
 }
 
 export interface AuditLogResponse {
@@ -87,6 +88,14 @@ export class AuditLog {
 
       case AuditActionType.COMMENT_ADDED:
         return '';
+
+      case AuditActionType.CARD_COPIED: {
+        const workspaceName = this.details['other_workspace_name'];
+        const organizationName = this.details['other_organization_name'];
+        return this.details['direction'] === 'copied_from'
+          ? `copied from "${workspaceName}" (${organizationName})`
+          : `copied to "${workspaceName}" (${organizationName})`;
+      }
 
       default:
         return 'performed an action';

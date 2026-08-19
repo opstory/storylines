@@ -1,6 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException
 from utils.auth import verify_token
-from utils.dual_auth import verify_dual_auth, get_organization_id_for_user
+from utils.dual_auth import (
+    verify_dual_auth,
+    get_organization_id_for_user,
+    verify_user_organization_access,
+)
 from utils.websocket_manager import websocket_manager
 from models.user import UserInfo, DualAuthUserInfo
 from models.card import (
@@ -10,6 +14,7 @@ from models.card import (
     CardReorderRequest,
     CardReorderBatchRequest,
     CardUpdateBatchRequest,
+    CardCopyRequest,
 )
 from services.database_service import CardService, OrganizationService
 
@@ -419,3 +424,59 @@ async def api_reorder_card(
         await websocket_manager.send_update_card_event(card_response, validated_org_id)
 
     return card_responses
+
+
+@router.post(
+    "/organizations/{organization_id}/workspaces/{workspace_id}/cards/copy",
+    tags=["Cards"],
+)
+async def api_copy_cards(
+    organization_id: str,
+    workspace_id: str,
+    copy_data: CardCopyRequest,
+    user_info: DualAuthUserInfo = Depends(verify_dual_auth),
+) -> list[CardResponse]:
+    """
+    Copy one or more cards into another workspace (possibly another organization).
+    Creates fully independent cards with cloned content, authors and audit history.
+    The original cards each get a new "copied" audit log entry.
+    """
+    # Validate that the user has access to the source organization
+    validated_org_id = await get_organization_id_for_user(user_info, organization_id)
+
+    # Validate that the user has access to the destination organization too
+    await verify_user_organization_access(user_info, copy_data.target_organization_id)
+
+    # Verify source & target orgs/workspaces exist, fetching each only once for
+    # the whole batch (reused below for both card responses and audit log details)
+    source_organization = await OrganizationService.get_organization_by_id(validated_org_id)
+    source_workspace = await OrganizationService.get_workspace_by_id(validated_org_id, workspace_id)
+    target_organization = await OrganizationService.get_organization_by_id(copy_data.target_organization_id)
+    target_workspace = await OrganizationService.get_workspace_by_id(
+        copy_data.target_organization_id, copy_data.target_workspace_id
+    )
+
+    new_card_responses = []
+    for card_id in copy_data.card_ids:
+        card = await CardService.get_card_by_id(card_id)
+        if not card or card.workspace_id != workspace_id or card.organization_id != validated_org_id:
+            raise HTTPException(status_code=404, detail=f"Card {card_id} not found")
+
+        new_card = await CardService.copy_card_to_workspace(
+            card=card,
+            source_organization_name=source_organization.name,
+            source_workspace_name=source_workspace.name,
+            target_organization_id=copy_data.target_organization_id,
+            target_organization_name=target_organization.name,
+            target_workspace_id=copy_data.target_workspace_id,
+            target_workspace_name=target_workspace.name,
+            user_id=user_info.id,
+        )
+
+        new_card_response = new_card.to_response(target_organization.name, target_workspace.name)
+        new_card_responses.append(new_card_response)
+
+        # Notify anyone connected to the destination organization of the new card
+        await websocket_manager.send_new_card_event(new_card_response, copy_data.target_organization_id)
+
+    return new_card_responses

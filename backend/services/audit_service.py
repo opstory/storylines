@@ -162,6 +162,66 @@ class AuditService:
         return await AuditService.create_audit_log(organization_id, workspace_id, audit_data)
 
     @staticmethod
+    async def clone_card_history(
+        source_card_id: str,
+        target_card_id: str,
+        target_organization_id: str,
+        target_workspace_id: str,
+    ) -> None:
+        """Duplicate every audit log entry of a card onto another card.
+
+        Preserves each entry's original author (user_id) and timestamp, so the
+        target card's history reads exactly like the source's up to this point.
+        """
+        source_logs = await AuditLog.find({"card_id": source_card_id}).sort([("timestamp", 1)]).to_list()
+
+        for log in source_logs:
+            clone = AuditLog(
+                action_type=log.action_type,
+                card_id=target_card_id,
+                user_id=log.user_id,
+                timestamp=log.timestamp,
+                details=log.details,
+                previous_value=log.previous_value,
+                new_value=log.new_value,
+                organization_id=target_organization_id,
+                workspace_id=target_workspace_id,
+            )
+            await clone.insert()
+
+    @staticmethod
+    async def log_card_copied(
+        organization_id: str,
+        workspace_id: str,
+        card_id: str,
+        user_id: str,
+        direction: str,  # "copied_to" (on the original) or "copied_from" (on the new card)
+        other_organization_id: str,
+        other_organization_name: str,
+        other_workspace_id: str,
+        other_workspace_name: str,
+        other_card_id: str,
+    ):
+        """Log a card being copied to/from another workspace (possibly another organization)"""
+        details = {
+            "direction": direction,
+            "other_organization_id": other_organization_id,
+            "other_organization_name": other_organization_name,
+            "other_workspace_id": other_workspace_id,
+            "other_workspace_name": other_workspace_name,
+            "other_card_id": other_card_id,
+        }
+
+        audit_data = AuditLogCreation(
+            action_type=AuditActionType.CARD_COPIED,
+            card_id=card_id,
+            user_id=user_id,
+            details=details,
+        )
+
+        return await AuditService.create_audit_log(organization_id, workspace_id, audit_data)
+
+    @staticmethod
     async def log_comment_added(
         organization_id: str,
         workspace_id: str,

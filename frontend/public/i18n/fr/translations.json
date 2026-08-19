@@ -261,6 +261,14 @@
     "typeLabel": "Type de carte",
     "deadlineLabel": "Date d'échéance (optionnelle)"
   },
+  "copyToWorkspaceDialog": {
+    "titleSingular": "Copier vers un espace de travail",
+    "titlePlural": "Copier vers un espace de travail",
+    "selectOrganization": "Organisation",
+    "selectWorkspace": "Espace de travail",
+    "noWorkspaces": "Aucun espace de travail disponible dans cette organisation",
+    "copyAction": "Copier"
+  },
   "storylinePanel": {
     "title": "Storylines",
     "createTooltip": "Créer une nouvelle storyline",
@@ -268,6 +276,7 @@
     "closed": "Clôturées",
     "closedSingular": "Clôturée",
     "actions": "Actions de la storyline",
+    "seeInTimeline": "Voir dans la timeline",
     "empty": "Aucune carte dans cette storyline",
     "renameAction": "Renommer",
     "closeAction": "Clôturer",
@@ -432,6 +441,7 @@
       "openCard": "Ouvrir la carte",
       "copyContent": "Copier le contenu",
       "copyUrl": "Copier l'URL de la carte",
+      "copyToWorkspace": "Copier vers un espace de travail",
       "removeReminder": "Supprimer le rappel",
       "addReminder": "Ajouter un rappel",
       "removePriority": "Supprimer la priorité",

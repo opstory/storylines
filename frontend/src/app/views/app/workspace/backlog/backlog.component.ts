@@ -11,8 +11,9 @@ import {
   OnDestroy,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, map, combineLatest, BehaviorSubject, Subscription } from 'rxjs';
-import { take } from 'rxjs/operators';
+import { take, skip, debounceTime } from 'rxjs/operators';
 import { CardsService } from '../../../../services/cards.service';
 import { Card } from '../../../../models/card';
 import { CardComponent } from '../../../../components/card/card.component';
@@ -20,7 +21,11 @@ import { BacklogFilterComponent } from './backlog-filter/backlog-filter.componen
 import { BacklogFilterService } from '../../../../services/backlog-filter.service';
 import { NewCardDialogComponent } from '../new-card-dialog/new-card-dialog.component';
 import { DeletedCardsDialogComponent } from './deleted-cards-dialog/deleted-cards-dialog.component';
-import { BacklogFilter, defaultBacklogFilter } from '../../../../models/backlog-filter';
+import {
+  BacklogFilter,
+  backlogFilterFromQueryParams,
+  backlogFilterToQueryParams,
+} from '../../../../models/backlog-filter';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { CollapsiblePanelComponent } from '../../../../components/collapsible-panel/collapsible-panel.component';
 import { CardHoverService } from '../../../../services/card-hover.service';
@@ -62,9 +67,12 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
   private addCardDialogRef: MatDialogRef<NewCardDialogComponent> | null = null;
   private deletedCardsDialogRef: MatDialogRef<DeletedCardsDialogComponent> | null = null;
 
-  // Filter state
-  private filterSubject = new BehaviorSubject<BacklogFilter>(defaultBacklogFilter);
-  currentFilter$ = this.filterSubject.asObservable();
+  // Filter state, seeded from the URL's query params so a shared link reopens
+  // with the same filters. Exposed for the filter component to seed its form.
+  initialFilter: BacklogFilter;
+  private filterSubject: BehaviorSubject<BacklogFilter>;
+  currentFilter$: Observable<BacklogFilter>;
+  private filterUrlSyncSubscription?: Subscription;
 
   // Event emitters
   @Output() createCard = new EventEmitter<{
@@ -85,7 +93,9 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
   constructor(
     private cardsService: CardsService,
     private filterService: BacklogFilterService,
-    private dialog: MatDialog
+    private dialog: MatDialog,
+    private router: Router,
+    private route: ActivatedRoute
   ) {
     // Get all cards from the service
     this.allCards$ = this.cardsService.getBacklogCards();
@@ -93,6 +103,23 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
     // Get selected card ID and navigation state from keyboard service
     this.selectedCardId$ = this.keyboardNavigationService.selectedCardId$;
     this.isNavigationActive$ = this.keyboardNavigationService.isNavigationActive$;
+
+    this.initialFilter = backlogFilterFromQueryParams(this.route.snapshot.queryParamMap);
+    this.filterSubject = new BehaviorSubject<BacklogFilter>(this.initialFilter);
+    this.currentFilter$ = this.filterSubject.asObservable();
+
+    // Keep the URL in sync with the filter so it can be copied and reopened later.
+    // Skips the initial value (it came from the URL already) and debounces so
+    // typing a search term doesn't fire a navigation on every keystroke.
+    this.filterUrlSyncSubscription = this.currentFilter$
+      .pipe(skip(1), debounceTime(300))
+      .subscribe(filter => {
+        this.router.navigate([], {
+          relativeTo: this.route,
+          queryParams: backlogFilterToQueryParams(filter),
+          replaceUrl: true,
+        });
+      });
 
     // Combine cards with current filter to get filtered results
     this.filteredCards$ = combineLatest([this.allCards$, this.currentFilter$]).pipe(
@@ -147,6 +174,7 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
     // Unregister all keyboard shortcuts
     this.unregisterKeyboardShortcuts();
     this.panelStateSubscription?.unsubscribe();
+    this.filterUrlSyncSubscription?.unsubscribe();
   }
 
   private registerKeyboardShortcuts(): void {

@@ -93,6 +93,12 @@ class CardUpdateBatchRequest(BaseModel):  # Used for batch updating cards
     cards: List[CardUpdateBatchItem]
 
 
+class CardCopyRequest(BaseModel):  # Used for copying cards to another workspace/organization
+    card_ids: List[str]
+    target_organization_id: str
+    target_workspace_id: str
+
+
 class Card(Document, CardBase):  # Document for MongoDB
     user_id: Optional[str] = None
     workspace_id: str

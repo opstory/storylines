@@ -17,6 +17,10 @@ import { filter, map } from 'rxjs/operators';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { CardMenuComponent, CardMenuAction } from '../card-menu/card-menu.component';
+import {
+  CopyToWorkspaceDialogComponent,
+  CopyToWorkspaceDialogResult,
+} from '../../copy-to-workspace-dialog/copy-to-workspace-dialog.component';
 import { DeadlineMenuComponent } from '../deadline-menu/deadline-menu.component';
 import { MatChipInputEvent } from '@angular/material/chips';
 import { COMMA, ENTER } from '@angular/cdk/keycodes';
@@ -130,6 +134,7 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     toggleSticky: () => this.toggleSticky(),
     editCollection: () => {},
     editStorylines: () => {},
+    copyToWorkspace: () => this.openCopyToWorkspaceDialog(),
     copyUrl: async () => {
       const success = await this.card.copyUrl();
       this.snackBar.open(
@@ -486,6 +491,18 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     if (!this.card) return;
 
     await this.cardContentFormatterService.copySingleCard(this.card);
+  }
+
+  openCopyToWorkspaceDialog(): void {
+    const dialogRef = this.dialog.open(CopyToWorkspaceDialogComponent, {
+      data: { cardCount: 1 },
+      width: '420px',
+    });
+
+    dialogRef.afterClosed().subscribe((result?: CopyToWorkspaceDialogResult) => {
+      if (!result) return;
+      this.cardsService.copyCardsToWorkspace([this.card._id], result.organizationId, result.workspaceId);
+    });
   }
 
   async deleteCard(): Promise<void> {

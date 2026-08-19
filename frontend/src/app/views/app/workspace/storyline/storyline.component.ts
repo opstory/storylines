@@ -37,6 +37,7 @@ import {
   DropdownItemConfig,
 } from '@design-system-rte/angular';
 import { StorylineVisibilityService } from '../../../../services/storyline-visibility.service';
+import { TimelineFilterService } from '../../../../services/timeline-filter.service';
 import { TranslateService } from '@ngx-translate/core';
 
 // Filter state for storylines (only search text)
@@ -94,6 +95,7 @@ export class StorylineComponent implements OnInit, OnDestroy {
   private dialog = inject(MatDialog);
   private snackBar = inject(MatSnackBar);
   private visibilityService = inject(StorylineVisibilityService);
+  private timelineFilterService = inject(TimelineFilterService);
   private translate = inject(TranslateService);
 
   constructor(
@@ -477,6 +479,32 @@ export class StorylineComponent implements OnInit, OnDestroy {
           }
         );
       }
+    });
+  }
+
+  // Set the timeline's visible range to span this storyline's earliest to latest card,
+  // using the unfiltered storyline data since the search/visibility filters shouldn't
+  // narrow what "start and end of the storyline" means.
+  seeStorylineInTimeline(storyline: Storyline): void {
+    this.storylines$.pipe(take(1)).subscribe(storylines => {
+      const cards = storylines.find(s => s.id === storyline.id)?.cards ?? [];
+      if (cards.length === 0) return;
+
+      const timestamps = cards.map(card => card.timestamp.getTime());
+      const minTimestamp = Math.min(...timestamps) - 3000000;
+      const maxTimestamp = Math.max(...timestamps);
+
+      // Pad 10% above and below so the first/last cards aren't flush against the timeline edges
+      const padding = (maxTimestamp - minTimestamp) * 0.3;
+      const fromDate = new Date(minTimestamp - padding);
+      const toDate = new Date(maxTimestamp + padding);
+
+      const minRangeMs = 7 * 60 * 60 * 1000;
+      if (toDate.getTime() - fromDate.getTime() < minRangeMs) {
+        toDate.setTime(fromDate.getTime() + minRangeMs);
+      }
+
+      this.timelineFilterService.requestTimelineRange(fromDate, toDate);
     });
   }
 

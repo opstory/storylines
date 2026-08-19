@@ -148,6 +148,23 @@ export class ApiService {
     );
   }
 
+  async copyCards(
+    workspaceId: string,
+    cardIds: string[],
+    targetOrganizationId: string,
+    targetWorkspaceId: string
+  ): Promise<Observable<Card[]>> {
+    const userOrganizationId = await this.organizationStore.getUserOrganizationId();
+    return this.http.post<Card[]>(
+      `${this.apiUrl}/organizations/${userOrganizationId}/workspaces/${workspaceId}/cards/copy`,
+      {
+        card_ids: cardIds,
+        target_organization_id: targetOrganizationId,
+        target_workspace_id: targetWorkspaceId,
+      }
+    );
+  }
+
   // Workspaces
   getWorkspaces(organizationId: String): Observable<Workspace[]> {
     return this.http.get<Workspace[]>(`${this.apiUrl}/organizations/${organizationId}/workspaces`);

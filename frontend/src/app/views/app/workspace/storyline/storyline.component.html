@@ -102,6 +102,16 @@
             />
             <div class="spacer" style="flex: 1"></div>
             <div class="storyline-actions">
+              <rte-icon-button
+                name="view-timeline"
+                [ariaLabel]="'storylinePanel.seeInTimeline' | translate"
+                [title]="'storylinePanel.seeInTimeline' | translate"
+                variant="neutral"
+                size="m"
+                [disabled]="storyline.cards.length === 0"
+                [customStyle]="{ transform: 'rotate(90deg)' }"
+                (clickEvent)="seeStorylineInTimeline(storyline)"
+              ></rte-icon-button>
               <div
                 rteDropdown
                 rteDropdownPosition="left"
