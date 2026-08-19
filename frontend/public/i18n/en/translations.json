@@ -482,7 +482,8 @@
     "deadline": "Deadline",
     "deadlinePassed": "Deadline passed",
     "markAsDone": "Mark as done",
-    "markAsOngoing": "Mark as ongoing"
+    "markAsOngoing": "Mark as ongoing",
+    "unreadIndicatorTooltip": "Unread card"
   },
   "settings": {
     "title": "Settings",

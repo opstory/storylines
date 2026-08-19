@@ -482,7 +482,8 @@
     "deadline": "Échéance",
     "deadlinePassed": "Échéance dépassée",
     "markAsDone": "Marquer comme fait",
-    "markAsOngoing": "Marquer comme en cours"
+    "markAsOngoing": "Marquer comme en cours",
+    "unreadIndicatorTooltip": "Carte non lue"
   },
   "settings": {
     "title": "Paramètres",

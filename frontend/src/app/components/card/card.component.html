@@ -7,7 +7,7 @@
   [class.selected]="isSelected$ | async"
   [class.grouped]="isGrouped$ | async"
   [class.no-margin]="noMargin"
-  [class.padding-left]="card.is_unread"
+  [class.unread]="card.is_unread"
   (click)="onCardClick($event)"
   (contextmenu)="onRightClick($event)"
   (mouseenter)="onMouseEnter()"
@@ -16,18 +16,15 @@
   (dragstart)="onDragStart($event)"
   (dragend)="onDragEnd($event)"
 >
-  <!-- Unread indicator: blue dot anchored on the card's top-left corner -->
-  <span
-    *ngIf="card.is_unread"
-    class="unread-indicator"
-    rteBadge
-    [rteBadgeType]="'indicator'"
-    [rteBadgeSize]="'m'"
-    [rteBadgeContent]="'empty'"
-  ></span>
-
   <!-- Timestamp, notification & status -->
   <div class="card-header">
+    <!-- Unread indicator: blue dot anchored on the card's top-left corner -->
+    <span
+      *ngIf="card.is_unread"
+      class="unread-indicator"
+      [matTooltip]="'cards.unreadIndicatorTooltip' | translate"
+    ></span>
+
     <!-- Type icon -->
     <rte-icon
       *ngIf="card"
@@ -95,7 +92,6 @@
 
   <!-- Card title, thumbnail, tags & badges-->
   <div class="card-body">
-
     <!-- Featured attachment -->
     <div
       class="featured-attachment"
@@ -105,7 +101,11 @@
     >
       <ng-container *ngIf="attachment.is_image; else featuredDocument">
         <div class="featured-attachment-thumbnail">
-          <img *ngIf="featuredThumbnailUrl" [src]="featuredThumbnailUrl" [alt]="attachment.original_filename" />
+          <img
+            *ngIf="featuredThumbnailUrl"
+            [src]="featuredThumbnailUrl"
+            [alt]="attachment.original_filename"
+          />
           <mat-icon *ngIf="!featuredThumbnailUrl">image</mat-icon>
         </div>
       </ng-container>
