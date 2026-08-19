@@ -74,7 +74,6 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
     RteCardComponent,
     RteIconComponent,
     RteIconButtonComponent,
-    RteBadgeDirective,
     TranslateModule,
   ],
   templateUrl: './card.component.html',
