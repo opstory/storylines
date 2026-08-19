@@ -18,6 +18,7 @@
     [ngClass]="{ collapsed: panelCollapsed }"
     *ngIf="!panelCollapsed"
   >
+    <!-- Ongoing toggle button -->
     <div class="header-action">
       <button
         rteButton
@@ -37,6 +38,7 @@
       </button>
       <app-counter [count]="(ongoingCount$ | async) ?? 0" [hideZeroCount]="false"></app-counter>
     </div>
+    <!-- Closed toggle button -->
     <div class="header-action">
       <button
         rteButton

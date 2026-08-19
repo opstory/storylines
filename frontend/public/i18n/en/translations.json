@@ -413,7 +413,7 @@
       "storylinesUpdated": "Storylines updated successfully.",
       "tabTitle": "Content",
       "tabAttachment": "Attachment",
-      "tabNer": "NER",
+      "tabNer": "Keywords",
       "ner": {
         "labels": {
           "datetime": "Date",

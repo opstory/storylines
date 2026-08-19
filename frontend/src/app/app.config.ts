@@ -33,6 +33,7 @@ export const appConfig: ApplicationConfig = {
     ...provideTranslateHttpLoader({
       prefix: '/i18n/',
       suffix: '/translations.json',
+      enforceLoading: true,
     }),
     provideAppInitializer(() => inject(LanguageService).initialize()),
     CardsService,

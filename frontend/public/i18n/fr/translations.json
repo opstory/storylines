@@ -413,7 +413,7 @@
       "storylinesUpdated": "Storylines mises à jour avec succès.",
       "tabTitle": "Content",
       "tabAttachment": "Pièce jointe",
-      "tabNer": "NER",
+      "tabNer": "Mots clés",
       "ner": {
         "labels": {
           "datetime": "Date",
