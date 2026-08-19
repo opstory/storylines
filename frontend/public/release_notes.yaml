@@ -1,3 +1,30 @@
+1.39.0:
+  date: '2026-08-19'
+  features:
+    - title: 'Copie et import de storylines'
+      description: "Le contenu d'une storyline peut être copié depuis son menu, puis collé (Ctrl+V) pour recréer la storyline et ses cartes, y compris dans un autre espace de travail."
+    - title: 'Copie de cartes vers un autre espace de travail'
+      description: "Une ou plusieurs cartes peuvent désormais être copiées vers un autre espace de travail, y compris d'une autre organisation. Les copies sont indépendantes des cartes d'origine."
+    - title: 'Support des fichiers XLSX et ODS en pièce jointe'
+  improvements:
+    - title: 'Refonte du panneau de recherche'
+      description: "La recherche de cartes est désormais accessible depuis un panneau global dans l'en-tête de l'application (raccourci CTRL+F)."
+    - title: "Ajout d'un onglet d'aperçu Markdown dans le détail des cartes"
+    - title: "Un bouton permet de sélectionner toutes les cartes du backlog ou d'une collection"
+    - title: "Les filtres du backlog sont maintenant conservés dans l'URL"
+      description: 'Recharger ou partager une vue filtrée du backlog conserve les filtres appliqués.'
+    - title: 'Les listes déroulantes des filtres sont maintenant filtrables.'
+    - title: 'Un bouton permet de centrer la timeline sur une storyline.'
+    - title: 'Amélioration de la zone de dépôt des cartes'
+    - title: "Amélioration du style de l'indicateur des cartes non lues"
+    - title: "Les clés d'API ont désommais un niveau d'accès configurable."
+      description: "Le niveau 'Utilisateur', 'Organisation' et 'Espace de travail' permet de limiter l'accès aux données selon le niveau choisi."
+  bugFixes:
+    - title: 'Les storylines clôturées ne comptent plus dans la limite du nombre maximum de storylines'
+    - title: 'Empilement des fenêtres de détail de carte'
+      description: "Correction d'un problème où plusieurs fenêtres de détail de carte pouvaient s'ouvrir en cascade lors de clics rapides et répétés."
+    - title: 'Cache des traductions'
+      description: "Correction d'un problème où certains textes pouvaient rester non traduits ou obsolètes après une mise à jour de l'application."
 1.38.0:
   date: '2026-07-30'
   features:
