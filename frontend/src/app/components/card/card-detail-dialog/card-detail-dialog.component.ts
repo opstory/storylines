@@ -299,6 +299,11 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
         panelId: 'panel-title',
         label: this.translate.instant('cards.detail.tabTitle'),
       },
+      {
+        id: 'preview',
+        panelId: 'panel-preview',
+        label: this.translate.instant('cards.detail.tabPreview'),
+      },
     ];
 
     if (this.hasFeaturedAttachment()) {

@@ -15,6 +15,8 @@ import {
 import { CardParserService } from '../../../../services/card-parser.service';
 import { PastePreviewDialogComponent } from '../../../../components/paste-preview-dialog/paste-preview-dialog.component';
 import { combineDateAndTime, formatTimeOfDay } from '../../../../utils/deadline';
+import { StorylineImportService } from '../../../../services/storyline-import.service';
+import { CardsService } from '../../../../services/cards.service';
 
 export interface NewCardDialogData extends Partial<CardCreation> {
   title?: string;
@@ -43,6 +45,8 @@ export class NewCardDialogComponent implements AfterViewInit {
   readonly data = inject<NewCardDialogData>(MAT_DIALOG_DATA);
   readonly cardParserService = inject(CardParserService);
   readonly translate = inject(TranslateService);
+  readonly storylineImportService = inject(StorylineImportService);
+  readonly cardsService = inject(CardsService);
   readonly title = signal(this.data.title ?? '');
   readonly tags = signal<string[]>(this.data.tags || []);
   readonly type = signal<CardType>(this.data.type || 'info');
@@ -153,6 +157,18 @@ export class NewCardDialogComponent implements AfterViewInit {
   handlePastedText(): void {
     const trimmedText = this.pastedText.trim();
     if (trimmedText === '') return;
+
+    // A storyline exported via "Copy content" is recreated as a whole storyline,
+    // not parsed as individual unrelated cards
+    const storylineImport = this.cardParserService.parseMermaidKanbanStoryline(trimmedText);
+    if (storylineImport) {
+      this.storylineImportService
+        .confirmAndImport(storylineImport, this.cardsService)
+        .then(success => {
+          if (success) this.dialogRef.close();
+        });
+      return;
+    }
 
     // Parse the pasted content
     const parsedCards = this.cardParserService.parseContent(trimmedText);

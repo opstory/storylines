@@ -33,6 +33,8 @@ ALLOWED_EXTENSIONS = {
     ".docx",
     ".ppt",
     ".pptx",
+    ".xlsx",
+    ".ods",
     ".txt",
     ".md",
     ".csv",
@@ -194,7 +196,31 @@ async def get_attachment(attachment_id: str, user_info: DualAuthUserInfo = Depen
 
 @router.get("/attachments/{attachment_id}/download", tags=["Attachments"])
 async def download_attachment(attachment_id: str, user_info: DualAuthUserInfo = Depends(verify_dual_auth)):
-    """Download an attachment file. Converts DOCX/PPTX to PDF if needed."""
+    """Download the original attachment file."""
+    # Get attachment from database
+    attachment = await Attachment.get(attachment_id)
+    if not attachment:
+        raise HTTPException(status_code=404, detail="Attachment not found")
+
+    card = await CardService.get_card_by_id(attachment.card_id)
+    await verify_user_organization_access(user_info, card.organization_id)
+
+    # Download file from MinIO
+    file_data = download_file(attachment.object_key)
+    if not file_data:
+        raise HTTPException(status_code=500, detail="Failed to download file from storage")
+
+    # Return file as streaming response
+    return StreamingResponse(
+        io.BytesIO(file_data),
+        media_type=attachment.content_type,
+        headers={"Content-Disposition": f'attachment; filename="{attachment.original_filename}"'},
+    )
+
+
+@router.get("/attachments/{attachment_id}/preview", tags=["Attachments"])
+async def preview_attachment(attachment_id: str, user_info: DualAuthUserInfo = Depends(verify_dual_auth)):
+    """Get a previewable version of an attachment. Converts DOCX/PPTX/XLSX/ODS to PDF if needed."""
     # Get attachment from database
     attachment = await Attachment.get(attachment_id)
     if not attachment:
@@ -229,7 +255,7 @@ async def download_attachment(attachment_id: str, user_info: DualAuthUserInfo = 
     return StreamingResponse(
         io.BytesIO(file_data),
         media_type=content_type,
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={"Content-Disposition": f'inline; filename="{filename}"'},
     )
 
 

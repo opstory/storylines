@@ -15,6 +15,7 @@ import { CardsService } from '../../../../services/cards.service';
 
 import { Storyline } from '../../../../models/storyline';
 import { Card } from '../../../../models/card';
+import { copyTextToClipboard } from '../../../../utils/clipboard';
 import { BacklogFilterService } from '../../../../services/backlog-filter.service';
 import { CardComponent } from '../../../../components/card/card.component';
 import { CounterComponent } from '../../../../components/counter/counter.component';
@@ -383,6 +384,12 @@ export class StorylineComponent implements OnInit, OnDestroy {
         label: this.translate.instant('storylinePanel.renameAction'),
         leftIcon: 'edit',
       },
+      {
+        id: `copy-content-${storyline.id}`,
+        label: this.translate.instant('storylinePanel.copyContentAction'),
+        leftIcon: 'copy',
+        disabled: storyline.cards.length === 0,
+      },
     ];
 
     if (!storyline.closed) {
@@ -417,9 +424,90 @@ export class StorylineComponent implements OnInit, OnDestroy {
     if (!itemId) return;
 
     if (itemId.startsWith('rename-')) this.renameStoryline(storyline);
+    else if (itemId.startsWith('copy-content-')) this.copyStorylineContent(storyline);
     else if (itemId.startsWith('close-')) this.closeStoryline(storyline);
     else if (itemId.startsWith('reopen-')) this.reopenStoryline(storyline);
     else if (itemId.startsWith('delete-')) this.deleteStoryline(storyline);
+  }
+
+  // Kanban columns for the "Copy content" action, in display order. Only todo
+  // cards carry a meaningful status (see Card.isPastDeadline) — info cards get
+  // their own column instead of being lumped into "Ongoing".
+  private readonly kanbanColumns: {
+    id: string;
+    labelKey: string;
+    matches: (card: Card) => boolean;
+  }[] = [
+    {
+      id: 'ongoing',
+      labelKey: 'cards.menu.statusOngoing',
+      matches: card => card.type === 'todo' && card.status === 'ongoing',
+    },
+    {
+      id: 'done',
+      labelKey: 'cards.menu.statusDone',
+      matches: card => card.type === 'todo' && card.status === 'done',
+    },
+    {
+      id: 'expired',
+      labelKey: 'cards.menu.statusExpired',
+      matches: card => card.type === 'todo' && card.status === 'expired',
+    },
+    {
+      id: 'info',
+      labelKey: 'cards.menu.typeInfo',
+      matches: card => card.type === 'info',
+    },
+  ];
+
+  // Copy the storyline's cards to the clipboard as Mermaid kanban diagram text
+  // (https://mermaid.js.org/syntax/kanban.html), grouped by card status.
+  // Uses the unfiltered storyline data, same reasoning as seeStorylineInTimeline.
+  copyStorylineContent(storyline: Storyline): void {
+    if (!storyline) return;
+
+    this.storylines$.pipe(take(1)).subscribe(async storylines => {
+      const current = storylines.find(s => s.id === storyline.id);
+      if (!current || current.cards.length === 0) return;
+
+      const mermaidKanban = this.buildMermaidKanban(current);
+      const success = await copyTextToClipboard(mermaidKanban);
+      this.snackBar.open(
+        this.translate.instant(success ? 'storylinePanel.copyContentSuccess' : 'common.copyError'),
+        this.translate.instant('common.close'),
+        { duration: success ? 2000 : 3000 }
+      );
+    });
+  }
+
+  private buildMermaidKanban(storyline: Storyline): string {
+    const lines = [`%% Storyline: ${storyline.name}`, 'kanban'];
+    let taskIndex = 0;
+
+    for (const column of this.kanbanColumns) {
+      const cards = storyline.cards.filter(column.matches);
+      if (cards.length === 0) continue;
+
+      lines.push(`  ${column.id}${this.mermaidLabel(this.translate.instant(column.labelKey))}`);
+      for (const card of cards) {
+        lines.push(`    task${++taskIndex}${this.mermaidLabel(this.cardLabelText(card))}`);
+      }
+    }
+
+    return lines.join('\n');
+  }
+
+  // Card label as "[@tag1, @tag2] Title", matching the tag notation already
+  // used by CardContentFormatterService so it also parses as plain tags elsewhere
+  private cardLabelText(card: Card): string {
+    if (card.tags.length === 0) return card.title;
+    return `[${card.tags.map(tag => `@${tag}`).join(', ')}] ${card.title}`;
+  }
+
+  // Mermaid node text: collapse whitespace/newlines and quote to safely allow special characters
+  private mermaidLabel(text: string): string {
+    const sanitized = text.replace(/\s+/g, ' ').trim().replace(/"/g, "'");
+    return `["${sanitized}"]`;
   }
 
   renameStoryline(storyline: Storyline): void {
