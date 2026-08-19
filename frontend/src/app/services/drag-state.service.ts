@@ -24,6 +24,10 @@ export class DragStateService {
   // absent from the map if it has no particular source (e.g. dragged straight
   // from the backlog), which lets a group mix cards from different sources.
   private draggedCardSourcesSubject = new BehaviorSubject<Map<string, DragSource>>(new Map());
+  // Ids of every card currently being dragged (the dragged card plus its whole
+  // group, if any), regardless of source. Unlike draggedCardSourcesSubject this
+  // is never sparse, so it's the right set to check "is this card being dragged".
+  private draggedCardIdsSubject = new BehaviorSubject<Set<string>>(new Set());
   // Selection group, keyed by card id, each paired with the source it was selected
   // from (if any) so a mixed-origin group can later be dragged as a whole.
   private groupedCardsSubject = new BehaviorSubject<Map<string, DragSource | null>>(new Map());
@@ -31,14 +35,20 @@ export class DragStateService {
   public isDragging$ = this.isDraggingSubject.asObservable();
   public draggedCard$ = this.draggedCardSubject.asObservable();
   public draggedCardSources$ = this.draggedCardSourcesSubject.asObservable();
+  public draggedCardIds$ = this.draggedCardIdsSubject.asObservable();
   public groupedCards$ = this.groupedCardsSubject.pipe(map(group => new Set(group.keys())));
 
   constructor(private injector: Injector) {}
 
   // Dragging state management methods
-  startDragging(card: Card, sources: Map<string, DragSource> = new Map()): void {
+  startDragging(
+    card: Card,
+    sources: Map<string, DragSource> = new Map(),
+    cardIds: string[] = [card._id]
+  ): void {
     this.draggedCardSubject.next(card);
     this.draggedCardSourcesSubject.next(sources);
+    this.draggedCardIdsSubject.next(new Set(cardIds));
     this.isDraggingSubject.next(true);
 
     requestAnimationFrame(() => {
@@ -50,6 +60,7 @@ export class DragStateService {
     this.isDraggingSubject.next(false);
     this.draggedCardSubject.next(null);
     this.draggedCardSourcesSubject.next(new Map());
+    this.draggedCardIdsSubject.next(new Set());
 
     requestAnimationFrame(() => {
       document.body.classList.remove('dragging');

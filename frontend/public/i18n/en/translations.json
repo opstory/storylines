@@ -278,6 +278,7 @@
     "actions": "Storyline actions",
     "seeInTimeline": "See in timeline",
     "empty": "No cards in this storyline",
+    "addToStoryline": "Add to storyline",
     "renameAction": "Rename",
     "closeAction": "Close",
     "reopenAction": "Reopen",

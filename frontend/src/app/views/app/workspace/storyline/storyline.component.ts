@@ -38,6 +38,7 @@ import {
 } from '@design-system-rte/angular';
 import { StorylineVisibilityService } from '../../../../services/storyline-visibility.service';
 import { TimelineFilterService } from '../../../../services/timeline-filter.service';
+import { DragStateService } from '../../../../services/drag-state.service';
 import { TranslateService } from '@ngx-translate/core';
 
 // Filter state for storylines (only search text)
@@ -74,6 +75,16 @@ export class StorylineComponent implements OnInit, OnDestroy {
   public isCardListDragOver = false;
   panelCollapsed = false;
 
+  // Shown as a full-size overlay on each storyline while dragging any card, so it
+  // can be dropped anywhere on the storyline to add it, mirroring the backlog's
+  // "remove from storyline" drop zone.
+  isDragging$: Observable<boolean>;
+
+  // Ids of storylines that already contain at least one of the currently dragged
+  // cards. Their drop zone overlay is shown disabled, since dropping there again
+  // wouldn't do anything.
+  draggedCardStorylineIds$: Observable<Set<string>>;
+
   // Cache for menu items to prevent infinite change detection
   private menuItemsCache = new Map<string, any[]>();
 
@@ -96,6 +107,7 @@ export class StorylineComponent implements OnInit, OnDestroy {
   private snackBar = inject(MatSnackBar);
   private visibilityService = inject(StorylineVisibilityService);
   private timelineFilterService = inject(TimelineFilterService);
+  private dragStateService = inject(DragStateService);
   private translate = inject(TranslateService);
 
   constructor(
@@ -104,6 +116,24 @@ export class StorylineComponent implements OnInit, OnDestroy {
     private backlogFilterService: BacklogFilterService
   ) {
     this.storylines$ = this.storylineService.getAllStorylines();
+
+    this.isDragging$ = this.dragStateService.isDragging$;
+
+    this.draggedCardStorylineIds$ = combineLatest([
+      this.storylines$,
+      this.dragStateService.draggedCardIds$,
+    ]).pipe(
+      map(([storylines, draggedCardIds]) => {
+        const storylineIds = new Set<string>();
+        if (draggedCardIds.size === 0) return storylineIds;
+        storylines.forEach(storyline => {
+          if (storyline.cards.some(card => draggedCardIds.has(card._id))) {
+            storylineIds.add(storyline.id);
+          }
+        });
+        return storylineIds;
+      })
+    );
 
     // Get all cards from all storylines for the filter
     this.allCards$ = this.storylines$.pipe(map(storylines => storylines.flatMap(s => s.cards)));
@@ -195,6 +225,11 @@ export class StorylineComponent implements OnInit, OnDestroy {
   private panelsService = inject(WorkspacePanelsService);
   private panelStateSubscription?: Subscription;
   private searchTextSubscription?: Subscription;
+  private draggedCardStorylineIdsSubscription?: Subscription;
+
+  // Kept in sync with draggedCardStorylineIds$ for synchronous reads from the
+  // native drag event handlers below.
+  private draggedCardStorylineIdsSnapshot = new Set<string>();
 
   ngOnInit(): void {
     // Subscribe to panel state changes
@@ -208,21 +243,30 @@ export class StorylineComponent implements OnInit, OnDestroy {
     this.searchTextSubscription = this.backlogFilterService.searchText$.subscribe(searchText => {
       this.filterSubject.next({ searchText });
     });
+
+    this.draggedCardStorylineIdsSubscription = this.draggedCardStorylineIds$.subscribe(
+      storylineIds => {
+        this.draggedCardStorylineIdsSnapshot = storylineIds;
+      }
+    );
   }
 
   ngOnDestroy(): void {
     this.panelStateSubscription?.unsubscribe();
     this.searchTextSubscription?.unsubscribe();
+    this.draggedCardStorylineIdsSubscription?.unsubscribe();
     this.menuItemsCache.clear();
   }
 
   // Handle Drag and Drop
-  onDragOver(event: DragEvent): void {
+  onDragOver(event: DragEvent, storyline: Storyline): void {
+    if (this.draggedCardStorylineIdsSnapshot.has(storyline.id)) return;
     event.preventDefault();
     event.dataTransfer!.dropEffect = 'move';
   }
 
   onDragEnter(event: DragEvent, storyline: Storyline): void {
+    if (this.draggedCardStorylineIdsSnapshot.has(storyline.id)) return;
     event.preventDefault();
     (event.target as HTMLElement).classList.add('drag-over');
   }
@@ -233,6 +277,7 @@ export class StorylineComponent implements OnInit, OnDestroy {
   }
 
   onDrop(event: DragEvent, storyline: Storyline): void {
+    if (this.draggedCardStorylineIdsSnapshot.has(storyline.id)) return;
     event.preventDefault();
     (event.target as HTMLElement).classList.remove('drag-over');
 

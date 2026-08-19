@@ -78,12 +78,13 @@
         <div
           class="storyline-group"
           [class.closed]="storyline.closed"
+          [class.disabled]="(draggedCardStorylineIds$ | async)?.has(storyline.id)"
           *ngFor="
             let storyline of filteredStorylines$ | async;
             let i = index;
             trackBy: trackByStorylineId
           "
-          (dragover)="onDragOver($event)"
+          (dragover)="onDragOver($event, storyline)"
           (dragenter)="onDragEnter($event, storyline)"
           (dragleave)="onDragLeave($event, storyline)"
           (drop)="onDrop($event, storyline)"
@@ -91,6 +92,17 @@
           [style.borderTop]="'8px solid ' + (storyline.color || '#1976d2')"
           [style.borderBottom]="'8px solid ' + (storyline.color || '#1976d2')"
         >
+          <!-- Drop zone overlay to add a dragged card to this storyline. Hidden
+               when the dragged card is already in it - the dimmed storyline
+               (see .disabled above) communicates that instead. -->
+          <div
+            class="drop-zone-overlay"
+            *ngIf="(isDragging$ | async) && !(draggedCardStorylineIds$ | async)?.has(storyline.id)"
+          >
+            <rte-icon name="timeline" [size]="24"></rte-icon>
+            <span>{{ 'storylinePanel.addToStoryline' | translate }}</span>
+          </div>
+
           <!-- Storyline header -->
           <div class="storyline-header">
             <h3 class="storyline-name">{{ storyline.title }} - {{ storyline.name }}</h3>

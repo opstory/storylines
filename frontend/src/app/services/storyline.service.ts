@@ -295,6 +295,8 @@ export class StorylineService implements OnDestroy {
     const storyline = currentStorylines.find(s => s.id === storylineId);
 
     if (storyline && this.workspaceId) {
+      if (storyline.cards.some(c => c._id === card._id)) return;
+
       let cardToAdd = card;
       const existingCard = cardsService.getCardById(card._id);
       if (existingCard) cardToAdd = existingCard;

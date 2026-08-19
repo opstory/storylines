@@ -331,12 +331,11 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit, OnChange
     // Get grouped cards and determine what to transfer
     const groupedCardIds = this.dragStateService.getGroupedCardIds();
     const ownSource = this.getOwnSource();
+    const allCardIds = [...groupedCardIds];
+    if (!allCardIds.includes(this.card._id)) allCardIds.push(this.card._id);
 
     if (groupedCardIds.length > 0) {
       // If there are grouped cards, transfer the list of IDs
-      const allCardIds = [...groupedCardIds];
-      if (!allCardIds.includes(this.card._id)) allCardIds.push(this.card._id);
-
       event.dataTransfer.setData('application/json', JSON.stringify(allCardIds));
     } else {
       // Single card - transfer the card object
@@ -353,7 +352,7 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit, OnChange
       if (source) sources.set(cardId, source);
     }
     if (ownSource) sources.set(this.card._id, ownSource);
-    this.dragStateService.startDragging(this.card, sources);
+    this.dragStateService.startDragging(this.card, sources, allCardIds);
 
     // Create custom drag ghost with card count if multiple cards are grouped
     let cardCount = groupedCardIds.length;

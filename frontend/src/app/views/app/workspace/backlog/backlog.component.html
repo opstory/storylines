@@ -10,7 +10,7 @@
 >
   <!-- Drop zone to remove a card from its storyline by dragging it back to the backlog -->
   <div
-    class="storyline-drop-zone"
+    class="drop-zone-overlay"
     *ngIf="showRemoveFromStorylineDropZone$ | async"
     [class.drag-over]="isRemoveDropZoneActive"
     (dragover)="onStorylineDropZoneDragOver($event)"
