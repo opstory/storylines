@@ -294,7 +294,7 @@ export class AttachmentManagerComponent implements OnInit, OnDestroy {
     fileInput.type = 'file';
     fileInput.multiple = true;
     fileInput.accept =
-      '.jpg,.jpeg,.png,.gif,.bmp,.webp,.pdf,.doc,.docx,.txt,.zip,.rar,.md,.mp4,.mov,.avi';
+      '.jpg,.jpeg,.png,.gif,.bmp,.webp,.pdf,.doc,.docx,.xlsx,.ods,.txt,.zip,.rar,.md,.mp4,.mov,.avi';
     fileInput.addEventListener('change', event => {
       this.onFileSelected(event);
     });

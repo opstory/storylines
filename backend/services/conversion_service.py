@@ -7,7 +7,7 @@ from utils.logging_config import get_logger
 
 logger = get_logger(__name__)
 
-CONVERTIBLE_FORMATS = {".docx", ".pptx", ".doc", ".ppt"}
+CONVERTIBLE_FORMATS = {".docx", ".pptx", ".doc", ".ppt", ".xlsx", ".ods"}
 
 
 def libreoffice_available() -> bool:
@@ -16,7 +16,7 @@ def libreoffice_available() -> bool:
 
 
 def convert_document_to_pdf(file_data: bytes, original_filename: str) -> Optional[bytes]:
-    """Convert DOCX/PPTX documents to PDF using LibreOffice headless mode."""
+    """Convert DOCX/PPTX/XLSX/ODS documents to PDF using LibreOffice headless mode."""
     try:
         # Check if LibreOffice is available
         if not libreoffice_available():
@@ -89,5 +89,7 @@ def is_convertible_format(content_type: str) -> bool:
         "application/vnd.openxmlformats-officedocument.presentationml.presentation",  # pptx
         "application/msword",  # doc
         "application/vnd.ms-powerpoint",  # ppt
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",  # xlsx
+        "application/vnd.oasis.opendocument.spreadsheet",  # ods
     }
     return content_type in convertible_types

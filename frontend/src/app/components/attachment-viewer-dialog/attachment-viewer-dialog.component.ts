@@ -81,7 +81,7 @@ export class AttachmentViewerDialogComponent implements OnInit, OnDestroy {
 
   private loadPdfUrl() {
     this.isPdfLoading = true;
-    const sub = this.attachmentService.downloadAttachment(this.attachment.id).subscribe({
+    const sub = this.attachmentService.previewAttachment(this.attachment.id).subscribe({
       next: blob => {
         this.pdfUrl = URL.createObjectURL(blob);
         this.isPdfLoading = false;
@@ -237,6 +237,8 @@ export class AttachmentViewerDialogComponent implements OnInit, OnDestroy {
       'application/vnd.openxmlformats-officedocument.presentationml.presentation', // pptx
       'application/msword', // doc
       'application/vnd.ms-powerpoint', // ppt
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', // xlsx
+      'application/vnd.oasis.opendocument.spreadsheet', // ods
     ];
     return displayablePdfTypes.includes(this.attachment.content_type);
   }

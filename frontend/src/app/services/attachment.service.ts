@@ -73,9 +73,16 @@ export class AttachmentService {
     return this.http.get<Attachment>(`${this.apiUrl}/attachments/${attachmentId}`);
   }
 
-  // Download an attachment
+  // Download the original attachment file
   downloadAttachment(attachmentId: string): Observable<Blob> {
     return this.http.get(`${this.apiUrl}/attachments/${attachmentId}/download`, {
+      responseType: 'blob',
+    });
+  }
+
+  // Get a previewable version of an attachment (converts DOCX/PPTX/XLSX/ODS to PDF)
+  previewAttachment(attachmentId: string): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/attachments/${attachmentId}/preview`, {
       responseType: 'blob',
     });
   }
