@@ -1,12 +1,19 @@
 """
-Tests for API key token generation and parsing
+Tests for API key token generation, parsing, and creation-payload validation
 Location: backend/utils/api_keys.py
 
 Pure functions - NO database calls:
 - generate_structured_token()
 - parse_structured_token()
+- validate_api_key_payload()
 """
-from utils.api_keys import generate_structured_token, parse_structured_token
+import pytest
+from models.user import ApiKeyBase
+from utils.api_keys import (
+    generate_structured_token,
+    parse_structured_token,
+    validate_api_key_payload,
+)
 
 
 class TestGenerateStructuredToken:
@@ -253,3 +260,58 @@ class TestTokenRoundtrip:
         assert parsed_user_id == user_id
         assert parsed_key_id == api_key_id
         assert parsed_secret == secret
+
+
+class TestValidateApiKeyPayload:
+    """Test the level/organization_id/workspace_id consistency checks"""
+
+    def test_user_level_with_no_org_or_workspace_is_valid(self):
+        payload = ApiKeyBase(title="k", level="user")
+        validate_api_key_payload(payload)  # should not raise
+
+    def test_user_level_with_organization_id_is_rejected(self):
+        payload = ApiKeyBase(title="k", level="user", organization_id="org1")
+        with pytest.raises(ValueError):
+            validate_api_key_payload(payload)
+
+    def test_user_level_with_workspace_id_is_rejected(self):
+        payload = ApiKeyBase(title="k", level="user", workspace_id="ws1")
+        with pytest.raises(ValueError):
+            validate_api_key_payload(payload)
+
+    def test_organization_level_with_organization_id_is_valid(self):
+        payload = ApiKeyBase(title="k", level="organization", organization_id="org1")
+        validate_api_key_payload(payload)  # should not raise
+
+    def test_organization_level_without_organization_id_is_rejected(self):
+        payload = ApiKeyBase(title="k", level="organization")
+        with pytest.raises(ValueError):
+            validate_api_key_payload(payload)
+
+    def test_organization_level_with_workspace_id_is_rejected(self):
+        payload = ApiKeyBase(
+            title="k", level="organization", organization_id="org1", workspace_id="ws1"
+        )
+        with pytest.raises(ValueError):
+            validate_api_key_payload(payload)
+
+    def test_workspace_level_with_organization_and_workspace_id_is_valid(self):
+        payload = ApiKeyBase(
+            title="k", level="workspace", organization_id="org1", workspace_id="ws1"
+        )
+        validate_api_key_payload(payload)  # should not raise
+
+    def test_workspace_level_without_workspace_id_is_rejected(self):
+        payload = ApiKeyBase(title="k", level="workspace", organization_id="org1")
+        with pytest.raises(ValueError):
+            validate_api_key_payload(payload)
+
+    def test_workspace_level_without_organization_id_is_rejected(self):
+        payload = ApiKeyBase(title="k", level="workspace", workspace_id="ws1")
+        with pytest.raises(ValueError):
+            validate_api_key_payload(payload)
+
+    def test_workspace_level_with_neither_id_is_rejected(self):
+        payload = ApiKeyBase(title="k", level="workspace")
+        with pytest.raises(ValueError):
+            validate_api_key_payload(payload)

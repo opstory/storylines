@@ -1,5 +1,10 @@
 import { OnDestroy, OnInit, Component, inject, signal } from '@angular/core';
-import { ApiService, ApiKey, ApiKeyCreation } from '../../../services/api.service';
+import {
+  ApiService,
+  ApiKey,
+  ApiKeyCreation,
+  ApiKeyLevel,
+} from '../../../services/api.service';
 import { OrganizationStoreService } from '../../../services/organization-store.service';
 import { AuthService } from '../../../services/auth.service';
 import { NotificationService } from '../../../services/notification.service';
@@ -8,7 +13,7 @@ import { AdminService } from '../../../services/admin.service';
 import { ActivatedRoute } from '@angular/router';
 import { UserInfo } from '../../../models/user';
 import { NotificationSettings } from '../../../models/notification';
-import { Workspace } from '../../../models/organizations';
+import { Organization, Workspace } from '../../../models/organizations';
 import { CommonModule } from '@angular/common';
 import {
   MAT_DIALOG_DATA,
@@ -167,17 +172,18 @@ export class SettingsComponent implements OnInit, OnDestroy {
     this.openTranslatedSnackBar('settings.profile.languageUpdated');
   }
 
-  getApiKeyTypeLabel(type: ApiKey['type']): string {
-    switch (type) {
-      case 'mockup':
-        return this.translate.instant('settings.apiKeys.types.mockup');
-      case 'data':
-        return this.translate.instant('settings.apiKeys.types.data');
-      case 'smart_pen':
-        return this.translate.instant('settings.apiKeys.types.smartPen');
-      default:
-        return type;
+  getApiKeyLevelLabel(level: ApiKeyLevel): string {
+    return this.translate.instant(`settings.apiKeys.levels.${level}`);
+  }
+
+  getApiKeyScopeLabel(key: ApiKey): string {
+    if (key.level === 'user') {
+      return this.translate.instant('settings.apiKeys.scopeAllOrganizations');
     }
+    if (key.level === 'workspace') {
+      return `${key.organization_name} / ${key.workspace_name}`;
+    }
+    return key.organization_name || '';
   }
 
   private updateSections(): void {
@@ -427,36 +433,66 @@ export class SettingsComponent implements OnInit, OnDestroy {
 })
 export class NewApiKeyDialog {
   readonly dialogRef = inject(MatDialogRef<NewApiKeyDialog>);
-  readonly data = inject<{ title: string; type: 'mockup' | 'data' | 'smart_pen' | null }>(
-    MAT_DIALOG_DATA
-  );
+  readonly data = inject<{ title: string }>(MAT_DIALOG_DATA);
   readonly title = signal(this.data.title);
+
+  level: ApiKeyLevel | null = null;
   organizationId: string | null = null;
-  keyType: 'mockup' | 'data' | 'smart_pen' | null = null;
+  workspaceId: string | null = null;
+  organizations: Organization[] = [];
+  workspaces: Workspace[] = [];
+  isLoadingWorkspaces = false;
 
   constructor(
     private organizationStore: OrganizationStoreService,
     private apiService: ApiService
-  ) {
-    this.keyType = this.data.type;
-  }
+  ) {}
 
-  ngOnInit() {
-    this.getOrganizationId();
+  async ngOnInit() {
+    this.organizations = await this.organizationStore.getUserOrganizations();
   }
 
   onNoClick(): void {
     this.dialogRef.close();
   }
 
-  getOrganizationId() {
-    this.organizationStore.getUserOrganizationId().then((userOrganizationId: string | null) => {
-      this.organizationId = userOrganizationId;
+  onLevelChange(): void {
+    this.organizationId = null;
+    this.workspaceId = null;
+    this.workspaces = [];
+  }
+
+  onOrganizationChange(): void {
+    this.workspaceId = null;
+    this.workspaces = [];
+    if (this.level !== 'workspace' || !this.organizationId) return;
+
+    this.isLoadingWorkspaces = true;
+    this.apiService.getWorkspaces(this.organizationId).subscribe({
+      next: workspaces => {
+        this.workspaces = workspaces;
+        this.isLoadingWorkspaces = false;
+      },
+      error: () => {
+        this.isLoadingWorkspaces = false;
+      },
     });
   }
 
+  buildResult(): ApiKeyCreation {
+    return {
+      title: this.title().trim(),
+      level: this.level as ApiKeyLevel,
+      organization_id: this.level === 'user' ? null : this.organizationId,
+      workspace_id: this.level === 'workspace' ? this.workspaceId : null,
+    };
+  }
+
   isKeyValid(): boolean {
-    return this.title().trim().length > 0 && this.organizationId !== null && this.keyType != null;
+    if (this.title().trim().length === 0 || this.level === null) return false;
+    if (this.level === 'organization') return this.organizationId !== null;
+    if (this.level === 'workspace') return this.organizationId !== null && this.workspaceId !== null;
+    return true;
   }
 }
 

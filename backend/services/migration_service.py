@@ -23,6 +23,7 @@ class MigrationService:
         await MigrationService._rename_obsolete_card_status_to_expired()
         await MigrationService._rename_obsolete_status_in_dynamic_collections()
         await MigrationService._migrate_organization_id_to_membership()
+        await MigrationService._migrate_api_key_type_to_level()
         logger.info("Data migrations complete.")
 
     @staticmethod
@@ -104,6 +105,44 @@ class MigrationService:
         migrated = assigned.modified_count + unassigned.modified_count
         if migrated:
             logger.info(f" - Migrated {migrated} user(s) from a single organization_id to organization_ids.")
+
+    @staticmethod
+    async def _migrate_api_key_type_to_level() -> None:
+        """
+        API keys used to have a `type` (mockup/data/smart_pen) label and were
+        always implicitly scoped to a single organization. They now have a
+        `level` (user/organization/workspace) instead, so every pre-existing
+        key - which already always had an organization_id - becomes an
+        "organization"-level key. `$mergeObjects` puts the "organization"
+        default first so any key that already has a level (created after
+        this migration shipped) keeps it, in case old and new keys are mixed
+        in the same user's list.
+        """
+        result = await User.get_motor_collection().update_many(
+            # A plain "api_keys.level": {"$exists": False} would only match
+            # when NONE of a user's keys have a level - $elemMatch is needed
+            # to catch a user whose keys are a mix of old and new shapes.
+            {"api_keys": {"$elemMatch": {"level": {"$exists": False}}}},
+            [
+                {
+                    "$set": {
+                        "api_keys": {
+                            "$map": {
+                                "input": "$api_keys",
+                                "as": "key",
+                                "in": {"$mergeObjects": [{"level": "organization"}, "$$key"]},
+                            }
+                        }
+                    }
+                },
+                {"$unset": "api_keys.type"},
+            ],
+        )
+
+        if result.modified_count:
+            logger.info(
+                f" - Migrated {result.modified_count} user(s) API keys from 'type' to 'level'."
+            )
 
     @staticmethod
     async def _set_card_field(match: Dict[str, Optional[str]], field: str, value: Any) -> int:

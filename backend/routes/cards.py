@@ -3,7 +3,7 @@ from utils.auth import verify_token
 from utils.dual_auth import (
     verify_dual_auth,
     get_organization_id_for_user,
-    verify_user_organization_access,
+    verify_user_workspace_access,
 )
 from utils.websocket_manager import websocket_manager
 from models.user import UserInfo, DualAuthUserInfo
@@ -23,40 +23,52 @@ router = APIRouter()
 
 @router.get(
     "/organizations/{organization_id}/workspaces/{workspace_id}/cards",
-    tags=["Cards"],
+    tags=["Cards", "API Key Access"],
 )
 async def api_get_cards(
-    organization_id: str, workspace_id: str, user_info: UserInfo = Depends(verify_token)
+    organization_id: str, workspace_id: str, user_info: DualAuthUserInfo = Depends(verify_dual_auth)
 ) -> list[CardResponse]:
-    # Verify organization & workspace exists
-    organization = await OrganizationService.get_organization_by_id(organization_id)
-    workspace = await OrganizationService.get_workspace_by_id(organization_id, workspace_id)
+    # Validate that the user has access to this organization and workspace
+    validated_org_id = await get_organization_id_for_user(user_info, organization_id)
+    await verify_user_workspace_access(user_info, validated_org_id, workspace_id)
 
-    # Get the workspace to ensure it exists
-    db_cards = await CardService.get_cards_by_workspace(workspace_id, organization_id)
+    # Verify organization & workspace exists
+    organization = await OrganizationService.get_organization_by_id(validated_org_id)
+    workspace = await OrganizationService.get_workspace_by_id(validated_org_id, workspace_id)
+
+    db_cards = await CardService.get_cards_by_workspace(workspace_id, validated_org_id)
 
     return [card.to_response(organization.name, workspace.name) for card in db_cards]
 
 
 @router.get(
     "/organizations/{organization_id}/cards/reminders",
-    tags=["Cards"],
+    tags=["Cards", "API Key Access"],
 )
 async def api_get_upcoming_reminders(
-    organization_id: str, user_info: UserInfo = Depends(verify_token)
+    organization_id: str, user_info: DualAuthUserInfo = Depends(verify_dual_auth)
 ) -> list[CardResponse]:
+    # Validate that the user has access to this organization
+    validated_org_id = await get_organization_id_for_user(user_info, organization_id)
+
     # Verify organization exists
-    organization = await OrganizationService.get_organization_by_id(organization_id)
+    organization = await OrganizationService.get_organization_by_id(validated_org_id)
 
     # Get all cards with reminders across all workspaces in the organization
-    db_cards = await CardService.get_cards_with_reminders_by_organization(organization_id)
+    db_cards = await CardService.get_cards_with_reminders_by_organization(validated_org_id)
+
+    # A workspace-level API key only ever sees reminders from its own workspace
+    if user_info.auth_method == "api_key" and user_info.api_key_level == "workspace":
+        db_cards = [card for card in db_cards if card.workspace_id == user_info.api_key_workspace_id]
 
     # Group cards by workspace to get workspace names
     workspace_names = {}
     for card in db_cards:
         if card.workspace_id not in workspace_names:
             try:
-                workspace = await OrganizationService.get_workspace_by_id(organization_id, card.workspace_id)
+                workspace = await OrganizationService.get_workspace_by_id(
+                    validated_org_id, card.workspace_id
+                )
                 workspace_names[card.workspace_id] = workspace.name
             except Exception:
                 workspace_names[card.workspace_id] = "Unknown Workspace"
@@ -90,6 +102,8 @@ async def api_open_card(
     if not card or card.organization_id != validated_org_id:
         raise HTTPException(status_code=404, detail="Card not found")
 
+    await verify_user_workspace_access(user_info, validated_org_id, card.workspace_id)
+
     # Verify organization & workspace exists
     organization = await OrganizationService.get_organization_by_id(validated_org_id)
     workspace = await OrganizationService.get_workspace_by_id(validated_org_id, card.workspace_id)
@@ -111,8 +125,9 @@ async def api_create_card(
     card_data: CardCreation,
     user_info: DualAuthUserInfo = Depends(verify_dual_auth),
 ) -> CardResponse:
-    # Validate that the user has access to this organization
+    # Validate that the user has access to this organization and workspace
     validated_org_id = await get_organization_id_for_user(user_info, organization_id)
+    await verify_user_workspace_access(user_info, validated_org_id, workspace_id)
 
     # Verify organization & workspace exists
     organization = await OrganizationService.get_organization_by_id(validated_org_id)
@@ -145,8 +160,9 @@ async def api_create_cards_batch(
     Returns all created cards.
     Sends WebSocket events for each created card.
     """
-    # Validate that the user has access to this organization
+    # Validate that the user has access to this organization and workspace
     validated_org_id = await get_organization_id_for_user(user_info, organization_id)
+    await verify_user_workspace_access(user_info, validated_org_id, workspace_id)
 
     # Verify organization & workspace exists
     organization = await OrganizationService.get_organization_by_id(validated_org_id)
@@ -184,8 +200,9 @@ async def api_update_card(
     card_data: CardUpdate,
     user_info: DualAuthUserInfo = Depends(verify_dual_auth),
 ) -> CardResponse:
-    # Validate that the user has access to this organization
+    # Validate that the user has access to this organization and workspace
     validated_org_id = await get_organization_id_for_user(user_info, organization_id)
+    await verify_user_workspace_access(user_info, validated_org_id, workspace_id)
 
     # Verify organization & workspace exists
     organization = await OrganizationService.get_organization_by_id(validated_org_id)
@@ -218,8 +235,9 @@ async def api_delete_card(
     card_id: str,
     user_info: DualAuthUserInfo = Depends(verify_dual_auth),
 ):
-    # Validate that the user has access to this organization
+    # Validate that the user has access to this organization and workspace
     validated_org_id = await get_organization_id_for_user(user_info, organization_id)
+    await verify_user_workspace_access(user_info, validated_org_id, workspace_id)
 
     # Get the card to verify it exists and belongs to the specified workspace/org
     card = await CardService.get_card_by_id(card_id)
@@ -296,8 +314,9 @@ async def api_update_cards_batch(
     Returns all updated cards.
     Sends a WebSocket event for all updated cards.
     """
-    # Validate that the user has access to this organization
+    # Validate that the user has access to this organization and workspace
     validated_org_id = await get_organization_id_for_user(user_info, organization_id)
+    await verify_user_workspace_access(user_info, validated_org_id, workspace_id)
 
     # Verify organization & workspace exists
     organization = await OrganizationService.get_organization_by_id(validated_org_id)
@@ -346,8 +365,9 @@ async def api_reorder_cards_batch(
     Returns all affected cards with updated positions.
     Sends a single WebSocket event for all updated cards.
     """
-    # Validate that the user has access to this organization
+    # Validate that the user has access to this organization and workspace
     validated_org_id = await get_organization_id_for_user(user_info, organization_id)
+    await verify_user_workspace_access(user_info, validated_org_id, workspace_id)
 
     # Verify organization & workspace exists
     organization = await OrganizationService.get_organization_by_id(validated_org_id)
@@ -401,8 +421,9 @@ async def api_reorder_card(
     Reorder a card within collections.
     Returns all affected cards with updated positions.
     """
-    # Validate that the user has access to this organization
+    # Validate that the user has access to this organization and workspace
     validated_org_id = await get_organization_id_for_user(user_info, organization_id)
+    await verify_user_workspace_access(user_info, validated_org_id, workspace_id)
 
     # Verify organization & workspace exists
     organization = await OrganizationService.get_organization_by_id(validated_org_id)
@@ -441,11 +462,14 @@ async def api_copy_cards(
     Creates fully independent cards with cloned content, authors and audit history.
     The original cards each get a new "copied" audit log entry.
     """
-    # Validate that the user has access to the source organization
+    # Validate that the user has access to the source organization and workspace
     validated_org_id = await get_organization_id_for_user(user_info, organization_id)
+    await verify_user_workspace_access(user_info, validated_org_id, workspace_id)
 
-    # Validate that the user has access to the destination organization too
-    await verify_user_organization_access(user_info, copy_data.target_organization_id)
+    # Validate that the user has access to the destination organization and workspace too
+    await verify_user_workspace_access(
+        user_info, copy_data.target_organization_id, copy_data.target_workspace_id
+    )
 
     # Verify source & target orgs/workspaces exist, fetching each only once for
     # the whole batch (reused below for both card responses and audit log details)

@@ -11,10 +11,25 @@ logger = get_logger(__name__)
 
 class ApiKeyCreation(ApiKeyBase):
     title: str = Field(..., description="Title of the API key")
-    organization_id: str = Field(
-        ...,
-        description="Organization ID associated with the API key",
-    )
+
+
+def validate_api_key_payload(api_key_data: ApiKeyBase) -> None:
+    """Check organization_id/workspace_id are set consistently with the requested level.
+
+    Raises ValueError (caller maps this to a 400) instead of an HTTPException so
+    this stays a pure function, testable without any FastAPI/DB context.
+    """
+    if api_key_data.level == "user":
+        if api_key_data.organization_id or api_key_data.workspace_id:
+            raise ValueError("A user-level key must not specify an organization or workspace")
+    elif api_key_data.level == "organization":
+        if not api_key_data.organization_id:
+            raise ValueError("An organization-level key requires an organization")
+        if api_key_data.workspace_id:
+            raise ValueError("An organization-level key must not specify a workspace")
+    elif api_key_data.level == "workspace":
+        if not api_key_data.organization_id or not api_key_data.workspace_id:
+            raise ValueError("A workspace-level key requires both an organization and a workspace")
 
 
 def generate_structured_token(user_id: str, api_key_id: str, secret: str) -> str:

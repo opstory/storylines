@@ -8,34 +8,62 @@
   </mat-form-field>
 </mat-dialog-content>
 
-<!-- Type Selection -->
+<!-- Level Selection -->
 <mat-dialog-content style="width: 100%">
   <mat-form-field style="width: 100%">
-    <mat-label>{{ 'settings.apiKeys.newKeyDialog.type' | translate }}</mat-label>
-    <mat-select [(ngModel)]="keyType" required>
-      <mat-option value="mockup">
+    <mat-label>{{ 'settings.apiKeys.newKeyDialog.level' | translate }}</mat-label>
+    <mat-select [(ngModel)]="level" (selectionChange)="onLevelChange()" required>
+      <mat-option value="user">
         <div>
-          <div>{{ 'settings.apiKeys.types.mockup' | translate }}</div>
+          <div>{{ 'settings.apiKeys.levels.user' | translate }}</div>
           <small style="color: var(--mat-sys-on-surface-variant)">
-            {{ 'settings.apiKeys.newKeyDialog.mockupDescription' | translate }}
+            {{ 'settings.apiKeys.newKeyDialog.userDescription' | translate }}
           </small>
         </div>
       </mat-option>
-      <mat-option value="data">
+      <mat-option value="organization">
         <div>
-          <div>{{ 'settings.apiKeys.types.data' | translate }}</div>
+          <div>{{ 'settings.apiKeys.levels.organization' | translate }}</div>
           <small style="color: var(--mat-sys-on-surface-variant)">
-            {{ 'settings.apiKeys.newKeyDialog.dataDescription' | translate }}
+            {{ 'settings.apiKeys.newKeyDialog.organizationDescription' | translate }}
           </small>
         </div>
       </mat-option>
-      <mat-option value="smart_pen">
+      <mat-option value="workspace">
         <div>
-          <div>{{ 'settings.apiKeys.types.smartPen' | translate }}</div>
+          <div>{{ 'settings.apiKeys.levels.workspace' | translate }}</div>
           <small style="color: var(--mat-sys-on-surface-variant)">
-            {{ 'settings.apiKeys.newKeyDialog.smartPenDescription' | translate }}
+            {{ 'settings.apiKeys.newKeyDialog.workspaceDescription' | translate }}
           </small>
         </div>
+      </mat-option>
+    </mat-select>
+  </mat-form-field>
+</mat-dialog-content>
+
+<!-- Organization Selection -->
+<mat-dialog-content *ngIf="level === 'organization' || level === 'workspace'" style="width: 100%">
+  <mat-form-field style="width: 100%">
+    <mat-label>{{ 'settings.apiKeys.newKeyDialog.organization' | translate }}</mat-label>
+    <mat-select
+      [(ngModel)]="organizationId"
+      (selectionChange)="onOrganizationChange()"
+      required
+    >
+      <mat-option *ngFor="let organization of organizations" [value]="organization._id">
+        {{ organization.name }}
+      </mat-option>
+    </mat-select>
+  </mat-form-field>
+</mat-dialog-content>
+
+<!-- Workspace Selection -->
+<mat-dialog-content *ngIf="level === 'workspace' && organizationId" style="width: 100%">
+  <mat-form-field style="width: 100%">
+    <mat-label>{{ 'settings.apiKeys.newKeyDialog.workspace' | translate }}</mat-label>
+    <mat-select [(ngModel)]="workspaceId" [disabled]="isLoadingWorkspaces" required>
+      <mat-option *ngFor="let workspace of workspaces" [value]="workspace._id">
+        {{ workspace.name }}
       </mat-option>
     </mat-select>
   </mat-form-field>
@@ -44,15 +72,7 @@
 <!-- Controls -->
 <mat-dialog-actions fxLayout="row" fxLayoutAlign="end center">
   <button mat-button (click)="onNoClick()">{{ 'common.cancel' | translate }}</button>
-  <button
-    mat-button
-    [mat-dialog-close]="{
-      title: title(),
-      type: keyType,
-      organization_id: organizationId
-    }"
-    [disabled]="!isKeyValid()"
-  >
+  <button mat-button [mat-dialog-close]="buildResult()" [disabled]="!isKeyValid()">
     {{ 'common.create' | translate }}
   </button>
 </mat-dialog-actions>

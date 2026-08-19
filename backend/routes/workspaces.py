@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 from utils.auth import UserInfo
-from utils.dual_auth import verify_dual_auth, verify_user_organization_access
+from utils.dual_auth import verify_dual_auth, verify_user_organization_access, verify_user_workspace_access
 from utils.websocket_manager import websocket_manager
 from services.database_service import (
     OrganizationService,
@@ -33,10 +33,16 @@ async def api_get_organization_workspaces(
     Get a list of workspaces for a specific organization (display only).
     Supports both Bearer token and API key authentication.
     Returns 401 if user is not assigned to this organization or has no organization assigned.
+    A workspace-level API key only ever sees the single workspace it's pinned to.
     """
     # Validate that the user has access to this organization
     await verify_user_organization_access(user_info, organization_id)
-    return await OrganizationService.get_organization_workspaces(organization_id)
+    workspaces = await OrganizationService.get_organization_workspaces(organization_id)
+
+    if user_info.auth_method == "api_key" and user_info.api_key_level == "workspace":
+        workspaces = [workspace for workspace in workspaces if workspace.id == user_info.api_key_workspace_id]
+
+    return workspaces
 
 
 @router.get(
@@ -54,8 +60,8 @@ async def api_get_workspace_by_id(
     Returns workspace with all cards and storylines in a single response.
     If the user doesn't have a preferred workspace, sets this workspace as their preferred one.
     """
-    # Validate that the user has access to this organization
-    await verify_user_organization_access(user_info, organization_id)
+    # Validate that the user has access to this organization and workspace
+    await verify_user_workspace_access(user_info, organization_id, workspace_id)
 
     # Verify organization exists
     await OrganizationService.get_organization_by_id(organization_id)
@@ -116,7 +122,7 @@ async def api_create_workspace_collection(
     """
     Create a new collection in a workspace.
     """
-    await verify_user_organization_access(user_info, organization_id)
+    await verify_user_workspace_access(user_info, organization_id, workspace_id)
     return await OrganizationService.create_workspace_collection(
         organization_id, workspace_id, collection_data
     )
@@ -137,7 +143,7 @@ async def api_update_workspace_collection(
     """
     Update a collection in a workspace.
     """
-    await verify_user_organization_access(user_info, organization_id)
+    await verify_user_workspace_access(user_info, organization_id, workspace_id)
     updated_collection = await OrganizationService.update_workspace_collection(
         organization_id, workspace_id, collection_id, collection_data
     )
@@ -161,7 +167,7 @@ async def api_delete_workspace_collection(
     """
     Delete a collection from a workspace.
     """
-    await verify_user_organization_access(user_info, organization_id)
+    await verify_user_workspace_access(user_info, organization_id, workspace_id)
     await OrganizationService.delete_workspace_collection(organization_id, workspace_id, collection_id)
 
     # Send WebSocket notification for collection deletion
@@ -185,7 +191,7 @@ async def api_create_completed_passing(
     """
     Record a completed passing with all steps status.
     """
-    await verify_user_organization_access(user_info, organization_id)
+    await verify_user_workspace_access(user_info, organization_id, workspace_id)
     passing = await CompletedPassingService.create_completed_passing(
         organization_id,
         workspace_id,

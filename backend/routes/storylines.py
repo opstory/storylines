@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends
-from utils.dual_auth import verify_dual_auth, get_organization_id_for_user
+from utils.dual_auth import verify_dual_auth, get_organization_id_for_user, verify_user_workspace_access
 from models.user import DualAuthUserInfo
 from services.database_service import StorylineService
 from models.storyline import (
@@ -25,6 +25,7 @@ async def create_storyline(
 ):
     """Create a new storyline in a workspace."""
     validated_org_id = await get_organization_id_for_user(user_info, organization_id)
+    await verify_user_workspace_access(user_info, validated_org_id, workspace_id)
     return await StorylineService.create_storyline(storyline_data, workspace_id, validated_org_id)
 
 
@@ -42,6 +43,7 @@ async def update_storyline(
 ):
     """Update a storyline."""
     validated_org_id = await get_organization_id_for_user(user_info, organization_id)
+    await verify_user_workspace_access(user_info, validated_org_id, workspace_id)
     return await StorylineService.update_storyline(
         storyline_id, storyline_data, workspace_id, validated_org_id
     )
@@ -59,5 +61,6 @@ async def delete_storyline(
 ):
     """Delete a storyline."""
     validated_org_id = await get_organization_id_for_user(user_info, organization_id)
+    await verify_user_workspace_access(user_info, validated_org_id, workspace_id)
     await StorylineService.delete_storyline(storyline_id, workspace_id, validated_org_id)
     return {"message": "Storyline deleted successfully"}
