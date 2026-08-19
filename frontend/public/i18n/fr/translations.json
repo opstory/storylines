@@ -13,6 +13,7 @@
     "copyError": "La copie a échoué."
   },
   "header": {
+    "search": "Rechercher",
     "notifications": "Notifications",
     "theme": "Thème",
     "admin": "Administrateur",
@@ -52,10 +53,9 @@
     "markRead": "Marquer comme lu",
     "read": "Lu"
   },
-  "workspaceHeader": {
-    "openGuide": "Ouvrir le guide de relève",
-    "closeGuide": "Fermer le guide relève",
-    "search": "Rechercher dans le contenu"
+  "globalSearch": {
+    "placeholder": "Rechercher dans le contenu des cartes",
+    "noResults": "Aucune carte correspondante"
   },
   "changingPanel": {
     "title": "Guide de relève",

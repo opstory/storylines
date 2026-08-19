@@ -13,6 +13,8 @@ import { ThemeService } from '../../services/theme.service';
 import { AuthService } from '../../services/auth.service';
 import { UserInfo } from '../../models/user';
 import { NotificationService } from '../../services/notification.service';
+import { GlobalSearchService } from '../../services/global-search.service';
+import { KeyboardShortcutService } from '../../services/keyboard-shortcut.service';
 import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { HelpDialogComponent } from '../../components/help-dialog/help-dialog.component';
@@ -54,11 +56,14 @@ export class HeaderComponent implements OnInit, OnDestroy {
   canLogout: boolean;
   userInfo: UserInfo | null = null;
   appVersion = environment.appVersion || '1.0.0';
+  private searchShortcut = 'ctrl+f, command+f';
 
   constructor(
     private themeService: ThemeService,
     private authService: AuthService,
     private notificationService: NotificationService,
+    private globalSearchService: GlobalSearchService,
+    private keyboardShortcutService: KeyboardShortcutService,
     private router: Router,
     private dialog: MatDialog,
     private translate: TranslateService
@@ -72,9 +77,21 @@ export class HeaderComponent implements OnInit, OnDestroy {
     });
   }
 
-  ngOnInit(): void {}
+  ngOnInit(): void {
+    this.keyboardShortcutService.registerShortcut(
+      this.searchShortcut,
+      () => this.globalSearchService.open(),
+      () => !!this.workspaceName
+    );
+  }
 
-  ngOnDestroy(): void {}
+  ngOnDestroy(): void {
+    this.keyboardShortcutService.unregisterShortcut(this.searchShortcut);
+  }
+
+  onSearchClick(): void {
+    this.globalSearchService.open();
+  }
 
   toggleTheme() {
     this.isDarkMode = !this.isDarkMode;

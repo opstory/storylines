@@ -1,0 +1,31 @@
+<div class="global-search-overlay" (click)="close()">
+  <div class="global-search-panel" (click)="$event.stopPropagation()" (keydown)="onKeydown($event)">
+    <rte-searchbar
+      [id]="inputId"
+      [label]="'globalSearch.placeholder' | translate"
+      [showResetButton]="true"
+      [appearance]="'primary'"
+      [value]="queryText"
+      (valueChange)="onQueryChange($event)"
+      (clear)="onQueryChange('')"
+    ></rte-searchbar>
+
+    <div class="results" *ngIf="queryText.trim()">
+      <ng-container *ngIf="results.length; else noResults">
+        <div
+          *ngFor="let card of results; let i = index"
+          [attr.id]="'search-result-' + card._id"
+          class="result-row"
+          [class.active]="i === activeIndex"
+          (click)="onResultClick($event)"
+          (mouseenter)="activeIndex = i"
+        >
+          <app-card [card]="card" [noMargin]="true" />
+        </div>
+      </ng-container>
+      <ng-template #noResults>
+        <div class="no-results">{{ 'globalSearch.noResults' | translate }}</div>
+      </ng-template>
+    </div>
+  </div>
+</div>

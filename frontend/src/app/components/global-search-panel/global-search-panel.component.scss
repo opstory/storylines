@@ -1,0 +1,102 @@
+.global-search-overlay {
+  position: fixed;
+  inset: 0;
+  height: 100vh;
+  width: 100vw;
+  z-index: 1000;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 12vh;
+  background: rgba(0, 0, 0, 0.15);
+  animation: globalSearchFadeIn 0.15s ease-out;
+}
+
+.global-search-panel {
+  width: 600px;
+  max-width: 90vw;
+  max-height: 60vh;
+  background: var(--mat-sys-surface-container);
+  border-radius: 8px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  gap: 8px;
+  animation: globalSearchSlideIn 0.2s ease-out;
+
+  // rte-searchbar's inner elements default to a fixed ~300px width; stretch them to
+  // fill the panel instead (no `width` input is exposed on rte-searchbar to do this
+  // through its public API).
+  rte-searchbar {
+    display: block;
+    width: 100%;
+
+    ::ng-deep .searchbar-container {
+      width: 100%;
+    }
+
+    ::ng-deep rte-base-text-input {
+      display: block;
+      flex: 1;
+    }
+
+    ::ng-deep .container {
+      width: 100% !important;
+    }
+  }
+
+  .results {
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+
+    .result-row {
+      border-radius: 12px;
+      cursor: pointer;
+
+      // app-card has no outer width of its own (it sizes to its content), so give it
+      // one here instead of relying on a flex/stretch ancestor like the backlog list has.
+      app-card {
+        display: block;
+        width: 100%;
+      }
+
+      // Mirror app-card's own `.selected` treatment (same technique, applied directly
+      // to the rendered card box) instead of an outline on this wrapper, since the
+      // wrapper's box doesn't line up with the visible card underneath.
+      &.active {
+        ::ng-deep .card {
+          background-color: var(--mat-sys-primary-container) !important;
+        }
+      }
+    }
+
+    .no-results {
+      padding: 10px 12px;
+      color: var(--mat-sys-on-surface-variant);
+    }
+  }
+}
+
+@keyframes globalSearchFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes globalSearchSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}

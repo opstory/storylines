@@ -21,6 +21,19 @@
 
     <!-- Right side controls -->
     <div class="toolbar-actions">
+      <!-- Search button -->
+      <rte-icon-button
+        name="search"
+        *ngIf="workspaceName"
+        (click)="onSearchClick()"
+        [matTooltip]="'header.search' | translate"
+        appearance="filled"
+        variant="text"
+        icon
+        size="l"
+      >
+      </rte-icon-button>
+
       <!-- Notifications button -->
       <rte-icon-button
         name="notification"

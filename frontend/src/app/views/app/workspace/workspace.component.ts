@@ -13,7 +13,6 @@ import {
 import { CollectionsComponent } from './collections/collections.component';
 import { StorylineComponent } from './storyline/storyline.component';
 import { BacklogComponent } from './backlog/backlog.component';
-import { WorkspaceHeaderComponent } from './workspace-header/workspace-header.component';
 import { TimelinePanelComponent } from './timeline-panel/timeline-panel.component';
 import { NewCardDialogComponent } from './new-card-dialog/new-card-dialog.component';
 import { generatePastedImageFilename } from '../../../utils/clipboard';
@@ -47,7 +46,6 @@ import { TranslateService } from '@ngx-translate/core';
     CollectionsComponent,
     StorylineComponent,
     BacklogComponent,
-    WorkspaceHeaderComponent,
     TimelinePanelComponent,
     MatButtonModule,
     MatProgressSpinnerModule,
@@ -74,6 +72,7 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   private openCardSubscription: Subscription | undefined;
 
   private deleteShortcut = 'Delete';
+  private toggleChangingPanelShortcut = 'ctrl+b, command+b';
   private snackBar = inject(MatSnackBar);
 
   // Drives the loading spinner / fade-in of the panels below
@@ -178,6 +177,11 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
       );
     });
 
+    // Register keyboard shortcut to toggle the changing (handover guide) panel
+    this.keyboardShortcutService.registerShortcut(this.toggleChangingPanelShortcut, () => {
+      this.toggleChangingPanel();
+    });
+
     // Listen for cards opened remotely (through the open card API endpoint)
     this.openCardSubscription = this.websocketService
       .onMessage('openCard')
@@ -199,6 +203,7 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.CardsService.destroy();
     this.keyboardShortcutService.unregisterShortcut(this.deleteShortcut);
+    this.keyboardShortcutService.unregisterShortcut(this.toggleChangingPanelShortcut);
     this.dragStateService.clearGroup();
 
     if (this.sidenavSubscription) this.sidenavSubscription.unsubscribe();
@@ -462,5 +467,9 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
         }
       }
     });
+  }
+
+  toggleChangingPanel(): void {
+    this.changingService.togglePanel();
   }
 }

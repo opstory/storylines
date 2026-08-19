@@ -13,6 +13,7 @@
     "copyError": "Copy failed."
   },
   "header": {
+    "search": "Search",
     "notifications": "Notifications",
     "theme": "Theme",
     "admin": "Administrator",
@@ -52,10 +53,9 @@
     "markRead": "Mark as read",
     "read": "Read"
   },
-  "workspaceHeader": {
-    "openGuide": "Open handover guide",
-    "closeGuide": "Close handover guide",
-    "search": "Search content"
+  "globalSearch": {
+    "placeholder": "Search cards content",
+    "noResults": "No matching cards"
   },
   "changingPanel": {
     "title": "Handover guide",

@@ -24,5 +24,8 @@
         <app-notification-panel></app-notification-panel>
       </div>
     </div>
+
+    <!-- Global Search Panel -->
+    <app-global-search-panel *ngIf="showGlobalSearchPanel$ | async" />
   </div>
 </div>
