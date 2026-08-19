@@ -617,9 +617,9 @@ class CardService:
 
         # Define the card source
         source = CardSource(type="manual", metadata={})
-        if user_info.auth_method == "api_key" and user_info.api_key_type:
+        if user_info.auth_method == "api_key":
             source = CardSource(
-                type=user_info.api_key_type,
+                type="data",
                 metadata={"api_key_title": user_info.api_key_title or "Unknown"},
             )
 
@@ -1052,9 +1052,11 @@ class UserService:
             id=str(uuid.uuid4()),
             title=api_key_data.title,
             hashed_key=hashed_key,
+            key_preview=raw_secret[:5],
             user_id=user_id,
+            level=api_key_data.level,
             organization_id=api_key_data.organization_id,
-            type=api_key_data.type,
+            workspace_id=api_key_data.workspace_id,
         )
 
         # Add the key to the user document

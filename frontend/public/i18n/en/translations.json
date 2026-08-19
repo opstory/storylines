@@ -523,14 +523,16 @@
       "title": "API keys",
       "columns": {
         "name": "Name",
-        "type": "Type",
-        "organization": "Organization"
+        "key": "Key",
+        "level": "Level",
+        "scope": "Scope"
       },
-      "types": {
-        "mockup": "Mockup",
-        "data": "Data",
-        "smartPen": "Smart pen"
+      "levels": {
+        "user": "User",
+        "organization": "Organization",
+        "workspace": "Workspace"
       },
+      "scopeAllOrganizations": "All organizations",
       "empty": "No API keys found.",
       "create": "Create key",
       "loadError": "Failed to load API keys.",
@@ -540,10 +542,14 @@
       "newKeyDialog": {
         "title": "Create a new API key",
         "name": "Key name",
-        "type": "Type",
-        "mockupDescription": "For prototyping and testing applications",
-        "dataDescription": "Raw or processed information",
-        "smartPenDescription": "A digital pen used to capture handwriting"
+        "level": "Level",
+        "userDescription": "Access to every organization and workspace you belong to",
+        "organizationDescription": "Access to a single organization and all its workspaces",
+        "workspaceDescription": "Access to a single workspace only",
+        "organization": "Organization",
+        "workspace": "Workspace",
+        "selectOrganization": "Select an organization",
+        "selectWorkspace": "Select a workspace"
       },
       "displayDialog": {
         "title": "API key created",

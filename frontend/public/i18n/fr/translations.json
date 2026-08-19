@@ -523,14 +523,16 @@
       "title": "Clés API",
       "columns": {
         "name": "Nom",
-        "type": "Type",
-        "organization": "Organisation"
+        "key": "Clé",
+        "level": "Niveau",
+        "scope": "Portée"
       },
-      "types": {
-        "mockup": "Maquette",
-        "data": "Données",
-        "smartPen": "Stylo numérique"
+      "levels": {
+        "user": "Utilisateur",
+        "organization": "Organisation",
+        "workspace": "Espace de travail"
       },
+      "scopeAllOrganizations": "Toutes les organisations",
       "empty": "Aucune clé API trouvée.",
       "create": "Créer une clé",
       "loadError": "Échec du chargement des clés API.",
@@ -540,10 +542,14 @@
       "newKeyDialog": {
         "title": "Créer une nouvelle clé API",
         "name": "Nom de la clé",
-        "type": "Type",
-        "mockupDescription": "Pour les applications de prototypage et de test",
-        "dataDescription": "Informations brutes ou traitées",
-        "smartPenDescription": "Un stylo numérique pour capturer l'écriture manuscrite"
+        "level": "Niveau",
+        "userDescription": "Accès à toutes les organisations et espaces de travail dont vous êtes membre",
+        "organizationDescription": "Accès à une seule organisation et tous ses espaces de travail",
+        "workspaceDescription": "Accès à un seul espace de travail",
+        "organization": "Organisation",
+        "workspace": "Espace de travail",
+        "selectOrganization": "Sélectionner une organisation",
+        "selectWorkspace": "Sélectionner un espace de travail"
       },
       "displayDialog": {
         "title": "Clé API créée",

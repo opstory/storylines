@@ -14,7 +14,7 @@ from utils.minio_client import (
     delete_file,
     THUMBNAILS_BUCKET,
 )
-from utils.dual_auth import verify_dual_auth, verify_user_organization_access
+from utils.dual_auth import verify_dual_auth, verify_user_workspace_access
 from models.user import DualAuthUserInfo
 from utils.websocket_manager import websocket_manager
 
@@ -84,7 +84,7 @@ async def upload_attachment(
 
     # Verify that the card exists before processing the attachment
     card = await CardService.get_card_by_id(card_id)
-    await verify_user_organization_access(user_info, card.organization_id)
+    await verify_user_workspace_access(user_info, card.organization_id, card.workspace_id)
 
     # Validate file size
     file_content = await file.read()
@@ -171,7 +171,7 @@ async def get_attachments(card_id: str, user_info: DualAuthUserInfo = Depends(ve
     """Get all attachments for a card."""
     # Verify that the card exists
     card = await CardService.get_card_by_id(card_id)
-    await verify_user_organization_access(user_info, card.organization_id)
+    await verify_user_workspace_access(user_info, card.organization_id, card.workspace_id)
 
     attachments = await Attachment.find(Attachment.card_id == card_id).to_list()
     return [attachment.to_response() for attachment in attachments]
@@ -189,7 +189,7 @@ async def get_attachment(attachment_id: str, user_info: DualAuthUserInfo = Depen
         raise HTTPException(status_code=404, detail="Attachment not found")
 
     card = await CardService.get_card_by_id(attachment.card_id)
-    await verify_user_organization_access(user_info, card.organization_id)
+    await verify_user_workspace_access(user_info, card.organization_id, card.workspace_id)
 
     return attachment.to_response()
 
@@ -203,7 +203,7 @@ async def download_attachment(attachment_id: str, user_info: DualAuthUserInfo = 
         raise HTTPException(status_code=404, detail="Attachment not found")
 
     card = await CardService.get_card_by_id(attachment.card_id)
-    await verify_user_organization_access(user_info, card.organization_id)
+    await verify_user_workspace_access(user_info, card.organization_id, card.workspace_id)
 
     # Download file from MinIO
     file_data = download_file(attachment.object_key)
@@ -227,7 +227,7 @@ async def preview_attachment(attachment_id: str, user_info: DualAuthUserInfo = D
         raise HTTPException(status_code=404, detail="Attachment not found")
 
     card = await CardService.get_card_by_id(attachment.card_id)
-    await verify_user_organization_access(user_info, card.organization_id)
+    await verify_user_workspace_access(user_info, card.organization_id, card.workspace_id)
 
     # Download file from MinIO
     file_data = download_file(attachment.object_key)
@@ -268,7 +268,7 @@ async def get_thumbnail(attachment_id: str, user_info: DualAuthUserInfo = Depend
         raise HTTPException(status_code=404, detail="Thumbnail not found")
 
     card = await CardService.get_card_by_id(attachment.card_id)
-    await verify_user_organization_access(user_info, card.organization_id)
+    await verify_user_workspace_access(user_info, card.organization_id, card.workspace_id)
 
     # Download thumbnail from MinIO
     thumbnail_data = download_file(attachment.thumbnail_object_key, bucket_name=THUMBNAILS_BUCKET)
@@ -289,7 +289,7 @@ async def delete_attachment(attachment_id: str, user_info: DualAuthUserInfo = De
 
     # Get card info for audit logging
     card = await CardService.get_card_by_id(attachment.card_id)
-    await verify_user_organization_access(user_info, card.organization_id)
+    await verify_user_workspace_access(user_info, card.organization_id, card.workspace_id)
 
     # Copied cards can share their object_key/thumbnail_object_key with another
     # attachment record (see CardService.copy_card_to_workspace) — only remove the

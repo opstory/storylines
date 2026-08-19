@@ -257,5 +257,5 @@ test_datetime_utils.py::TestConvertUtcToParis::test_convert_naive_utc_datetime P
 
 - pytest 7.4.0
 - pytest-cov 4.1.0
-- passlib 1.7.4
+- bcrypt 5.0.0
 - pytz 2024.1

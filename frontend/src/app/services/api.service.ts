@@ -15,16 +15,19 @@ import {
 import { OrganizationStoreService } from '../services/organization-store.service';
 
 // API Keys
+export type ApiKeyLevel = 'user' | 'organization' | 'workspace';
+
 export interface ApiKeyCreation {
   title: string;
-  organization_id: string;
-  type: 'mockup' | 'data' | 'smart_pen';
+  level: ApiKeyLevel;
+  organization_id?: string | null;
+  workspace_id?: string | null;
 }
 export interface ApiKey extends ApiKeyCreation {
-  title: string;
   id: string;
-  organization_name: string;
-  type: 'mockup' | 'data' | 'smart_pen';
+  key_preview?: string | null;
+  organization_name?: string | null;
+  workspace_name?: string | null;
 }
 
 export interface CompletedPassingCreation {

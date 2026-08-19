@@ -1,6 +1,6 @@
 from fastapi import HTTPException, Depends, Header
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from typing import Optional
+from typing import List, Optional
 from utils.auth import (
     get_default_user_info,
     get_user_from_token,
@@ -8,9 +8,42 @@ from utils.auth import (
 )
 from utils.api_keys import get_user_api_key_async
 from utils.logging_config import get_logger
-from models.user import DualAuthUserInfo, User
+from models.user import ApiKey, DualAuthUserInfo, User
 
 logger = get_logger(__name__)
+
+
+def build_dual_auth_user_info_for_api_key(
+    user_api_key: ApiKey,
+    user_organization_ids: List[str],
+    user_active_organization_id: Optional[str],
+) -> DualAuthUserInfo:
+    """Assemble the DualAuthUserInfo granted by an API key.
+
+    A "user"-level key inherits whatever organizations the underlying user
+    currently belongs to (passed in, since that can change after the key was
+    created). "organization" and "workspace"-level keys are pinned to the
+    single organization they were created for. Kept as a pure function (no DB
+    access) so it can be unit tested directly.
+    """
+    if user_api_key.level == "user":
+        organization_ids = user_organization_ids
+        active_organization_id = user_active_organization_id
+    else:
+        organization_ids = [user_api_key.organization_id] if user_api_key.organization_id else []
+        active_organization_id = user_api_key.organization_id
+
+    return DualAuthUserInfo(
+        id=user_api_key.user_id,
+        email="",  # API keys don't have email info
+        organization_ids=organization_ids,
+        active_organization_id=active_organization_id,
+        auth_method="api_key",
+        api_key_title=user_api_key.title,
+        api_key_level=user_api_key.level,
+        api_key_workspace_id=user_api_key.workspace_id,
+    )
+
 
 security = HTTPBearer(auto_error=False)
 
@@ -87,14 +120,17 @@ async def verify_dual_auth(
         if not user_api_key:
             raise HTTPException(status_code=403, detail="Invalid API key")
 
-        return DualAuthUserInfo(
-            id=user_api_key.user_id,
-            email="",  # API keys don't have email info
-            organization_ids=[user_api_key.organization_id],
-            active_organization_id=user_api_key.organization_id,
-            auth_method="api_key",
-            api_key_type=user_api_key.type,
-            api_key_title=user_api_key.title,
+        user_organization_ids: List[str] = []
+        user_active_organization_id: Optional[str] = None
+        if user_api_key.level == "user":
+            # Only a "user"-level key needs the caller's current org memberships -
+            # organization/workspace-level keys are already pinned to a fixed org.
+            user = await User.find_one(User.user_id == user_api_key.user_id)
+            user_organization_ids = user.organization_ids if user else []
+            user_active_organization_id = user.active_organization_id if user else None
+
+        return build_dual_auth_user_info_for_api_key(
+            user_api_key, user_organization_ids, user_active_organization_id
         )
 
     # This should never be reached
@@ -104,35 +140,13 @@ async def verify_dual_auth(
     )
 
 
-async def get_organization_id_for_user(
-    user_info: DualAuthUserInfo, organization_id: Optional[str] = None
-) -> str:
+async def get_organization_id_for_user(user_info: DualAuthUserInfo, organization_id: str) -> str:
     """
-    Get the organization ID for a user based on their authentication method.
-    For bearer tokens, verify the caller belongs to the requested organization_id.
-    For API keys, use the (fixed) organization_id from the key.
+    Get the organization ID for a user, verifying they have access to it.
+
+    A "user"-level API key may belong to several organizations (like a bearer
+    token), so both auth methods are checked the same way here.
     """
-    if user_info.auth_method == "api_key":
-        key_organization_id = user_info.organization_ids[0] if user_info.organization_ids else None
-        if organization_id and organization_id != key_organization_id:
-            raise HTTPException(
-                status_code=403,
-                detail="API key is not authorized for this organization",
-            )
-        if key_organization_id is None:
-            raise HTTPException(
-                status_code=500,
-                detail="API key missing organization ID",
-            )
-        return key_organization_id
-
-    # For bearer tokens, organization_id must be provided
-    if not organization_id:
-        raise HTTPException(
-            status_code=400,
-            detail=("Organization ID is required when using bearer token " "authentication"),
-        )
-
     return await verify_user_organization_access(user_info, organization_id)
 
 
@@ -177,3 +191,29 @@ async def verify_user_organization_access(
         )
 
     return organization_id
+
+
+async def verify_user_workspace_access(
+    user_info: DualAuthUserInfo,
+    organization_id: str,
+    workspace_id: str,
+) -> str:
+    """
+    Verify that a user has access to a specific workspace.
+    Returns the workspace_id if access is granted, otherwise raises.
+
+    Checks organization access first, then - for a "workspace"-level API key
+    only - that the requested workspace matches the one the key is pinned to.
+    Bearer tokens and "user"/"organization"-level API keys have no additional
+    workspace restriction beyond their organization access.
+    """
+    await verify_user_organization_access(user_info, organization_id)
+
+    if user_info.auth_method == "api_key" and user_info.api_key_level == "workspace":
+        if workspace_id != user_info.api_key_workspace_id:
+            raise HTTPException(
+                status_code=403,
+                detail="API key is not authorized for this workspace",
+            )
+
+    return workspace_id

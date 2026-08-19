@@ -10,16 +10,21 @@ def paris_now():
     return datetime.now(timezone("Europe/Paris"))
 
 
+ApiKeyLevel = Literal["user", "organization", "workspace"]
+
+
 class ApiKeyBase(BaseModel):
     title: str
-    organization_id: str
-    type: Literal["mockup", "data", "smart_pen"]
+    level: ApiKeyLevel
+    organization_id: Optional[str] = None
+    workspace_id: Optional[str] = None
 
 
 class ApiKey(ApiKeyBase):
     id: str
     user_id: str
     hashed_key: str
+    key_preview: Optional[str] = None
     created_at: datetime = Field(default_factory=paris_now)
 
 
@@ -46,7 +51,9 @@ class User(Document):
 class ApiKeyToSend(ApiKeyBase):
     id: str
     user_id: str
-    organization_name: str
+    key_preview: Optional[str] = None
+    organization_name: Optional[str] = None
+    workspace_name: Optional[str] = None
     created_at: datetime
 
 
@@ -92,5 +99,6 @@ class DualAuthUserInfo(UserInfo):
     organization_ids: List[str] = Field(default_factory=list)
     active_organization_id: Optional[str] = None
     auth_method: Literal["bearer", "api_key"]
-    api_key_type: Optional[Literal["mockup", "data", "smart_pen"]] = None
     api_key_title: Optional[str] = None
+    api_key_level: Optional[ApiKeyLevel] = None
+    api_key_workspace_id: Optional[str] = None
