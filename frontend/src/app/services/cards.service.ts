@@ -1,5 +1,5 @@
 import { Injectable, OnDestroy } from '@angular/core';
-import { BehaviorSubject, Observable, Subject } from 'rxjs';
+import { BehaviorSubject, Observable, Subject, firstValueFrom } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { Card, CardCreation, CardCreationWithAttachments, CardStatus, CardType } from '../models/card';
 import { ApiService } from './api.service';
@@ -273,10 +273,6 @@ export class CardsService implements OnDestroy {
    * This method is used when pasting or importing multiple cards at once
    */
   public async createMultipleCardsAsync(parsedCards: ParsedCardData[]): Promise<void> {
-    if (!this.workspaceId) {
-      throw new Error('Workspace ID is not set');
-    }
-
     // Convert parsed cards to CardCreation objects. A pasted line written as a
     // checkbox becomes a todo card — only those carry a status.
     const cardsToCreate: CardCreation[] = parsedCards.map(parsedCard => ({
@@ -287,35 +283,33 @@ export class CardsService implements OnDestroy {
       status: parsedCard.isTodo ? (parsedCard.onGoing ? 'ongoing' : 'done') : undefined,
     }));
 
-    try {
-      // Call batch API endpoint
-      const cardsObservable = await this.apiService.addMultipleCards(
-        this.workspaceId,
-        cardsToCreate
-      );
+    await this.createCardsFromCreationData(cardsToCreate);
 
-      return new Promise((resolve, reject) => {
-        cardsObservable.subscribe({
-          next: () => {
-            // Show success message
-            this.snackBar.open(
-              `${parsedCards.length} card${parsedCards.length > 1 ? 's' : ''} created`,
-              'Close',
-              { duration: 3000 }
-            );
-            resolve();
-          },
-          error: (error: any) => {
-            const errorMsg =
-              'Error creating cards: ' + error?.error?.detail ||
-              error?.statusText ||
-              'Unknown error';
-            reject(new Error(errorMsg));
-          },
-        });
-      });
+    this.snackBar.open(
+      `${parsedCards.length} card${parsedCards.length > 1 ? 's' : ''} created`,
+      'Close',
+      { duration: 3000 }
+    );
+  }
+
+  /**
+   * Batch-create cards from CardCreation data and return the created Card
+   * instances (with their server-assigned ids) straight from the API response,
+   * rather than relying on the local cache, which the cardAdded websocket event
+   * may not have populated yet by the time the caller needs the ids.
+   */
+  public async createCardsFromCreationData(cards: CardCreation[]): Promise<Card[]> {
+    if (!this.workspaceId) {
+      throw new Error('Workspace ID is not set');
+    }
+
+    try {
+      const cardsObservable = await this.apiService.addMultipleCards(this.workspaceId, cards);
+      const createdCards = await firstValueFrom(cardsObservable);
+      return createdCards.map(cardData => new Card(cardData));
     } catch (error: any) {
-      throw error;
+      const detail = error?.error?.detail || error?.statusText || 'Unknown error';
+      throw new Error('Error creating cards: ' + detail);
     }
   }
 

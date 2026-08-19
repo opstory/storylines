@@ -36,6 +36,7 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { CardParserService, ParsedCardData } from '../../../services/card-parser.service';
 import { PastePreviewDialogComponent } from '../../../components/paste-preview-dialog/paste-preview-dialog.component';
+import { StorylineImportService } from '../../../services/storyline-import.service';
 import { WebsocketService } from '../../../services/websocket.service';
 import { TranslateService } from '@ngx-translate/core';
 
@@ -94,7 +95,8 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     private dragStateService: DragStateService,
     private cardParserService: CardParserService,
     private websocketService: WebsocketService,
-    private translate: TranslateService
+    private translate: TranslateService,
+    private storylineImportService: StorylineImportService
   ) {
     this.loading$ = this.CardsService.loading$;
   }
@@ -390,6 +392,14 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     const pastedText = clipboardData.getData('text');
 
     if (pastedText === null || pastedText === undefined || pastedText.trim() === '') return;
+
+    // A storyline exported via "Copy content" (possibly from another workspace)
+    // is recreated as a whole storyline, not parsed as individual unrelated cards
+    const storylineImport = this.cardParserService.parseMermaidKanbanStoryline(pastedText.trim());
+    if (storylineImport) {
+      this.storylineImportService.confirmAndImport(storylineImport, this.CardsService);
+      return;
+    }
 
     // Parse the pasted content
     const parsedCards = this.cardParserService.parseContent(pastedText);

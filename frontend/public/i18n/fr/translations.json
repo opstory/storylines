@@ -275,6 +275,7 @@
     "seeInTimeline": "Voir dans la timeline",
     "empty": "Aucune carte dans cette storyline",
     "renameAction": "Renommer",
+    "copyContentAction": "Copier le contenu",
     "closeAction": "Clôturer",
     "reopenAction": "Rouvrir",
     "closeButton": "Clôturer la Storyline",
@@ -286,6 +287,7 @@
     "addDialogColorOption": "Couleur {{index}}",
     "addAction": "Ajouter",
     "renameSuccess": "La storyline \"{{oldName}}\" a été renommée en \"{{newName}}\"",
+    "copyContentSuccess": "Le contenu de la storyline a été copié.",
     "closeTitle": "Clôturer la storyline",
     "closeConfirm": "Êtes-vous sûr de vouloir clôturer la storyline \"{{name}}\" ? Elle sera archivée et pourra être consultée dans les storylines clôturées.",
     "closeSuccess": "La storyline \"{{name}}\" a été clôturée",
@@ -297,7 +299,12 @@
     "deleteContains": "Cette storyline contient {{count}} carte(s).",
     "deleteSuccess": "La storyline \"{{name}}\" a été supprimée avec succès.",
     "maxReachedTooltip": "Nombre maximum de storylines atteint ({{max}}). Supprimez-en une pour en créer une nouvelle.",
-    "maxReachedReopenTooltip": "Nombre maximum de storylines ouvertes atteint ({{max}}). Clôturez-en une pour rouvrir celle-ci."
+    "maxReachedReopenTooltip": "Nombre maximum de storylines ouvertes atteint ({{max}}). Clôturez-en une pour rouvrir celle-ci.",
+    "importedDefaultName": "Storyline importée",
+    "importConfirmTitle": "Importer la storyline",
+    "importConfirmMessage": "Créer la storyline \"{{name}}\" avec {{count}} carte(s) dans ce workspace ?",
+    "importSuccess": "La storyline \"{{name}}\" a été importée avec {{count}} carte(s).",
+    "importError": "Échec de l'import de la storyline."
   },
   "timelinePanel": {
     "newStoryline": "Nouvelle storyline"

@@ -1,7 +1,7 @@
 import { Injectable, OnDestroy } from '@angular/core';
 import { BehaviorSubject, Observable, combineLatest, firstValueFrom, Subject } from 'rxjs';
 import { Storyline, StorylineApi, colors } from '../models/storyline';
-import { Card } from '../models/card';
+import { Card, CardCreation } from '../models/card';
 import { CardsService } from './cards.service';
 import { ApiService } from './api.service';
 import { WebsocketService } from './websocket.service';
@@ -288,6 +288,54 @@ export class StorylineService implements OnDestroy {
         console.error('Error creating storyline:', error);
         if (onError) onError(error?.error?.detail || 'Error creating storyline');
       });
+  }
+
+  /**
+   * Recreate a storyline (and its cards) from parsed Mermaid kanban import data,
+   * e.g. pasted from another workspace's "Copy content" export. Uses the freshly
+   * created cards' data directly from the API responses rather than going through
+   * addCardsToStoryline, since the local card cache may not have caught up yet via
+   * the cardAdded websocket event.
+   */
+  public async importStorylineFromKanban(
+    name: string,
+    cardsToCreate: CardCreation[],
+    cardsService: CardsService
+  ): Promise<{ storyline: Storyline; count: number }> {
+    if (!this.workspaceId) throw new Error('Workspace ID is not set');
+    if (cardsToCreate.length === 0) throw new Error('No cards to import');
+    if (!this.hasCapacityForNewStoryline()) throw new Error('storyline-limit-reached');
+
+    const workspaceId = this.workspaceId;
+
+    const createdCards = await cardsService.createCardsFromCreationData(cardsToCreate);
+
+    const colorIndex = this.getNextAvailableColorIndex() ?? undefined;
+    const storylineObservable = await this.apiService.createStoryline(workspaceId, {
+      name,
+      color_index: colorIndex,
+    });
+    const createdStorylineData = await firstValueFrom(storylineObservable);
+
+    const updateObservable = await this.apiService.updateStoryline(
+      workspaceId,
+      createdStorylineData._id,
+      { name, card_ids: createdCards.map(c => c._id) }
+    );
+    await firstValueFrom(updateObservable);
+
+    const currentStorylines = this.storylinesSubject.value;
+    const newStoryline = new Storyline(
+      createdStorylineData._id,
+      currentStorylines.length,
+      name,
+      createdCards,
+      false,
+      createdStorylineData.color_index
+    );
+    this.storylinesSubject.next([...currentStorylines, newStoryline]);
+
+    return { storyline: newStoryline, count: createdCards.length };
   }
 
   public addCardToStoryline(storylineId: string, card: Card, cardsService: CardsService): void {

@@ -275,6 +275,7 @@
     "seeInTimeline": "See in timeline",
     "empty": "No cards in this storyline",
     "renameAction": "Rename",
+    "copyContentAction": "Copy content",
     "closeAction": "Close",
     "reopenAction": "Reopen",
     "closeButton": "Close storyline",
@@ -286,6 +287,7 @@
     "addDialogColorOption": "Color {{index}}",
     "addAction": "Add",
     "renameSuccess": "The storyline \"{{oldName}}\" was renamed to \"{{newName}}\".",
+    "copyContentSuccess": "Storyline content copied.",
     "closeTitle": "Close storyline",
     "closeConfirm": "Are you sure you want to close the storyline \"{{name}}\"? It will be archived and remain available in the closed storylines list.",
     "closeSuccess": "The storyline \"{{name}}\" was closed.",
@@ -297,7 +299,12 @@
     "deleteContains": "This storyline contains {{count}} card(s).",
     "deleteSuccess": "The storyline \"{{name}}\" was deleted successfully.",
     "maxReachedTooltip": "Maximum number of storylines reached ({{max}}). Delete one to create a new one.",
-    "maxReachedReopenTooltip": "Maximum number of open storylines reached ({{max}}). Close one to reopen this storyline."
+    "maxReachedReopenTooltip": "Maximum number of open storylines reached ({{max}}). Close one to reopen this storyline.",
+    "importedDefaultName": "Imported storyline",
+    "importConfirmTitle": "Import storyline",
+    "importConfirmMessage": "Create the storyline \"{{name}}\" with {{count}} card(s) in this workspace?",
+    "importSuccess": "The storyline \"{{name}}\" was imported with {{count}} card(s).",
+    "importError": "Failed to import the storyline."
   },
   "timelinePanel": {
     "newStoryline": "New storyline"
