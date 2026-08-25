@@ -4,8 +4,8 @@
 }
 
 .guide-section {
-  background-color: var(--mat-sys-surface-dim);
-  border-left: 4px solid var(--mat-sys-primary);
+  background-color: var(--background-neutral-regular-default);
+  border-left: 4px solid var(--border-brand-default);
   padding: 12px;
   margin-bottom: 16px;
   border-radius: 4px;
@@ -19,12 +19,12 @@
   }
 
   code {
-    background-color: var(--mat-sys-surface);
+    background-color: var(--background-default);
     padding: 2px 4px;
     border-radius: 2px;
     font-family: monospace;
     font-size: 11px;
-    color: var(--mat-sys-primary);
+    color: var(--content-brand-default);
   }
 
   .guide-example {
@@ -36,16 +36,11 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  background-color: var(--mat-sys-error-container);
-  color: var(--mat-sys-on-error-container);
+  color: var(--content-danger-default);
   padding: 12px;
   margin-bottom: 16px;
   border-radius: 4px;
-  border-left: 4px solid var(--mat-sys-error);
-
-  mat-icon {
-    flex-shrink: 0;
-  }
+  border-left: 4px solid var(--border-danger);
 
   span {
     flex: 1;
@@ -56,7 +51,7 @@
 .card-count {
   font-weight: 500;
   margin-bottom: 16px;
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--content-secondary);
 }
 
 .cards-preview {
@@ -73,9 +68,5 @@
 
   app-card-preview {
     flex: 1;
-  }
-
-  .remove-btn {
-    color: var(--mat-sys-error);
   }
 }

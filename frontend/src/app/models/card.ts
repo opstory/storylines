@@ -16,6 +16,7 @@ export interface CardCreationWithAttachments {
   tags: string[];
   type?: CardType;
   deadline?: Date | null;
+  reminder_date?: Date | null;
   attachments?: any[];
 }
 
@@ -26,6 +27,7 @@ export class CardCreation {
   status?: CardStatus;
   type?: CardType;
   deadline?: Date | null;
+  reminder_date?: Date | null;
 
   constructor(
     title: string,
@@ -33,7 +35,8 @@ export class CardCreation {
     timestamp?: Date,
     status?: CardStatus,
     type?: CardType,
-    deadline?: Date | null
+    deadline?: Date | null,
+    reminder_date?: Date | null
   ) {
     this.title = title;
     this.tags = tags;
@@ -41,6 +44,7 @@ export class CardCreation {
     this.status = status;
     this.type = type;
     this.deadline = deadline;
+    this.reminder_date = reminder_date;
   }
 }
 
@@ -55,7 +59,7 @@ export class Card extends CardCreation {
   organization_name: string | null;
   collection_id: string | null = null;
   position: number;
-  reminder_date: Date | null = null;
+  override reminder_date: Date | null = null;
   reminder_acknowledged: boolean = false;
   high_priority: boolean = false;
   override status: CardStatus = 'ongoing';

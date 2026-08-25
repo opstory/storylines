@@ -1,3 +1,10 @@
+<app-new-card-dialog
+  *ngIf="newCardDialogData"
+  [data]="newCardDialogData"
+  (confirm)="onNewCardConfirm($event)"
+  (cancel)="onNewCardDialogCancel()"
+></app-new-card-dialog>
+
 <app-collapsible-panel
   [headerTitle]="'backlog.title' | translate"
   [countValue]="(filteredCards$ | async)?.length || null"

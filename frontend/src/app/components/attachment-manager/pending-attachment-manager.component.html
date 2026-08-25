@@ -2,125 +2,49 @@
   <!-- Drag overlay -->
   <div *ngIf="dragOver" class="drag-overlay">
     <div class="drag-overlay-content">
-      <mat-icon class="drag-icon">cloud_upload</mat-icon>
+      <rte-icon name="upload" [size]="32"></rte-icon>
       <h3>{{ 'attachments.pending.dragTitle' | translate }}</h3>
       <p>{{ 'attachments.pending.dragDescription' | translate }}</p>
     </div>
   </div>
 
-  <!-- Attachments list -->
-  <div class="attachments-list">
-    <h4 class="attachments-title">
-      <mat-icon>attach_file</mat-icon>
-      {{ 'attachments.title' | translate }}
-      <app-counter [count]="pendingAttachments.length" [clearBackground]="true" />
+  <p class="attachments-hint">{{ 'attachments.pending.hint' | translate }}</p>
 
-      <div style="flex: 1"></div>
+  <input
+    #fileInput
+    type="file"
+    multiple
+    class="hidden-file-input"
+    accept=".jpg,.jpeg,.png,.gif,.bmp,.webp,.pdf,.doc,.docx,.xlsx,.ods,.txt,.zip,.rar,.md,.mp4,.mov,.avi"
+    (change)="onFileSelected($event)"
+  />
 
-      <!-- Add attachment Btn -->
-      <button
-        mat-icon-button
-        color="primary"
-        (click)="openFileSelector()"
-        [matTooltip]="'attachments.addTooltip' | translate"
-      >
-        <mat-icon>add</mat-icon>
-      </button>
-    </h4>
+  <button type="button" rteButton rteButtonVariant="primary" rteButtonIcon="upload" rteButtonIconPosition="left" (click)="openFileSelector()">
+    {{ 'attachments.pending.selectFile' | translate }}
+  </button>
 
-    <div class="attachments" *ngIf="pendingAttachments.length > 0">
-      <div
-        *ngFor="let attachment of pendingAttachments"
-        class="attachment-item"
-        [class.image-attachment]="attachment.file.type.startsWith('image/')"
-        [class.uploading]="attachment.uploading"
-        [class.error]="attachment.error"
-        (contextmenu)="onAttachmentRightClick($event, attachment)"
-        [attr.aria-label]="
-          'attachments.pending.ariaLabel' | translate: { name: attachment.file.name }
-        "
-      >
-        <!-- Image thumbnail -->
-        <div
-          *ngIf="attachment.file.type.startsWith('image/') && attachment.previewUrl"
-          class="attachment-thumbnail"
-        >
-          <img [src]="attachment.previewUrl" [alt]="attachment.file.name" />
-        </div>
-
-        <!-- File icon for non-images -->
-        <div *ngIf="!attachment.file.type.startsWith('image/')" class="attachment-icon">
-          <mat-icon [class]="'file-icon ' + attachment.file.type.split('/')[0]">
-            {{ getFileIcon(attachment.file.type) }}
-          </mat-icon>
-        </div>
-
-        <!-- Attachment info -->
-        <div class="attachment-info">
-          <div class="attachment-name">
-            {{ attachment.file.name }}
-          </div>
-          <div class="attachment-meta">
-            <span class="file-size">
-              {{ formatFileSize(attachment.file.size) }}
-            </span>
-          </div>
-        </div>
-
+  <div class="attachments" *ngIf="pendingAttachments.length > 0">
+    <div *ngFor="let attachment of pendingAttachments" class="attachment-row">
+      <div class="attachment-main">
+        <rte-icon
+          [name]="attachment.error ? 'error' : 'check-circle'"
+          [appearance]="'filled'"
+          [size]="20"
+          [class.status-error]="attachment.error"
+          [class.status-success]="!attachment.error"
+        ></rte-icon>
+        <span class="attachment-name">{{ attachment.file.name }}</span>
+        <span class="attachment-size">{{ formatFileSize(attachment.file.size) }}</span>
         <div style="flex: 1"></div>
-
-        <!-- Remove button -->
-        <button
-          *ngIf="!attachment.uploading"
-          mat-icon-button
-          color="warn"
-          (click)="removePendingAttachment(attachment); $event.stopPropagation()"
-          [matTooltip]="'attachments.delete' | translate"
-          class="remove-button"
-        >
-          <mat-icon>close</mat-icon>
-        </button>
+        <rte-icon-button
+          name="close"
+          [ariaLabel]="'attachments.delete' | translate"
+          variant="neutral"
+          size="s"
+          (clickEvent)="removePendingAttachment(attachment)"
+        ></rte-icon-button>
       </div>
+      <p *ngIf="attachment.error" class="attachment-error">{{ attachment.error }}</p>
     </div>
   </div>
 </div>
-
-<!-- Attachment context menu -->
-<mat-menu #attachmentMenu="matMenu">
-  <h4
-    mat-menu-item
-    disabled
-    style="line-break: anywhere; max-width: 300px"
-    *ngIf="selectedAttachment"
-  >
-    <mat-icon>attach_file</mat-icon>
-    {{ selectedAttachment.file.name }}
-  </h4>
-  <h4 mat-menu-item disabled *ngIf="selectedAttachment && selectedAttachment.file.size">
-    <mat-icon>storage</mat-icon>
-    <span>
-      {{ formatFileSize(selectedAttachment.file.size) }}
-    </span>
-  </h4>
-  <button
-    mat-menu-item
-    (click)="removePendingAttachment(selectedAttachment!)"
-    *ngIf="selectedAttachment"
-  >
-    <mat-icon color="warn">delete</mat-icon>
-    <span>{{ 'attachments.delete' | translate }}</span>
-  </button>
-</mat-menu>
-
-<!-- Hidden trigger for context menu positioned at cursor -->
-<div
-  #menuTrigger="matMenuTrigger"
-  [matMenuTriggerFor]="attachmentMenu"
-  class="context-menu-trigger"
-  [style.position]="'fixed'"
-  [style.left.px]="contextMenuPosition.x"
-  [style.top.px]="contextMenuPosition.y"
-  [style.width]="'1px'"
-  [style.height]="'1px'"
-  [style.visibility]="'hidden'"
-></div>
