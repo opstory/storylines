@@ -402,13 +402,7 @@
         </mat-menu>
       </div>
       <div class="detail-value tags">
-        <rte-tag
-          *ngFor="let tag of card.tags"
-          [label]="tag"
-          [compactSpacing]="true"
-          tagType="decorative"
-          color="azur"
-        ></rte-tag>
+        <app-tag-badge *ngFor="let tag of card.tags" [tag]="tag"></app-tag-badge>
       </div>
       <div *ngIf="card.tags.length === 0" class="no-tags empty-message">
         {{ 'cards.detail.noTag' | translate }}

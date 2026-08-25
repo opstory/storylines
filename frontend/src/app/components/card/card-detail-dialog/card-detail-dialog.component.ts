@@ -31,6 +31,7 @@ import { AuditTrailComponent } from '../../audit-trail/audit-trail.component';
 import { Router } from '@angular/router';
 import { Location } from '@angular/common';
 import { StorylineBadgeComponent } from '../storyline-badge/storyline-badge.component';
+import { TagBadgeComponent } from '../tag-badge/tag-badge.component';
 import { NgxJdenticonModule } from 'ngx-jdenticon';
 import { CardContentFormatterService } from '../../../services/card-content-formatter.service';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
@@ -46,7 +47,6 @@ import {
   IconComponent as RteIconComponent,
   LinkComponent as RteLinkComponent,
   IconButtonComponent as RteIconButtonComponent,
-  TagComponent as RteTagComponent,
   TabComponent as RteTabComponent,
 } from '@design-system-rte/angular';
 import { TabItemProps } from '@design-system-rte/core/components/tab/tab.interface';
@@ -72,12 +72,12 @@ interface CardDetailDialogData {
     AttachmentManagerComponent,
     AuditTrailComponent,
     StorylineBadgeComponent,
+    TagBadgeComponent,
     NgxJdenticonModule,
     ItemSelectorComponent,
     RteIconComponent,
     RteLinkComponent,
     RteIconButtonComponent,
-    RteTagComponent,
     RteTabComponent,
     NerDisplayComponent,
   ],

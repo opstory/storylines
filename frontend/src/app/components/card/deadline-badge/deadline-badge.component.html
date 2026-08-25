@@ -1,9 +1,8 @@
 <rte-tag
   [label]="(deadline | date: 'dd/MM/yy HH:mm') || ''"
-  [color]="overdue ? 'coral' : 'neutral'"
+  [color]="overdue ? 'saumon' : 'neutral'"
   [compactSpacing]="true"
   [tagType]="'decorative'"
-  [showLeftIcon]="true"
   [iconName]="'calendar-today'"
   [matTooltip]="
     ((overdue ? 'cards.deadlinePassed' : 'cards.deadline') | translate) +
