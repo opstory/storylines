@@ -244,6 +244,7 @@ export class CardsService implements OnDestroy {
       tags: cardData.tags,
       type: cardData.type,
       deadline: cardData.deadline,
+      reminder_date: cardData.reminder_date,
     };
 
     if (attachments.length === 0) {

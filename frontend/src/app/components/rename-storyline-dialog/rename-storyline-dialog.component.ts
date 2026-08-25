@@ -1,4 +1,12 @@
-import { Component, Input, Output, EventEmitter, ViewChild, AfterViewInit } from '@angular/core';
+import {
+  AfterViewInit,
+  Component,
+  EventEmitter,
+  HostListener,
+  Input,
+  Output,
+  ViewChild,
+} from '@angular/core';
 import { FormControl, Validators } from '@angular/forms';
 import { TextInputComponent, ButtonComponent, ModalDirective } from '@design-system-rte/angular';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -93,6 +101,13 @@ export class RenameStorylineDialogComponent implements AfterViewInit {
       return this.translate.instant('storylineDialogs.nameDuplicate');
     }
     return '';
+  }
+
+  // The DS modal has no output for closes it triggers itself (Escape, click outside),
+  // so without this the host never learns the dialog closed and can't reopen it.
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    this.cancel.emit();
   }
 
   onCancel(): void {

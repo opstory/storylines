@@ -48,6 +48,7 @@ class CardCreation(BaseModel):  # Used for creating new cards
     content: Dict[str, Any] = Field(default_factory=dict)
     status: Optional[CardStatus] = None
     deadline: Optional[datetime] = None
+    reminder_date: Optional[datetime] = None
 
 
 class CardUpdate(BaseModel):  # Used for partial updates

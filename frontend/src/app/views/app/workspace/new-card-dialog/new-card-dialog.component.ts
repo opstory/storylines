@@ -1,20 +1,40 @@
-import { AfterViewInit, Component, inject, ViewChild, signal } from '@angular/core';
+import {
+  AfterViewInit,
+  Component,
+  ElementRef,
+  EventEmitter,
+  HostListener,
+  inject,
+  Input,
+  Output,
+  ViewChild,
+  signal,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { SharedMaterialModule } from '../../../../shared/shared-material.module';
-import { MAT_DIALOG_DATA, MatDialogRef, MatDialog } from '@angular/material/dialog';
-import { CardCreation, CardType } from '../../../../models/card';
-import { SegmentedControlComponent as RteSegmentedControlComponent } from '@design-system-rte/angular';
+import { FormsModule } from '@angular/forms';
+import { CardCreation, CardCreationWithAttachments, CardType } from '../../../../models/card';
+import {
+  ButtonComponent,
+  ChipComponent,
+  DatepickerComponent,
+  ModalDirective,
+  RadioButtonGroupComponent,
+  SegmentedControlComponent as RteSegmentedControlComponent,
+  SwitchComponent,
+  TabComponent,
+  TextareaComponent,
+  TextInputComponent,
+  TimePickerComponent,
+} from '@design-system-rte/angular';
 import { SegmentOptions } from '@design-system-rte/core/components/segmented-control/segmented-control.interface';
-import { TranslateService } from '@ngx-translate/core';
-import { COMMA, ENTER } from '@angular/cdk/keycodes';
-import { MatChipInputEvent } from '@angular/material/chips';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   PendingAttachmentManagerComponent,
   PendingAttachment,
 } from '../../../../components/attachment-manager/pending-attachment-manager.component';
-import { CardParserService } from '../../../../services/card-parser.service';
+import { CardParserService, ParsedCardData } from '../../../../services/card-parser.service';
 import { PastePreviewDialogComponent } from '../../../../components/paste-preview-dialog/paste-preview-dialog.component';
-import { combineDateAndTime, formatTimeOfDay } from '../../../../utils/deadline';
+import { combineDateAndTime } from '../../../../utils/deadline';
 import { StorylineImportService } from '../../../../services/storyline-import.service';
 import { CardsService } from '../../../../services/cards.service';
 
@@ -24,6 +44,17 @@ export interface NewCardDialogData extends Partial<CardCreation> {
   initialFiles?: File[];
 }
 
+type TimeOfDay = { hh: string; mm: string; ss: string };
+type EcheanceChoice = 'upcoming' | 'precise';
+
+function toTimeOfDay(date: Date): TimeOfDay {
+  return {
+    hh: `${date.getHours()}`.padStart(2, '0'),
+    mm: `${date.getMinutes()}`.padStart(2, '0'),
+    ss: '00',
+  };
+}
+
 @Component({
   selector: 'app-new-card-dialog',
   templateUrl: './new-card-dialog.component.html',
@@ -31,104 +62,200 @@ export interface NewCardDialogData extends Partial<CardCreation> {
   standalone: true,
   imports: [
     CommonModule,
-    SharedMaterialModule,
-    PendingAttachmentManagerComponent,
+    FormsModule,
+    TranslateModule,
+    ButtonComponent,
+    ChipComponent,
+    DatepickerComponent,
+    ModalDirective,
+    RadioButtonGroupComponent,
     RteSegmentedControlComponent,
+    SwitchComponent,
+    TabComponent,
+    TextareaComponent,
+    TextInputComponent,
+    TimePickerComponent,
+    PendingAttachmentManagerComponent,
+    PastePreviewDialogComponent,
   ],
 })
 export class NewCardDialogComponent implements AfterViewInit {
-  @ViewChild(PendingAttachmentManagerComponent)
-  attachmentManager!: PendingAttachmentManagerComponent;
+  @Input() data: NewCardDialogData = {};
+  @Output() confirm = new EventEmitter<CardCreationWithAttachments>();
+  @Output() cancel = new EventEmitter<void>();
 
-  readonly dialogRef = inject(MatDialogRef<NewCardDialogComponent>);
-  readonly dialog = inject(MatDialog);
-  readonly data = inject<NewCardDialogData>(MAT_DIALOG_DATA);
+  @ViewChild('modalHost') modalHost!: ModalDirective;
+
   readonly cardParserService = inject(CardParserService);
   readonly translate = inject(TranslateService);
   readonly storylineImportService = inject(StorylineImportService);
   readonly cardsService = inject(CardsService);
-  readonly title = signal(this.data.title ?? '');
-  readonly tags = signal<string[]>(this.data.tags || []);
-  readonly type = signal<CardType>(this.data.type || 'info');
-  // Deadline date and time of day are held apart, then combined on submit
-  readonly deadlineDate = signal<Date | null>(this.data.deadline ?? null);
-  readonly deadlineTime = signal<string>(formatTimeOfDay(this.data.deadline ?? new Date()));
-  readonly separatorKeysCodes = [ENTER, COMMA] as const;
-  newTag: string = '';
+
+  readonly selectedTabId = signal<'create' | 'paste'>('create');
+  readonly title = signal('');
+  readonly tags = signal<string[]>([]);
+  readonly type = signal<CardType>('info');
+
+  // Deadline ("Echéance"): a vague "upcoming" choice, or a precise date + time
+  readonly echeance = signal<EcheanceChoice>('upcoming');
+  readonly deadlineDate = signal<Date | null>(null);
+  readonly deadlineTime = signal<TimeOfDay>(toTimeOfDay(new Date()));
+
+  readonly addReminder = signal(false);
+  readonly reminderDate = signal<Date | null>(null);
+  readonly reminderTime = signal<TimeOfDay>(toTimeOfDay(new Date()));
+
+  readonly showTagInput = signal(false);
+  readonly newTagValue = signal('');
+
   pendingAttachments: PendingAttachment[] = [];
   pastedText: string = '';
+  pastePreviewCards: ParsedCardData[] | null = null;
+
+  readonly tabOptions = [
+    { id: 'create', label: this.translate.instant('newCardDialog.createTab'), panelId: 'create-panel' },
+    { id: 'paste', label: this.translate.instant('newCardDialog.pasteTab'), panelId: 'paste-panel' },
+  ];
 
   readonly typeOptions: SegmentOptions[] = [
     { id: 'info', label: this.translate.instant('cards.menu.typeInfo') },
     { id: 'todo', label: this.translate.instant('cards.menu.typeTodo') },
   ];
 
+  readonly echeanceOptions = [
+    { label: this.translate.instant('newCardDialog.echeanceUpcoming'), value: 'upcoming' },
+    { label: this.translate.instant('newCardDialog.echeancePrecise'), value: 'precise' },
+  ];
+
+  ngAfterViewInit(): void {
+    this.title.set(this.data.title ?? '');
+    this.tags.set(this.data.tags || []);
+    this.type.set(this.data.type || 'info');
+    if (this.data.deadline) {
+      this.echeance.set('precise');
+      this.deadlineDate.set(this.data.deadline);
+      this.deadlineTime.set(toTimeOfDay(this.data.deadline));
+    }
+
+    // Deferred so the attachment manager's own change detection isn't disrupted mid-init
+    if (this.data.initialFiles?.length) {
+      setTimeout(() => this.attachmentManager?.handleFiles(this.data.initialFiles!));
+    }
+
+    this.modalHost.showModal();
+
+    // Deferred to the same tick as the modal's own open animation, so the
+    // textarea is actually focusable by the time we reach it
+    setTimeout(() => this.contentTextareaRef?.nativeElement.querySelector('textarea')?.focus());
+  }
+
+  @ViewChild(PendingAttachmentManagerComponent)
+  attachmentManager?: PendingAttachmentManagerComponent;
+
+  @ViewChild('contentTextarea', { read: ElementRef })
+  contentTextareaRef?: ElementRef<HTMLElement>;
+
+  onTabChange(tabId: string): void {
+    this.selectedTabId.set(tabId as 'create' | 'paste');
+  }
+
+  onContentInput(event: Event): void {
+    this.title.set((event.target as HTMLTextAreaElement).value);
+  }
+
+  onPasteInput(event: Event): void {
+    this.pastedText = (event.target as HTMLTextAreaElement).value;
+  }
+
   onTypeChange(typeId: string): void {
     this.type.set(typeId as CardType);
-    // Only todo cards carry a deadline
-    if (typeId !== 'todo') this.deadlineDate.set(null);
-  }
-
-  onDeadlineDateChange(date: Date | null): void {
-    this.deadlineDate.set(date);
-  }
-
-  /** The date and time of day as one moment, or null when no date was picked. */
-  deadline(): Date | null {
-    const date = this.deadlineDate();
-    return date ? combineDateAndTime(date, this.deadlineTime()) : null;
+    if (typeId !== 'todo') {
+      this.echeance.set('upcoming');
+      this.deadlineDate.set(null);
+      this.addReminder.set(false);
+      this.reminderDate.set(null);
+    }
   }
 
   isTodo(): boolean {
     return this.type() === 'todo';
   }
 
-  ngAfterViewInit(): void {
-    // Deferred so the attachment manager's own change detection isn't disrupted mid-init
-    if (this.data.initialFiles?.length) {
-      setTimeout(() => this.attachmentManager.handleFiles(this.data.initialFiles!));
-    }
+  onEcheanceChange(value: string): void {
+    this.echeance.set(value as EcheanceChoice);
+    if (value === 'precise' && !this.deadlineDate()) this.setDeadlineIn(60);
   }
 
-  onNoClick(): void {
-    this.dialogRef.close();
+  onDeadlineDateChange(date: Date | null): void {
+    this.deadlineDate.set(date);
   }
 
-  addTag(event: MatChipInputEvent): void {
-    const value = (event.value || '').trim();
+  setDeadlineIn(minutes: number): void {
+    const target = new Date(Date.now() + minutes * 60000);
+    this.echeance.set('precise');
+    this.deadlineDate.set(target);
+    this.deadlineTime.set(toTimeOfDay(target));
+  }
 
-    // Add tag
-    if (value) this.tags.update(tags => [...tags, value]);
+  /** The deadline date and time of day as one moment, or null when no date was picked. */
+  deadline(): Date | null {
+    const date = this.deadlineDate();
+    if (!date) return null;
+    return combineDateAndTime(date, `${this.deadlineTime().hh}:${this.deadlineTime().mm}`);
+  }
 
-    // Clear the input value
-    event.chipInput.clear();
+  onReminderToggle(event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.addReminder.set(checked);
+    if (checked && !this.reminderDate()) this.setReminderIn(10);
+  }
+
+  onReminderDateChange(date: Date | null): void {
+    this.reminderDate.set(date);
+  }
+
+  canUseDeadlineForReminder(): boolean {
+    return this.echeance() === 'precise' && !!this.deadlineDate();
+  }
+
+  setReminderAtDeadline(): void {
+    const deadline = this.deadline();
+    if (!deadline) return;
+    this.reminderDate.set(deadline);
+    this.reminderTime.set(toTimeOfDay(deadline));
+  }
+
+  setReminderIn(minutes: number): void {
+    const target = new Date(Date.now() + minutes * 60000);
+    this.reminderDate.set(target);
+    this.reminderTime.set(toTimeOfDay(target));
+  }
+
+  reminderDateTime(): Date | null {
+    const date = this.reminderDate();
+    if (!date) return null;
+    return combineDateAndTime(date, `${this.reminderTime().hh}:${this.reminderTime().mm}`);
+  }
+
+  openTagInput(): void {
+    this.showTagInput.set(true);
+  }
+
+  commitTag(): void {
+    const value = this.newTagValue().trim();
+    if (value && !this.tags().includes(value)) this.tags.update(tags => [...tags, value]);
+    this.newTagValue.set('');
+    this.showTagInput.set(false);
   }
 
   removeTag(tag: string): void {
     this.tags.update(tags => tags.filter(t => t !== tag));
   }
 
-  isNewCardValid(): boolean {
-    return this.title().trim() !== '' || this.hasAttachments();
-  }
-
-  handleKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Enter') {
-      // Only proceed if form is valid
-      if (this.isNewCardValid()) {
-        event.preventDefault();
-        this.dialogRef.close(this.getCardCreationData());
-      }
-    }
-  }
-
   getFinalTags(): string[] {
     const currentTags = [...this.tags()];
-
-    // Add the pending tag if it exists and isn't already in the list
-    const trimmedTag = this.newTag.trim();
+    const trimmedTag = this.newTagValue().trim();
     if (trimmedTag && !currentTags.includes(trimmedTag)) currentTags.push(trimmedTag);
-
     return currentTags;
   }
 
@@ -140,18 +267,46 @@ export class NewCardDialogComponent implements AfterViewInit {
     return this.pendingAttachments.length > 0;
   }
 
-  getCardCreationData() {
+  isNewCardValid(): boolean {
+    return this.title().trim() !== '' || this.hasAttachments();
+  }
+
+  getCardCreationData(): CardCreationWithAttachments {
     return {
       title: this.title(),
       tags: this.getFinalTags(),
       type: this.type(),
-      deadline: this.isTodo() ? this.deadline() : null,
+      deadline: this.isTodo() && this.echeance() === 'precise' ? this.deadline() : null,
+      reminder_date: this.isTodo() && this.addReminder() ? this.reminderDateTime() : undefined,
       attachments: this.pendingAttachments,
     };
   }
 
+  onCancel(): void {
+    this.cancel.emit();
+  }
+
   createCard(): void {
-    if (this.isNewCardValid()) this.dialogRef.close(this.getCardCreationData());
+    if (this.isNewCardValid()) this.confirm.emit(this.getCardCreationData());
+  }
+
+  // The DS modal has no output for closes it triggers itself (Escape, click outside),
+  // so without this the host never learns the dialog closed and can't reopen it.
+  @HostListener('document:keydown', ['$event'])
+  onDocumentKeydown(event: KeyboardEvent): void {
+    if (this.pastePreviewCards) return; // let the paste-preview sub-dialog handle its own Escape
+
+    if (event.key === 'Escape') {
+      this.cancel.emit();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && this.selectedTabId() === 'create') {
+      if (this.isNewCardValid()) {
+        event.preventDefault();
+        this.createCard();
+        this.modalHost.close();
+      }
+    }
   }
 
   handlePastedText(): void {
@@ -165,7 +320,7 @@ export class NewCardDialogComponent implements AfterViewInit {
       this.storylineImportService
         .confirmAndImport(storylineImport, this.cardsService)
         .then(success => {
-          if (success) this.dialogRef.close();
+          if (success) this.modalHost.close();
         });
       return;
     }
@@ -175,18 +330,16 @@ export class NewCardDialogComponent implements AfterViewInit {
 
     if (parsedCards.length === 0) return;
 
-    // Open the paste preview dialog
-    const previewRef = this.dialog.open(PastePreviewDialogComponent, {
-      data: { cards: parsedCards },
-      width: '600px',
-    });
+    this.pastePreviewCards = parsedCards;
+  }
 
-    previewRef.afterClosed().subscribe(confirmed => {
-      if (confirmed) {
-        // Close the new card dialog after successful creation
-        this.dialogRef.close();
-      }
-    });
+  onPastePreviewCreated(): void {
+    this.pastePreviewCards = null;
+    this.modalHost.close();
+  }
+
+  onPastePreviewCancelled(): void {
+    this.pastePreviewCards = null;
   }
 
   handlePastedKeydown(event: KeyboardEvent): void {

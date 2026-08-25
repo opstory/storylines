@@ -15,11 +15,14 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, map, combineLatest, BehaviorSubject, Subscription } from 'rxjs';
 import { take, skip, debounceTime } from 'rxjs/operators';
 import { CardsService } from '../../../../services/cards.service';
-import { Card } from '../../../../models/card';
+import { Card, CardCreationWithAttachments } from '../../../../models/card';
 import { CardComponent } from '../../../../components/card/card.component';
 import { BacklogFilterComponent } from './backlog-filter/backlog-filter.component';
 import { BacklogFilterService } from '../../../../services/backlog-filter.service';
-import { NewCardDialogComponent } from '../new-card-dialog/new-card-dialog.component';
+import {
+  NewCardDialogComponent,
+  NewCardDialogData,
+} from '../new-card-dialog/new-card-dialog.component';
 import { DeletedCardsDialogComponent } from './deleted-cards-dialog/deleted-cards-dialog.component';
 import {
   BacklogFilter,
@@ -47,6 +50,7 @@ import { IconButtonComponent as RteIconButtonComponent } from '@design-system-rt
     BacklogFilterComponent,
     CollapsiblePanelComponent,
     RteIconButtonComponent,
+    NewCardDialogComponent,
   ],
   templateUrl: './backlog.component.html',
   styleUrl: './backlog.component.scss',
@@ -64,7 +68,7 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
   isRemoveDropZoneActive = false;
   selectedCardId$: Observable<string | null>;
   isNavigationActive$: Observable<boolean>;
-  private addCardDialogRef: MatDialogRef<NewCardDialogComponent> | null = null;
+  newCardDialogData: NewCardDialogData | null = null;
   private deletedCardsDialogRef: MatDialogRef<DeletedCardsDialogComponent> | null = null;
 
   // Filter state, seeded from the URL's query params so a shared link reopens
@@ -258,7 +262,7 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
 
   private isDialogOpen(): boolean {
     return (
-      (this.addCardDialogRef !== null && this.addCardDialogRef.getState() !== 2) ||
+      this.newCardDialogData !== null ||
       (this.deletedCardsDialogRef !== null && this.deletedCardsDialogRef.getState() !== 2)
     );
   }
@@ -289,20 +293,22 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
 
   // Controls
   openAddCardModal(content: string = ''): void {
-    if (this.addCardDialogRef && this.addCardDialogRef.getState() !== 2) {
-      // Dialog is already open (state 2 = CLOSED)
-      return;
-    }
-
-    this.addCardDialogRef = this.dialog.open(NewCardDialogComponent, {
-      data: { title: content },
-      width: '500px',
+    // Force-destroy any stale instance first: the DS modal has no output for
+    // closes it triggers itself (Escape, click outside), so newCardDialogData
+    // can be left non-null after such a close, otherwise blocking reopening.
+    this.newCardDialogData = null;
+    setTimeout(() => {
+      this.newCardDialogData = { title: content };
     });
+  }
 
-    this.addCardDialogRef.afterClosed().subscribe(result => {
-      this.addCardDialogRef = null;
-      if (result) this.cardsService.addCardWithAttachments(result);
-    });
+  onNewCardConfirm(result: CardCreationWithAttachments): void {
+    this.newCardDialogData = null;
+    this.cardsService.addCardWithAttachments(result);
+  }
+
+  onNewCardDialogCancel(): void {
+    this.newCardDialogData = null;
   }
 
   onCollapseChanged(event: boolean) {
