@@ -334,4 +334,17 @@ export class AttachmentManagerComponent implements OnInit, OnDestroy {
       }
     );
   }
+
+  unsetAsFeatured(attachment: Attachment): void {
+    if (!this.isFeatured(attachment)) return;
+
+    this.cardsService.updateCard(this.cardId, { featured_attachment_id: null });
+    this.snackBar.open(
+      this.translate.instant('attachments.unsetFeaturedSuccess'),
+      this.translate.instant('common.close'),
+      {
+        duration: 2000,
+      }
+    );
+  }
 }

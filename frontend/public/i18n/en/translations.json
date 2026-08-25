@@ -607,6 +607,8 @@
     "openAttachment": "Open attachment",
     "setAsFeatured": "Set as featured attachment",
     "setFeaturedSuccess": "Featured attachment updated.",
+    "unsetAsFeatured": "Unset as featured attachment",
+    "unsetFeaturedSuccess": "Featured attachment removed.",
     "featuredBadge": "Featured attachment",
     "download": "Download",
     "delete": "Delete",
