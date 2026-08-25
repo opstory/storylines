@@ -92,18 +92,8 @@
           [style.borderTop]="'8px solid ' + (storyline.color || '#1976d2')"
           [style.borderBottom]="'8px solid ' + (storyline.color || '#1976d2')"
         >
-          <!-- Drop zone overlay to add a dragged card to this storyline. Hidden
-               when the dragged card is already in it - the dimmed storyline
-               (see .disabled above) communicates that instead. -->
-          <div
-            class="drop-zone-overlay"
-            *ngIf="(isDragging$ | async) && !(draggedCardStorylineIds$ | async)?.has(storyline.id)"
-          >
-            <rte-icon name="timeline" [size]="24"></rte-icon>
-            <span>{{ 'storylinePanel.addToStoryline' | translate }}</span>
-          </div>
-
-          <!-- Storyline header -->
+          <!-- Storyline header (kept outside the drop zone overlay below, so the
+               storyline name stays visible while dragging) -->
           <div class="storyline-header">
             <h3 class="storyline-name">{{ storyline.title }} - {{ storyline.name }}</h3>
             <app-counter
@@ -143,24 +133,39 @@
             </div>
           </div>
 
-          <div class="closed-storyline" *ngIf="storyline.closed">
-            <rte-icon name="check-circle" [size]="20"></rte-icon>
-            <span>{{ 'storylinePanel.closedSingular' | translate }}</span>
-          </div>
+          <div class="storyline-body">
+            <!-- Drop zone overlay to add a dragged card to this storyline. Hidden
+                 when every dragged card is already in it - the dimmed storyline
+                 (see .disabled above) communicates that instead. -->
+            <div
+              class="drop-zone-overlay"
+              *ngIf="
+                (isDragging$ | async) && !(draggedCardStorylineIds$ | async)?.has(storyline.id)
+              "
+            >
+              <rte-icon name="timeline" [size]="24"></rte-icon>
+              <span>{{ 'storylinePanel.addToStoryline' | translate }}</span>
+            </div>
 
-          <!-- Empty state -->
-          <div class="empty-storyline" *ngIf="storyline.cards.length === 0">
-            <rte-icon name="timeline" [size]="20"></rte-icon>
-            <span>{{ 'storylinePanel.empty' | translate }}</span>
-          </div>
+            <div class="closed-storyline" *ngIf="storyline.closed">
+              <rte-icon name="check-circle" [size]="20"></rte-icon>
+              <span>{{ 'storylinePanel.closedSingular' | translate }}</span>
+            </div>
 
-          <!-- Cards list -->
-          <div class="storyline-cards" *ngIf="storyline.cards.length > 0">
-            <app-card
-              *ngFor="let card of storyline.cards"
-              [card]="card"
-              [sourceStorylineId]="storyline.id"
-            />
+            <!-- Empty state -->
+            <div class="empty-storyline" *ngIf="storyline.cards.length === 0">
+              <rte-icon name="timeline" [size]="20"></rte-icon>
+              <span>{{ 'storylinePanel.empty' | translate }}</span>
+            </div>
+
+            <!-- Cards list -->
+            <div class="storyline-cards" *ngIf="storyline.cards.length > 0">
+              <app-card
+                *ngFor="let card of storyline.cards"
+                [card]="card"
+                [sourceStorylineId]="storyline.id"
+              />
+            </div>
           </div>
 
           <!-- Close/Reopen button -->

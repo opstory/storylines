@@ -81,9 +81,10 @@ export class StorylineComponent implements OnInit, OnDestroy {
   // "remove from storyline" drop zone.
   isDragging$: Observable<boolean>;
 
-  // Ids of storylines that already contain at least one of the currently dragged
+  // Ids of storylines that already contain every one of the currently dragged
   // cards. Their drop zone overlay is shown disabled, since dropping there again
-  // wouldn't do anything.
+  // wouldn't do anything. A storyline containing only some of the dragged cards
+  // stays available, since the drop would still add the missing ones.
   draggedCardStorylineIds$: Observable<Set<string>>;
 
   // Cache for menu items to prevent infinite change detection
@@ -128,7 +129,11 @@ export class StorylineComponent implements OnInit, OnDestroy {
         const storylineIds = new Set<string>();
         if (draggedCardIds.size === 0) return storylineIds;
         storylines.forEach(storyline => {
-          if (storyline.cards.some(card => draggedCardIds.has(card._id))) {
+          const storylineCardIds = new Set(storyline.cards.map(card => card._id));
+          const allDraggedCardsAlreadyIn = Array.from(draggedCardIds).every(id =>
+            storylineCardIds.has(id)
+          );
+          if (allDraggedCardsAlreadyIn) {
             storylineIds.add(storyline.id);
           }
         });
