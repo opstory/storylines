@@ -164,7 +164,6 @@
   },
   "storylineDialogs": {
     "renameTitle": "Rename storyline",
-    "renameDescription": "Enter a new name for the storyline",
     "nameLabel": "Storyline name",
     "renamePlaceholder": "Enter the new name",
     "renameAction": "Rename",

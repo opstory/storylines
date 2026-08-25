@@ -1,3 +1,11 @@
+<app-rename-storyline-dialog
+  *ngIf="renamingStoryline"
+  [currentName]="renamingStoryline.name"
+  [existingStorylines]="renamingStorylineExisting"
+  (confirm)="onRenameConfirm($event)"
+  (cancel)="onRenameCancel()"
+></app-rename-storyline-dialog>
+
 <app-collapsible-panel
   [headerTitle]="'storylinePanel.title' | translate"
   icon="timeline"
