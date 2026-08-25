@@ -63,6 +63,7 @@ const defaultStorylineFilter: StorylineFilter = { searchText: '' };
     DropdownDirective,
     DropdownTriggerDirective,
     DropdownMenuComponent,
+    RenameStorylineDialogComponent,
   ],
   templateUrl: './storyline.component.html',
   styleUrl: './storyline.component.scss',
@@ -104,6 +105,10 @@ export class StorylineComponent implements OnInit, OnDestroy {
 
   // Event emitters
   @Output() collapseChange = new EventEmitter<boolean>();
+
+  // Storyline currently being renamed, drives the rename dialog's *ngIf
+  renamingStoryline: Storyline | null = null;
+  renamingStorylineExisting: Storyline[] = [];
 
   private dialog = inject(MatDialog);
   private snackBar = inject(MatSnackBar);
@@ -519,35 +524,29 @@ export class StorylineComponent implements OnInit, OnDestroy {
     if (!storyline) return;
 
     this.storylines$.pipe(take(1)).subscribe(storylines => {
-      const dialogRef = this.dialog.open(RenameStorylineDialogComponent, {
-        width: '400px',
-      });
-
-      // Set component inputs
-      const componentInstance = dialogRef.componentInstance;
-      componentInstance.currentName = storyline.name;
-      componentInstance.existingStorylines = storylines.filter(s => s.id !== storyline.id);
-
-      // Listen to output events
-      componentInstance.confirm.subscribe((newName: string) => {
-        if (newName && newName !== storyline.name) {
-          this.storylineService.renameStoryline(storyline.id, newName);
-          this.snackBar.open(
-            this.translate.instant('storylinePanel.renameSuccess', {
-              oldName: storyline.name,
-              newName,
-            }),
-            this.translate.instant('common.close'),
-            { duration: 3000 }
-          );
-        }
-        dialogRef.close();
-      });
-
-      componentInstance.cancel.subscribe(() => {
-        dialogRef.close();
-      });
+      this.renamingStorylineExisting = storylines.filter(s => s.id !== storyline.id);
+      this.renamingStoryline = storyline;
     });
+  }
+
+  onRenameConfirm(newName: string): void {
+    const storyline = this.renamingStoryline;
+    this.renamingStoryline = null;
+    if (!storyline || !newName || newName === storyline.name) return;
+
+    this.storylineService.renameStoryline(storyline.id, newName);
+    this.snackBar.open(
+      this.translate.instant('storylinePanel.renameSuccess', {
+        oldName: storyline.name,
+        newName,
+      }),
+      this.translate.instant('common.close'),
+      { duration: 3000 }
+    );
+  }
+
+  onRenameCancel(): void {
+    this.renamingStoryline = null;
   }
 
   closeStoryline(storyline: Storyline): void {
