@@ -46,7 +46,6 @@ import { TagBadgeComponent } from './tag-badge/tag-badge.component';
 // import { ExpiredBadgeComponent } from './expired-badge/expired-badge.component';
 import { DeadlineBadgeComponent } from './deadline-badge/deadline-badge.component';
 import { TodoStatusToggleComponent } from './todo-status-toggle/todo-status-toggle.component';
-import { HighPriorityBadgeComponent } from './high-priority-badge/high-priority-badge.component';
 import { KeyboardNavigationService } from '../../services/keyboard-navigation.service';
 import { CardContentFormatterService } from '../../services/card-content-formatter.service';
 import { CardComponent as RteCardComponent } from '@design-system-rte/angular';
@@ -70,7 +69,6 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
     // ExpiredBadgeComponent,
     DeadlineBadgeComponent,
     TodoStatusToggleComponent,
-    HighPriorityBadgeComponent,
     RteCardComponent,
     RteIconComponent,
     RteIconButtonComponent,

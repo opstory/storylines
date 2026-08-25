@@ -15,16 +15,15 @@
     align-items: center;
 
     .unread-indicator {
-      height: 20px;
-      width: 20px;
-      border-radius: 50%;
-      background: linear-gradient(
-          0deg,
-          var(--decorative-bleu-digital-bold, #53aaff),
-          var(--decorative-bleu-digital-bold, #53aaff)
-        ),
-        linear-gradient(0deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0));
-      margin-right: 0.5rem;
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 0;
+      height: 0;
+      border-style: solid;
+      border-width: 24px 24px 0 0;
+      border-color: var(--decorative-bleu-digital-bold, #53aaff) transparent transparent
+        transparent;
     }
 
     .type-icon {
@@ -68,6 +67,24 @@
   &.unread {
     ::ng-deep .card {
       background-color: var(--background-brand-unselected-default);
+    }
+  }
+
+  // Absolutely positioned so the accent bar doesn't add to the card's box width and overflow it
+  &.high-priority {
+    ::ng-deep .card {
+      position: relative;
+      
+      &::before {
+        content: '';
+        border-radius: 4px 0 0 4px;
+        position: absolute;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 5px;
+        background: var(--border-warning);
+      }
     }
   }
 
