@@ -623,6 +623,8 @@
     "openAttachment": "Ouvrir la pièce jointe",
     "setAsFeatured": "Définir comme pièce jointe principale",
     "setFeaturedSuccess": "Pièce jointe principale mise à jour.",
+    "unsetAsFeatured": "Retirer comme pièce jointe principale",
+    "unsetFeaturedSuccess": "Pièce jointe principale retirée.",
     "featuredBadge": "Pièce jointe principale",
     "download": "Télécharger",
     "delete": "Supprimer",

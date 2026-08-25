@@ -115,11 +115,18 @@
   <button
     mat-menu-item
     (click)="setAsFeatured(selectedAttachment)"
-    *ngIf="selectedAttachment"
-    [disabled]="isFeatured(selectedAttachment)"
+    *ngIf="selectedAttachment && !isFeatured(selectedAttachment)"
   >
     <mat-icon>star</mat-icon>
     <span>{{ 'attachments.setAsFeatured' | translate }}</span>
+  </button>
+  <button
+    mat-menu-item
+    (click)="unsetAsFeatured(selectedAttachment)"
+    *ngIf="selectedAttachment && isFeatured(selectedAttachment)"
+  >
+    <mat-icon>star_outline</mat-icon>
+    <span>{{ 'attachments.unsetAsFeatured' | translate }}</span>
   </button>
   <button mat-menu-item (click)="downloadAttachment(selectedAttachment)" *ngIf="selectedAttachment">
     <mat-icon>download</mat-icon>
