@@ -67,8 +67,16 @@
     max-height: 100%;
     margin-right: 3px;
     padding-right: 3px;
+    background-color: white;
+
+    .card-item {
+      width: 100%;
+      max-width: 590px;
+    }
 
     .sticky-separator {
+      width: 100%;
+      max-width: 590px;
       background: linear-gradient(
         to right,
         transparent,
@@ -80,6 +88,8 @@
     }
 
     .no-cards {
+      width: 100%;
+      max-width: 600px;
       font-size: 12px;
       font-style: italic;
       opacity: 0.5;
