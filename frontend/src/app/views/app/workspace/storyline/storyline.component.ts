@@ -26,8 +26,6 @@ import { RenameStorylineDialogComponent } from '../../../../components/rename-st
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { CollapsiblePanelComponent } from '../../../../components/collapsible-panel/collapsible-panel.component';
 import { WorkspacePanelsService } from '../../../../services/resizable-panels.service';
-import { NewCardDialogComponent } from '../new-card-dialog/new-card-dialog.component';
-import { CardCreation } from '../../../../models/card';
 import {
   IconButtonComponent,
   IconComponent,
@@ -357,24 +355,6 @@ export class StorylineComponent implements OnInit, OnDestroy {
     });
   }
 
-  // Open new card dialog for a specific storyline
-  openCardDialogForStoryline(storyline: Storyline): void {
-    const dialogRef = this.dialog.open(NewCardDialogComponent, {
-      data: { title: '', tags: [] } as CardCreation,
-      width: '500px',
-    });
-
-    dialogRef.afterClosed().subscribe(result => {
-      if (result) {
-        // Add the new card to the workspace first
-        this.cardsService.addCardWithAttachments(result, (card: Card) => {
-          // Once card is created, add it to the storyline
-          this.storylineService.addCardToStoryline(storyline.id, card, this.cardsService);
-        });
-      }
-    });
-  }
-
   // Context menu methods
   getStorylineMenuItems(storyline: Storyline): DropdownItemConfig[] {
     // Cache key includes the closed state so that closing/reopening a storyline
@@ -523,9 +503,15 @@ export class StorylineComponent implements OnInit, OnDestroy {
   renameStoryline(storyline: Storyline): void {
     if (!storyline) return;
 
-    this.storylines$.pipe(take(1)).subscribe(storylines => {
-      this.renamingStorylineExisting = storylines.filter(s => s.id !== storyline.id);
-      this.renamingStoryline = storyline;
+    // Force-destroy any stale instance first: the DS modal has no output for
+    // closes it triggers itself (Escape, click outside), so renamingStoryline
+    // can be left non-null after such a close, otherwise blocking reopening.
+    this.renamingStoryline = null;
+    setTimeout(() => {
+      this.storylines$.pipe(take(1)).subscribe(storylines => {
+        this.renamingStorylineExisting = storylines.filter(s => s.id !== storyline.id);
+        this.renamingStoryline = storyline;
+      });
     });
   }
 

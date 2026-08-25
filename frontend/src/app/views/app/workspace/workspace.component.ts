@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy, inject, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, NavigationEnd } from '@angular/router';
-import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { MatDialog } from '@angular/material/dialog';
 import {
   SplitComponent,
   SplitAreaComponent,
@@ -14,7 +14,10 @@ import { CollectionsComponent } from './collections/collections.component';
 import { StorylineComponent } from './storyline/storyline.component';
 import { BacklogComponent } from './backlog/backlog.component';
 import { TimelinePanelComponent } from './timeline-panel/timeline-panel.component';
-import { NewCardDialogComponent } from './new-card-dialog/new-card-dialog.component';
+import {
+  NewCardDialogComponent,
+  NewCardDialogData,
+} from './new-card-dialog/new-card-dialog.component';
 import { generatePastedImageFilename } from '../../../utils/clipboard';
 import { CardsService } from '../../../services/cards.service';
 import { StorylineService } from '../../../services/storyline.service';
@@ -54,6 +57,8 @@ import { TranslateService } from '@ngx-translate/core';
     SplitAreaComponent,
     SplitGutterDirective,
     SplitGutterDragHandleDirective,
+    NewCardDialogComponent,
+    PastePreviewDialogComponent,
   ],
   templateUrl: './workspace.component.html',
   styleUrls: ['./workspace.component.scss'],
@@ -64,7 +69,7 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   // Panel IDs in order - easily extensible
   readonly panelIds = ['backlog', 'collections', 'timeline', 'storyline'];
 
-  private addCardDialogRef: MatDialogRef<NewCardDialogComponent> | null = null;
+  newCardDialogData: NewCardDialogData | null = null;
 
   private sidenavSubscription: Subscription | undefined;
   private cardsSubscription: Subscription | undefined;
@@ -227,7 +232,7 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
 
     // Close any open dialogs
     this.cardDetailDialogService.closeCardDetailDialog();
-    if (this.addCardDialogRef) this.addCardDialogRef.close();
+    this.newCardDialogData = null;
   }
 
   // Card detail dialog management
@@ -353,20 +358,28 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
 
   // Card creation methods
   openAddCardModal(content: string = '', initialFiles: File[] = []): void {
-    if (this.addCardDialogRef && this.addCardDialogRef.getState() !== 2) {
-      // Dialog is already open (state 2 = CLOSED)
-      return;
-    }
-
-    this.addCardDialogRef = this.dialog.open(NewCardDialogComponent, {
-      data: { title: content, initialFiles },
-      width: '500px',
+    // Force-destroy any stale instance first: the DS modal has no output for
+    // closes it triggers itself (Escape, click outside), so newCardDialogData
+    // can be left non-null after such a close, otherwise blocking reopening.
+    this.newCardDialogData = null;
+    setTimeout(() => {
+      this.newCardDialogData = { title: content, initialFiles };
     });
+  }
 
-    this.addCardDialogRef.afterClosed().subscribe(result => {
-      this.addCardDialogRef = null;
-      if (result) this.addCardWithAttachments(result);
-    });
+  onNewCardConfirm(result: CardCreationWithAttachments): void {
+    this.newCardDialogData = null;
+    this.addCardWithAttachments(result);
+  }
+
+  onNewCardDialogCancel(): void {
+    this.newCardDialogData = null;
+  }
+
+  pastePreviewCards: ParsedCardData[] | null = null;
+
+  onPastePreviewClosed(): void {
+    this.pastePreviewCards = null;
   }
 
   addCard(newCard: CardCreation): void {
@@ -412,9 +425,9 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     if (parsedCards.length === 0) return;
 
     // If multiple cards, show preview dialog
-    const previewRef = this.dialog.open(PastePreviewDialogComponent, {
-      data: { cards: parsedCards },
-      width: '600px',
+    this.pastePreviewCards = null;
+    setTimeout(() => {
+      this.pastePreviewCards = parsedCards;
     });
   }
 

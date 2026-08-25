@@ -643,6 +643,7 @@ class CardService:
             source=source,
             status=status,
             deadline=card_data.deadline if is_todo else None,
+            reminder_date=card_data.reminder_date if is_todo else None,
         )
 
         await card.insert()
@@ -1236,7 +1237,7 @@ class StorylineService:
 
         await storyline.insert()
 
-        return StorylineResponse(
+        storyline_response = StorylineResponse(
             _id=str(storyline.id),
             name=storyline.name,
             card_ids=storyline.card_ids,
@@ -1247,6 +1248,10 @@ class StorylineService:
             closed=storyline.closed,
             color_index=storyline.color_index,
         )
+
+        await websocket_manager.send_update_storyline_event(storyline_response, organization_id)
+
+        return storyline_response
 
     @staticmethod
     async def update_storyline(
