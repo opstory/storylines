@@ -8,6 +8,7 @@
   [class.grouped]="isGrouped$ | async"
   [class.no-margin]="noMargin"
   [class.unread]="card.is_unread"
+  [class.high-priority]="card.high_priority"
   (click)="onCardClick($event)"
   (contextmenu)="onRightClick($event)"
   (mouseenter)="onMouseEnter()"
@@ -18,7 +19,7 @@
 >
   <!-- Timestamp, notification & status -->
   <div class="card-header">
-    <!-- Unread indicator: blue dot anchored on the card's top-left corner -->
+    <!-- Unread indicator: blue triangle folded into the card's top-left corner -->
     <span
       *ngIf="card.is_unread"
       class="unread-indicator"
@@ -130,10 +131,7 @@
       </div>
     </div>
 
-    <div
-      class="tags-and-badges status-badges"
-      *ngIf="card.status !== 'ongoing' || card.high_priority || card.deadline"
-    >
+    <div class="tags-and-badges status-badges" *ngIf="card.status !== 'ongoing' || card.deadline">
       <!-- Deadline display -->
       <app-deadline-badge
         *ngIf="card.deadline"
@@ -144,8 +142,6 @@
       <!-- <app-ongoing-badge *ngIf="card.status === 'done'" /> -->
       <!-- Expired display -->
       <!-- <app-expired-badge *ngIf="card.status === 'expired'" /> -->
-      <!-- High priority display -->
-      <app-high-priority-badge *ngIf="card.high_priority" />
     </div>
 
     <!-- Tags & Storyline badges on same row -->
