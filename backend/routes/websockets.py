@@ -21,11 +21,12 @@ async def _authenticate(websocket: WebSocket) -> UserInfo | None:
         user_api_key = await get_user_api_key_async(api_key)
         if not user_api_key:
             return None
+        org_id = user_api_key.organization_id
         return UserInfo(
             id=user_api_key.user_id,
             email="",
-            organization_ids=[user_api_key.organization_id],
-            active_organization_id=user_api_key.organization_id,
+            organization_ids=[org_id] if org_id else [],
+            active_organization_id=org_id,
         )
 
     token = websocket.query_params.get("token")
