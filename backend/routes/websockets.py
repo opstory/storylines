@@ -2,8 +2,9 @@ from fastapi import WebSocket, APIRouter
 from utils.websocket_manager import websocket_manager
 from utils.auth import get_default_user_info, get_user_from_token, is_auth_enabled
 from utils.api_keys import get_user_api_key_async
+from utils.dual_auth import build_dual_auth_user_info_for_api_key
 from utils.logging_config import get_logger
-from models.user import UserInfo
+from models.user import UserInfo, User
 
 logger = get_logger(__name__)
 router = APIRouter()
@@ -21,12 +22,19 @@ async def _authenticate(websocket: WebSocket) -> UserInfo | None:
         user_api_key = await get_user_api_key_async(api_key)
         if not user_api_key:
             return None
-        org_id = user_api_key.organization_id
-        return UserInfo(
-            id=user_api_key.user_id,
-            email="",
-            organization_ids=[org_id] if org_id else [],
-            active_organization_id=org_id,
+
+        # Mirrors verify_dual_auth's API-key branch: a "user"-level key
+        # inherits the user's current org memberships instead of a pinned
+        # organization_id, which stays empty for that key level.
+        user_organization_ids = []
+        user_active_organization_id = None
+        if user_api_key.level == "user":
+            user = await User.find_one(User.user_id == user_api_key.user_id)
+            user_organization_ids = user.organization_ids if user else []
+            user_active_organization_id = user.active_organization_id if user else None
+
+        return build_dual_auth_user_info_for_api_key(
+            user_api_key, user_organization_ids, user_active_organization_id
         )
 
     token = websocket.query_params.get("token")
