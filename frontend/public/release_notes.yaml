@@ -1,3 +1,19 @@
+1.40.0:
+  date: '2026-08-28'
+  features:
+    - title: 'Rappel à la création des cartes tâches'
+      description: "Le nouveau paneau de création de carte permet d'ajouter un rappel directement lors de la création d'une carte tâche."
+  improvements:
+    - title: 'Pièce jointe principale modifiable'
+      description: 'La pièce jointe définie comme principale sur une carte peut désormais être retirée.'
+    - title: 'Nouveau style des cartes non lues et prioritaires'
+    - title: "Amélioration de l'affichage des cartes dans un grand backlog"
+    - title: "Amélioration de l'affichage des storylines lors d'un glisser-déposer de cartes"
+  bugFixes:
+    - title: 'Synchronisation temps réel à la création des storylines'
+      description: "La création d'une storyline est désormais propagée en temps réel aux autres utilisateurs de l'espace de travail."
+    - title: 'Fenêtre de renommage des storylines'
+      description: "Correction d'un problème empêchant l'ouverture de la fenêtre de renommage d'une storyline."
 1.39.0:
   date: '2026-08-19'
   features:
