@@ -1,4 +1,4 @@
-<mat-menu #menu="matMenu" [hasBackdrop]="true" xPosition="before" yPosition="below">
+<mat-menu #menu="matMenu" xPosition="before" yPosition="below">
   <!-- Clear reminder option if card has active reminder -->
   <button mat-menu-item *ngIf="card.hasActiveReminder()" (click)="onClearReminder()">
     <mat-icon>task_alt</mat-icon>
