@@ -17,7 +17,10 @@ type MessageType =
   | 'userOrganizationUpdated'
   | 'storylineUpdated'
   | 'storylineDeleted'
-  | 'commentAdded';
+  | 'commentAdded'
+  | 'collectionAdded'
+  | 'collectionUpdated'
+  | 'collectionDeleted';
 
 interface WebSocketMessage {
   type: MessageType;
