@@ -22,8 +22,7 @@
       height: 0;
       border-style: solid;
       border-width: 24px 24px 0 0;
-      border-color: var(--decorative-bleu-digital-bold, #53aaff) transparent transparent
-        transparent;
+      border-color: var(--decorative-bleu-digital-bold, #53aaff) transparent transparent transparent;
     }
 
     .type-icon {
@@ -64,17 +63,11 @@
     }
   }
 
-  &.unread {
-    ::ng-deep .card {
-      background-color: var(--background-brand-unselected-default);
-    }
-  }
-
   // Absolutely positioned so the accent bar doesn't add to the card's box width and overflow it
   &.high-priority {
     ::ng-deep .card {
       position: relative;
-      
+
       &::before {
         content: '';
         border-radius: 4px 0 0 4px;

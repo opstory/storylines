@@ -13,6 +13,7 @@ import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
+import { TranslateService } from '@ngx-translate/core';
 import {
   AdminService,
   Organization,
@@ -266,6 +267,7 @@ export class AdminOrganizationsComponent implements OnInit {
   private snackBar = inject(MatSnackBar);
   private fb = inject(FormBuilder);
   private dialog = inject(MatDialog);
+  private translate = inject(TranslateService);
 
   organizations: Organization[] = [];
   editingOrganization: Organization | null = null;
@@ -381,7 +383,7 @@ export class AdminOrganizationsComponent implements OnInit {
   }
 
   deleteOrganization(organization: Organization) {
-    if (confirm('Are you sure you want to delete this organization?')) {
+    if (confirm(this.translate.instant('adminOrganizations.deleteConfirm'))) {
       this.adminService.deleteOrganization(organization._id).subscribe({
         next: () => {
           this.snackBar.open('Organization deleted', 'Close', { duration: 3000 });
@@ -401,7 +403,7 @@ export class AdminOrganizationsComponent implements OnInit {
   }
 
   deleteWorkspace(workspaceId: string) {
-    if (confirm('Are you sure you want to delete this workspace?')) {
+    if (confirm(this.translate.instant('adminOrganizations.deleteWorkspaceConfirm'))) {
       this.adminService.deleteWorkspace(workspaceId).subscribe({
         next: () => {
           this.snackBar.open('Workspace deleted', 'Close', { duration: 3000 });

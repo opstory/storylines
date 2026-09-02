@@ -4,12 +4,15 @@ import {
   EventEmitter,
   HostListener,
   Input,
+  OnDestroy,
   Output,
   ViewChild,
+  inject,
 } from '@angular/core';
 import { FormControl, Validators } from '@angular/forms';
 import { TextInputComponent, ButtonComponent, ModalDirective } from '@design-system-rte/angular';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { ModalStackService } from '../../services/modal-stack.service';
 
 @Component({
   selector: 'app-rename-storyline-dialog',
@@ -57,12 +60,15 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
   `,
   styles: [],
 })
-export class RenameStorylineDialogComponent implements AfterViewInit {
+export class RenameStorylineDialogComponent implements AfterViewInit, OnDestroy {
   @Input() currentName: string = '';
   @Input() existingStorylines: { name: string }[] = [];
   @Output() confirm = new EventEmitter<string>();
   @Output() cancel = new EventEmitter<void>();
   @ViewChild('modalHost') modalHost!: ModalDirective;
+
+  private readonly modalStackService = inject(ModalStackService);
+  private unregisterModal?: () => void;
 
   storylineNameControl = new FormControl('', [Validators.required]);
 
@@ -86,6 +92,11 @@ export class RenameStorylineDialogComponent implements AfterViewInit {
     this.storylineNameControl.setValue(this.currentName);
     // Open the modal directly - no trigger button needed
     this.modalHost.showModal();
+    this.unregisterModal = this.modalStackService.registerCustomModal();
+  }
+
+  ngOnDestroy(): void {
+    this.unregisterModal?.();
   }
 
   onNameChange(newValue: string): void {

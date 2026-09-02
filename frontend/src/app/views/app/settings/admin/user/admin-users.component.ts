@@ -13,6 +13,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { NgxJdenticonModule } from 'ngx-jdenticon';
+import { TranslateService } from '@ngx-translate/core';
 import { AdminService, Organization } from '../../../../../services/admin.service';
 import { UserProfile } from '../../../../../models/user';
 import { UserFormDialogComponent } from './user-form-dialog.component';
@@ -296,6 +297,7 @@ export class AdminUsersComponent implements OnInit {
   private adminService = inject(AdminService);
   private snackBar = inject(MatSnackBar);
   private fb = inject(FormBuilder);
+  private translate = inject(TranslateService);
   readonly dialog = inject(MatDialog);
 
   users: UserProfile[] = [];
@@ -433,7 +435,7 @@ export class AdminUsersComponent implements OnInit {
   }
 
   deleteUser(user: UserProfile) {
-    if (confirm('Are you sure you want to delete this user?')) {
+    if (confirm(this.translate.instant('adminUsers.deleteConfirm'))) {
       this.adminService.deleteUser(user.id).subscribe({
         next: () => {
           this.snackBar.open('User deleted', 'Close', { duration: 3000 });

@@ -216,36 +216,54 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     // Load the featured attachment, if any, for the full-size preview tab
     this.loadFeaturedAttachment();
 
-    // Register delete card shortcut
-    this.keyboardShortcutService.registerShortcut(this.deleteCardShortcut, async () => {
-      if (this.isDeleting || this.isConfirmDialogOpen) return;
-      const dialogRef = this.dialog.open(ConfirmDialogComponent, {
-        width: '350px',
-        data: {
-          title: this.translate.instant('cards.detail.confirmDeleteTitle'),
-          message: this.translate.instant('cards.detail.confirmDeleteMessage'),
-          confirmButtonText: this.translate.instant('cards.detail.deleteConfirm'),
-          cancelButtonText: this.translate.instant('common.cancel'),
-        },
-      });
-      this.isConfirmDialogOpen = true;
-      dialogRef.afterClosed().subscribe(result => {
-        this.isConfirmDialogOpen = false;
-        if (result === true) {
-          this.deleteCard();
-        }
-      });
-    });
+    // Register delete card shortcut. `allowInDialog` because this dialog is itself
+    // a MatDialog: without it, the shortcut would gate itself off the moment it opens.
+    this.keyboardShortcutService.registerShortcut(
+      this.deleteCardShortcut,
+      async () => {
+        if (this.isDeleting || this.isConfirmDialogOpen) return;
+        const dialogRef = this.dialog.open(ConfirmDialogComponent, {
+          width: '350px',
+          data: {
+            title: this.translate.instant('cards.detail.confirmDeleteTitle'),
+            message: this.translate.instant('cards.detail.confirmDeleteMessage'),
+            confirmButtonText: this.translate.instant('cards.detail.deleteConfirm'),
+            cancelButtonText: this.translate.instant('common.cancel'),
+          },
+        });
+        this.isConfirmDialogOpen = true;
+        dialogRef.afterClosed().subscribe(result => {
+          this.isConfirmDialogOpen = false;
+          if (result === true) {
+            this.deleteCard();
+          }
+        });
+      },
+      undefined,
+      true
+    );
 
-    // Register copy card content shortcut
-    this.keyboardShortcutService.registerShortcut(this.copyCardContentShortcut, async () => {
-      await this.copyCardContent();
-    });
+    // Register copy card content shortcut. Only intercepted when nothing is
+    // selected in the dialog, so selecting text and pressing Ctrl+C still runs the
+    // browser's native copy instead of being hijacked into copying the whole card.
+    this.keyboardShortcutService.registerShortcut(
+      this.copyCardContentShortcut,
+      async () => {
+        await this.copyCardContent();
+      },
+      () => !window.getSelection()?.toString(),
+      true
+    );
 
     // Register save shortcut
-    this.keyboardShortcutService.registerShortcut(this.saveShortcut, async () => {
-      if (this.titleChanged) this.saveChanges();
-    });
+    this.keyboardShortcutService.registerShortcut(
+      this.saveShortcut,
+      async () => {
+        if (this.titleChanged) this.saveChanges();
+      },
+      undefined,
+      true
+    );
 
     // Keep the local card in sync with WebSocket-driven updates from CardsService
     this.cardsService.cards$

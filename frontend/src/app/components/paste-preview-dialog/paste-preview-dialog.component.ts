@@ -5,6 +5,7 @@ import {
   HostListener,
   inject,
   Input,
+  OnDestroy,
   Output,
   ViewChild,
 } from '@angular/core';
@@ -14,6 +15,7 @@ import { ParsedCardData } from '../../services/card-parser.service';
 import { CardPreviewComponent } from '../card/card-preview/card-preview.component';
 import { CardsService } from '../../services/cards.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { ModalStackService } from '../../services/modal-stack.service';
 
 @Component({
   selector: 'app-paste-preview-dialog',
@@ -22,7 +24,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
   templateUrl: './paste-preview-dialog.component.html',
   styleUrls: ['./paste-preview-dialog.component.scss'],
 })
-export class PastePreviewDialogComponent implements AfterViewInit {
+export class PastePreviewDialogComponent implements AfterViewInit, OnDestroy {
   @Input() cards: ParsedCardData[] = [];
   @Output() created = new EventEmitter<void>();
   @Output() cancelled = new EventEmitter<void>();
@@ -35,6 +37,8 @@ export class PastePreviewDialogComponent implements AfterViewInit {
 
   readonly cardsService = inject(CardsService);
   readonly translate = inject(TranslateService);
+  private readonly modalStackService = inject(ModalStackService);
+  private unregisterModal?: () => void;
 
   get currentDateExample(): string {
     const now = new Date();
@@ -49,6 +53,11 @@ export class PastePreviewDialogComponent implements AfterViewInit {
   ngAfterViewInit(): void {
     this.localCards = [...this.cards];
     this.modalHost.showModal();
+    this.unregisterModal = this.modalStackService.registerCustomModal();
+  }
+
+  ngOnDestroy(): void {
+    this.unregisterModal?.();
   }
 
   // The DS modal has no output for closes it triggers itself (Escape, click outside),

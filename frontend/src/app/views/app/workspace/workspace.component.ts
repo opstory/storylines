@@ -459,12 +459,13 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
 
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
       data: {
-        title: 'Delete cards',
-        message: `Are you sure you want to delete ${groupedCardIds.length} selected card${
-          groupedCardIds.length > 1 ? 's' : ''
-        }?`,
-        confirmButtonText: 'Delete',
-        cancelButtonText: 'Cancel',
+        title: this.translate.instant('cards.menu.deleteCards'),
+        message: this.translate.instant(
+          groupedCardIds.length > 1 ? 'cards.menu.deleteConfirmMany' : 'cards.menu.deleteConfirmOne',
+          { count: groupedCardIds.length }
+        ),
+        confirmButtonText: this.translate.instant('common.delete'),
+        cancelButtonText: this.translate.instant('common.cancel'),
       },
     });
 
@@ -474,19 +475,24 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
           await this.CardsService.deleteCards(groupedCardIds);
           this.dragStateService.clearGroup();
           this.snackBar.open(
-            `${groupedCardIds.length} card${
-              groupedCardIds.length > 1 ? 's' : ''
-            } deleted successfully`,
-            'Close',
+            this.translate.instant(
+              groupedCardIds.length > 1 ? 'cards.menu.deleteSuccessMany' : 'cards.menu.deleteSuccessOne',
+              { count: groupedCardIds.length }
+            ),
+            this.translate.instant('common.close'),
             {
               duration: 3000,
             }
           );
         } catch (error) {
           console.error('Error deleting cards:', error);
-          this.snackBar.open('Failed to delete the cards', 'Close', {
-            duration: 3000,
-          });
+          this.snackBar.open(
+            this.translate.instant('cards.menu.deleteError'),
+            this.translate.instant('common.close'),
+            {
+              duration: 3000,
+            }
+          );
         }
       }
     });

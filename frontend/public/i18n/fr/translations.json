@@ -331,6 +331,8 @@
     "newStoryline": "Nouvelle storyline"
   },
   "adminOrganizations": {
+    "deleteConfirm": "Êtes-vous sûr de vouloir supprimer cette organisation ?",
+    "deleteWorkspaceConfirm": "Êtes-vous sûr de vouloir supprimer cet espace de travail ?",
     "form": {
       "createTitle": "Créer une organisation",
       "editTitle": "Modifier une organisation",
@@ -349,6 +351,7 @@
     }
   },
   "adminUsers": {
+    "deleteConfirm": "Êtes-vous sûr de vouloir supprimer cet utilisateur ?",
     "form": {
       "title": "Créer un nouvel utilisateur",
       "userIdLabel": "Identifiant utilisateur",
@@ -499,6 +502,11 @@
       "pinBulk": "Épingler",
       "unpinBulk": "Dépingler",
       "deleteCards": "Supprimer les cartes",
+      "deleteConfirmOne": "Êtes-vous sûr de vouloir supprimer la carte sélectionnée ?",
+      "deleteConfirmMany": "Êtes-vous sûr de vouloir supprimer ces {{count}} cartes sélectionnées ?",
+      "deleteSuccessOne": "Carte supprimée avec succès.",
+      "deleteSuccessMany": "{{count}} cartes supprimées avec succès.",
+      "deleteError": "Échec de la suppression des cartes.",
       "type": "Type",
       "typeInfo": "Info",
       "typeTodo": "Tâche",

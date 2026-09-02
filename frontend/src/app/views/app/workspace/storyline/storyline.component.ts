@@ -6,6 +6,7 @@ import {
   Output,
   EventEmitter,
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Observable, map, combineLatest, take, BehaviorSubject, Subscription } from 'rxjs';
@@ -114,6 +115,7 @@ export class StorylineComponent implements OnInit, OnDestroy {
   private timelineFilterService = inject(TimelineFilterService);
   private dragStateService = inject(DragStateService);
   private translate = inject(TranslateService);
+  private cdr = inject(ChangeDetectorRef);
 
   constructor(
     public storylineService: StorylineService,
@@ -511,6 +513,12 @@ export class StorylineComponent implements OnInit, OnDestroy {
       this.storylines$.pipe(take(1)).subscribe(storylines => {
         this.renamingStorylineExisting = storylines.filter(s => s.id !== storyline.id);
         this.renamingStoryline = storyline;
+        // This component is OnPush: a property set from inside a manual
+        // subscribe callback (as opposed to a template-bound event or an async
+        // pipe emission) doesn't mark it dirty on its own, so the *ngIf gating
+        // the rename dialog would otherwise sit unrendered until some unrelated
+        // event elsewhere in the app happened to trigger the next check.
+        this.cdr.markForCheck();
       });
     });
   }

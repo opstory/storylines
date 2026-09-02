@@ -6,6 +6,7 @@ import {
   HostListener,
   inject,
   Input,
+  OnDestroy,
   Output,
   ViewChild,
   signal,
@@ -37,6 +38,7 @@ import { PastePreviewDialogComponent } from '../../../../components/paste-previe
 import { combineDateAndTime } from '../../../../utils/deadline';
 import { StorylineImportService } from '../../../../services/storyline-import.service';
 import { CardsService } from '../../../../services/cards.service';
+import { ModalStackService } from '../../../../services/modal-stack.service';
 
 export interface NewCardDialogData extends Partial<CardCreation> {
   title?: string;
@@ -79,7 +81,7 @@ function toTimeOfDay(date: Date): TimeOfDay {
     PastePreviewDialogComponent,
   ],
 })
-export class NewCardDialogComponent implements AfterViewInit {
+export class NewCardDialogComponent implements AfterViewInit, OnDestroy {
   @Input() data: NewCardDialogData = {};
   @Output() confirm = new EventEmitter<CardCreationWithAttachments>();
   @Output() cancel = new EventEmitter<void>();
@@ -90,6 +92,8 @@ export class NewCardDialogComponent implements AfterViewInit {
   readonly translate = inject(TranslateService);
   readonly storylineImportService = inject(StorylineImportService);
   readonly cardsService = inject(CardsService);
+  private readonly modalStackService = inject(ModalStackService);
+  private unregisterModal?: () => void;
 
   readonly selectedTabId = signal<'create' | 'paste'>('create');
   readonly title = signal('');
@@ -143,10 +147,15 @@ export class NewCardDialogComponent implements AfterViewInit {
     }
 
     this.modalHost.showModal();
+    this.unregisterModal = this.modalStackService.registerCustomModal();
 
     // Deferred to the same tick as the modal's own open animation, so the
     // textarea is actually focusable by the time we reach it
     setTimeout(() => this.contentTextareaRef?.nativeElement.querySelector('textarea')?.focus());
+  }
+
+  ngOnDestroy(): void {
+    this.unregisterModal?.();
   }
 
   @ViewChild(PendingAttachmentManagerComponent)

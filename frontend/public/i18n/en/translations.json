@@ -331,6 +331,8 @@
     "newStoryline": "New storyline"
   },
   "adminOrganizations": {
+    "deleteConfirm": "Are you sure you want to delete this organization?",
+    "deleteWorkspaceConfirm": "Are you sure you want to delete this workspace?",
     "form": {
       "createTitle": "Create an organization",
       "editTitle": "Edit organization",
@@ -349,6 +351,7 @@
     }
   },
   "adminUsers": {
+    "deleteConfirm": "Are you sure you want to delete this user?",
     "form": {
       "title": "Create a new user",
       "userIdLabel": "User identifier",
@@ -499,6 +502,11 @@
       "pinBulk": "Pin",
       "unpinBulk": "Unpin",
       "deleteCards": "Delete cards",
+      "deleteConfirmOne": "Are you sure you want to delete the selected card?",
+      "deleteConfirmMany": "Are you sure you want to delete these {{count}} selected cards?",
+      "deleteSuccessOne": "Card deleted successfully.",
+      "deleteSuccessMany": "{{count}} cards deleted successfully.",
+      "deleteError": "Failed to delete the cards.",
       "type": "Type",
       "typeInfo": "Info",
       "typeTodo": "Todo",
