@@ -11,6 +11,8 @@ import {
   Output,
   EventEmitter,
 } from '@angular/core';
+import { combineLatest, Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { KeyboardShortcutService } from '../../../../services/keyboard-shortcut.service';
@@ -65,6 +67,8 @@ export class CollectionsComponent implements OnInit, OnDestroy {
 
   // Drag and drop state
   dragOverPosition: string | null = null;
+  isDragging$: Observable<boolean>;
+  draggedCardDynamicCollectionIds$: Observable<Set<string>>;
 
   // Individually folded collections
   collapsedCollectionIds: Set<string> = new Set();
@@ -91,6 +95,8 @@ export class CollectionsComponent implements OnInit, OnDestroy {
     private translate: TranslateService,
     private backlogFilterService: BacklogFilterService
   ) {
+    this.isDragging$ = this.dragStateService.isDragging$;
+
     // Subscribe to cards changes
     this.CardsService.cards$.subscribe(cards => {
       this.cards = cards;
@@ -100,6 +106,37 @@ export class CollectionsComponent implements OnInit, OnDestroy {
     this.collectionService.collections$.subscribe(collections => {
       this.collections = collections;
     });
+
+    this.draggedCardDynamicCollectionIds$ = combineLatest([
+      this.collectionService.collections$,
+      this.dragStateService.draggedCardIds$,
+      this.CardsService.cards$,
+    ]).pipe(
+      map(([collections, draggedCardIds, allCards]) => {
+        const collectionIds = new Set<string>();
+        if (draggedCardIds.size === 0) return collectionIds;
+
+        collections.forEach(collection => {
+          if (!collection.is_dynamic || !collection.filters) return;
+
+          const matchingCardIds = new Set(
+            this.backlogFilterService
+              .dynamicCollectionCards(allCards, collection.filters)
+              .map(card => card._id)
+          );
+
+          const allDraggedCardsAlreadyInCollection = Array.from(draggedCardIds).every(cardId =>
+            matchingCardIds.has(cardId)
+          );
+
+          if (allDraggedCardsAlreadyInCollection) {
+            collectionIds.add(collection._id);
+          }
+        });
+
+        return collectionIds;
+      })
+    );
   }
 
   ngOnInit() {

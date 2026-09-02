@@ -110,7 +110,8 @@
     "enableHover": "Enable card hover highlighting",
     "restoreDeleted": "Restore deleted cards",
     "empty": "No cards found for the current filters.",
-    "removeFromStoryline": "Remove from storyline"
+    "removeFromStoryline": "Remove from storyline",
+    "removeFromCollection": "Remove from collection"
   },
   "deletedCards": {
     "title": "Deleted cards",

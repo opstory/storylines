@@ -39,6 +39,7 @@ import { KeyboardShortcutService } from '../../../../services/keyboard-shortcut.
 import { CardDetailDialogService } from '../../../../services/card-detail-dialog.service';
 import { DragStateService } from '../../../../services/drag-state.service';
 import { CardContentFormatterService } from '../../../../services/card-content-formatter.service';
+import { CollectionService } from '../../../../services/collections.service';
 import { IconButtonComponent as RteIconButtonComponent } from '@design-system-rte/angular';
 
 @Component({
@@ -63,8 +64,9 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
   loading = true;
   panelCollapsed = false;
   hoverEnabled = false;
-  // Shown while dragging a card out of a storyline, so it can be dropped back to remove it
-  showRemoveFromStorylineDropZone$: Observable<boolean>;
+  // Emits the source ID while dragging a card out of a storyline/collection so it can be dropped back to remove it
+  // Emits null when not applicable
+  showRemoveFromSourceDropZone$: Observable<string | null>;
   isRemoveDropZoneActive = false;
   selectedCardId$: Observable<string | null>;
   isNavigationActive$: Observable<boolean>;
@@ -92,6 +94,7 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
   private dragStateService = inject(DragStateService);
   private cardContentFormatterService = inject(CardContentFormatterService);
   private panelsService = inject(WorkspacePanelsService);
+  private collectionService = inject(CollectionService);
   private panelStateSubscription?: Subscription;
 
   constructor(
@@ -140,16 +143,28 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
       this.loading = loading;
     });
 
-    // Only show the "remove from storyline" drop zone while dragging at least one
-    // card that was picked up from a storyline (a group may mix several sources)
-    this.showRemoveFromStorylineDropZone$ = combineLatest([
+    // Emit the source ID to remove from while dragging at least one
+    // card that was picked up from a storyline/collection (a group may mix several sources)
+    this.showRemoveFromSourceDropZone$ = combineLatest([
       this.dragStateService.isDragging$,
       this.dragStateService.draggedCardSources$,
+      this.collectionService.collections$,
     ]).pipe(
-      map(
-        ([isDragging, sources]) =>
-          isDragging && Array.from(sources.values()).some(source => source.type === 'storyline')
-      )
+      map(([isDragging, sources, collections]) => {
+        if (!isDragging) return null;
+
+        for (const source of Array.from(sources.values())) {
+          if (source.type === 'storyline') return source.type;
+
+          if (source.type === 'collection') {
+            const targetCollection = collections.find(collection => collection._id === source.id);
+            if (targetCollection && targetCollection.is_dynamic) continue;
+            return source.type;
+          }
+        }
+
+        return null;
+      })
     );
   }
 
@@ -343,42 +358,65 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
     this.hoverEnabled = this.cardHoverService.isHoverEnabled();
   }
 
-  // "Remove from storyline" drop zone, shown while dragging a card out of a storyline
-  onStorylineDropZoneDragOver(event: DragEvent): void {
+  // Remove dragged cards from their originating storyline/collection when they are
+  // dropped back onto the backlog. Grouped drags can mix sources, so we split by
+  // source type once and then apply the matching backend action for each group.
+  onRemoveFromSourceDropZoneDragOver(event: DragEvent): void {
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
   }
 
-  onStorylineDropZoneDragEnter(event: DragEvent): void {
+  onRemoveFromSourceDropZoneDragEnter(event: DragEvent): void {
     event.preventDefault();
     this.isRemoveDropZoneActive = true;
   }
 
-  onStorylineDropZoneDragLeave(event: DragEvent): void {
+  onRemoveFromSourceDropZoneDragLeave(event: DragEvent): void {
     event.preventDefault();
     this.isRemoveDropZoneActive = false;
   }
 
-  onStorylineDropZoneDrop(event: DragEvent): void {
+  onRemoveFromSourceDropZoneDrop(event: DragEvent): void {
     event.preventDefault();
     this.isRemoveDropZoneActive = false;
 
-    // Group dragged cards by their source storyline, so cards sharing a storyline
-    // are removed together in a single update instead of racing separate ones
+    this.removeDraggedCardsFromTheirSources(this.dragStateService.getDraggedCardSources());
+    this.dragStateService.stopDragging();
+  }
+
+  private removeDraggedCardsFromTheirSources(
+    sources: Map<string, { type: string; id: string }>
+  ): void {
     const cardIdsByStoryline = new Map<string, string[]>();
-    this.dragStateService.getDraggedCardSources().forEach((source, cardId) => {
-      if (source.type !== 'storyline') return;
-      const cardIds = cardIdsByStoryline.get(source.id) ?? [];
-      cardIds.push(cardId);
-      cardIdsByStoryline.set(source.id, cardIds);
+    const collectionCardIds: string[] = [];
+
+    const dynamicCollectionIds = new Set(
+      this.collectionService
+        .getCollections()
+        .filter(collection => collection.is_dynamic)
+        .map(collection => collection._id)
+    );
+
+    sources.forEach((source, cardId) => {
+      if (source.type === 'storyline') {
+        const cardIds = cardIdsByStoryline.get(source.id) ?? [];
+        cardIds.push(cardId);
+        cardIdsByStoryline.set(source.id, cardIds);
+        return;
+      }
+
+      if (source.type === 'collection' && !dynamicCollectionIds.has(source.id)) {
+        collectionCardIds.push(cardId);
+      }
     });
+
     cardIdsByStoryline.forEach((cardIds, storylineId) => {
       this.storylineService.removeCardsFromStoryline(storylineId, cardIds);
     });
 
-    // The dragged card's element can be destroyed by the update above before its
-    // native dragend event fires, so stop dragging explicitly here as well.
-    this.dragStateService.stopDragging();
+    if (collectionCardIds.length > 0) {
+      this.cardsService.setCardsCollection(collectionCardIds, null);
+    }
   }
 
   private scrollToSelectedCard(cardId: string): void {

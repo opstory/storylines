@@ -110,7 +110,8 @@
     "enableHover": "Activer la mise en valeur des cartes au survol",
     "restoreDeleted": "Restaurer les cartes supprimées",
     "empty": "Aucune carte trouvée pour les filtres appliqués.",
-    "removeFromStoryline": "Retirer de la storyline"
+    "removeFromStoryline": "Retirer de la storyline",
+    "removeFromCollection": "Retirer de la collection"
   },
   "deletedCards": {
     "title": "Cartes supprimées",

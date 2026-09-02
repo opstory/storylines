@@ -18,15 +18,22 @@
   <!-- Drop zone to remove a card from its storyline by dragging it back to the backlog -->
   <div
     class="drop-zone-overlay"
-    *ngIf="showRemoveFromStorylineDropZone$ | async"
+    *ngIf="showRemoveFromSourceDropZone$ | async"
     [class.drag-over]="isRemoveDropZoneActive"
-    (dragover)="onStorylineDropZoneDragOver($event)"
-    (dragenter)="onStorylineDropZoneDragEnter($event)"
-    (dragleave)="onStorylineDropZoneDragLeave($event)"
-    (drop)="onStorylineDropZoneDrop($event)"
+    (dragover)="onRemoveFromSourceDropZoneDragOver($event)"
+    (dragenter)="onRemoveFromSourceDropZoneDragEnter($event)"
+    (dragleave)="onRemoveFromSourceDropZoneDragLeave($event)"
+    (drop)="onRemoveFromSourceDropZoneDrop($event)"
   >
     <rte-icon name="undo" [size]="24"></rte-icon>
-    <span>{{ 'backlog.removeFromStoryline' | translate }}</span>
+    <ng-container *ngIf="showRemoveFromSourceDropZone$ | async as removeFromSourceDropZone">
+      <span *ngIf="removeFromSourceDropZone === 'storyline'">{{
+        'backlog.removeFromStoryline' | translate
+      }}</span>
+      <span *ngIf="removeFromSourceDropZone === 'collection'">{{
+        'backlog.removeFromCollection' | translate
+      }}</span>
+    </ng-container>
   </div>
 
   <!-- Header extras: add card btn, loading spinner and counter -->

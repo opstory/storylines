@@ -12,8 +12,21 @@
       class="collection"
       [class.dynamic-collection]="collection.is_dynamic"
       [class.collapsed]="isCollectionCollapsed(collection._id)"
+      [class.disabled]="(draggedCardDynamicCollectionIds$ | async)?.has(collection._id)"
       *ngFor="let collection of collections"
     >
+      <div
+        class="drop-zone-overlay"
+        *ngIf="
+          collection.is_dynamic &&
+          (isDragging$ | async) &&
+          !(draggedCardDynamicCollectionIds$ | async)?.has(collection._id)
+        "
+      >
+        <rte-icon name="bolt" [size]="24"></rte-icon>
+        <span>{{ 'collections.dynamicTooltip' | translate }}</span>
+      </div>
+
       <!-- Name, counter & menu -->
       <div class="name">
         <button class="collapse-toggle" (click)="toggleCollectionCollapse(collection._id)">
@@ -84,8 +97,11 @@
             trackBy: trackByCardId
           "
         >
-          <app-card [card]="card" [noMargin]="true" />
-
+          <app-card
+            [card]="card"
+            [noMargin]="true"
+            [sourceCollectionId]="collection._id"
+          ></app-card>
           <!-- Drop zone after each card, except the last one -->
           <div
             class="drop-zone"

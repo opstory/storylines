@@ -7,7 +7,7 @@ import { KeyboardNavigationService } from './keyboard-navigation.service';
 // Where a dragged card was picked up from, if anywhere in particular. Lets a drop
 // target (e.g. the backlog) react based on what kind of place the card came from,
 // without the drag state service needing to know about every possible source.
-export type DragSourceType = 'storyline';
+export type DragSourceType = 'storyline' | 'collection';
 
 export interface DragSource {
   type: DragSourceType;

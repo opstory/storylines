@@ -81,6 +81,7 @@ export class CardComponent implements OnInit, OnDestroy, OnChanges {
   @Input() public isBacklogCard: boolean = false;
   @Input() public noMargin: boolean = false;
   @Input() public sourceStorylineId: string | null = null;
+  @Input() public sourceCollectionId: string | null = null;
   public isHovered: boolean = false;
   public featuredAttachment: Attachment | null = null;
   public featuredThumbnailUrl: string | null = null;
@@ -667,7 +668,10 @@ export class CardComponent implements OnInit, OnDestroy, OnChanges {
 
   // Where this card instance was rendered from, if anywhere in particular
   private getOwnSource(): DragSource | null {
-    return this.sourceStorylineId ? { type: 'storyline', id: this.sourceStorylineId } : null;
+    if (this.sourceStorylineId) return { type: 'storyline', id: this.sourceStorylineId };
+    if (this.sourceCollectionId) return { type: 'collection', id: this.sourceCollectionId };
+
+    return null;
   }
 
   // Group selection management
