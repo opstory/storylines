@@ -7,13 +7,16 @@ import { Storyline } from '../../../models/storyline';
 import { MatMenu } from '@angular/material/menu';
 import { Observable } from 'rxjs';
 import { StorylineBadgeComponent } from '../storyline-badge/storyline-badge.component';
+import { ReminderMenuComponent } from '../reminder-menu/reminder-menu.component';
 
 export interface CardMenuAction {
   editCard?: () => void;
   copyContent: () => void;
   copyUrl?: () => void;
   copyToWorkspace?: () => void;
-  toggleReminder?: (event: MouseEvent) => void;
+  // Present just to gate the menu entry; the actual edit/remove happens in the
+  // embedded reminder submenu, whose outputs the parent listens to directly
+  editReminder?: () => void;
   toggleHighPriority?: () => void;
   setStatus?: (status: CardStatus) => void;
   setType?: (type: CardType) => void;
@@ -28,7 +31,7 @@ export interface CardMenuAction {
 @Component({
   selector: 'app-card-menu',
   standalone: true,
-  imports: [CommonModule, SharedMaterialModule, StorylineBadgeComponent],
+  imports: [CommonModule, SharedMaterialModule, StorylineBadgeComponent, ReminderMenuComponent],
   template: `
     <mat-menu #menu="matMenu" [hasBackdrop]="true" xPosition="after" yPosition="below">
       <!-- Edit card (only shown when not in modal) -->
@@ -50,15 +53,11 @@ export interface CardMenuAction {
         <span>{{ 'cards.menu.copyUrl' | translate }}</span>
       </button>
 
-      <!-- Notifications -->
-      <button
-        mat-menu-item
-        (click)="actions.toggleReminder!($event)"
-        *ngIf="actions.toggleReminder"
-      >
-        <mat-icon>{{ card.hasActiveReminder() ? 'notifications_off' : 'notifications' }}</mat-icon>
+      <!-- Reminder: opens a submenu to change or remove it without leaving the menu -->
+      <button mat-menu-item [matMenuTriggerFor]="reminderMenu.menu" *ngIf="actions.editReminder">
+        <mat-icon>{{ card.hasActiveReminder() ? 'notifications_active' : 'notifications' }}</mat-icon>
         <span>{{
-          (card.hasActiveReminder() ? 'cards.menu.removeReminder' : 'cards.menu.addReminder')
+          (card.hasActiveReminder() ? 'cards.menu.editReminder' : 'cards.menu.addReminder')
             | translate
         }}</span>
       </button>
@@ -188,6 +187,14 @@ export interface CardMenuAction {
       </div>
     </mat-menu>
 
+    <!-- Reminder submenu: change or remove without leaving the menu -->
+    <app-reminder-menu
+      #reminderMenu
+      [card]="card"
+      (reminderSet)="reminderSet.emit($event)"
+      (reminderCleared)="reminderCleared.emit()"
+    ></app-reminder-menu>
+
     <!-- Status selection submenu -->
     <mat-menu #statusMenu="matMenu">
       <button mat-menu-item (click)="actions.setStatus!('ongoing')">
@@ -242,6 +249,8 @@ export class CardMenuComponent {
   @Output() collectionSelected = new EventEmitter<string | null>();
   @Output() storylineSelected = new EventEmitter<string>();
   @Output() unselectAllStorylines = new EventEmitter<void>();
+  @Output() reminderSet = new EventEmitter<Date>();
+  @Output() reminderCleared = new EventEmitter<void>();
 
   cardStorylineIds: Set<string> = new Set();
 

@@ -187,6 +187,8 @@
       (collectionSelected)="editCardCollection($event)"
       (storylineSelected)="editCardStoryline($event)"
       (unselectAllStorylines)="removeCardFromAllStorylines()"
+      (reminderSet)="setReminder($event)"
+      (reminderCleared)="clearReminder()"
     >
     </app-card-menu>
     <!-- Close dialog -->
@@ -215,6 +217,46 @@
         {{ 'cards.detail.type' | translate }}
       </div>
       <span class="detail-value">{{ getCardTypeLabel(card.type) }}</span>
+    </div>
+
+    <!-- Reminder -->
+    <div class="detail-row">
+      <div class="item-with-button">
+        <div class="item-content">
+          <div style="display: flex; gap: 8px; align-items: center">
+            <rte-icon name="notification" [size]="16"></rte-icon>
+            {{ 'cards.detail.reminder' | translate }}
+          </div>
+          <span
+            class="detail-value"
+            [class.empty-message]="!card.hasActiveReminder()"
+            [class.overdue]="card.hasActiveReminder() && card.isReminderPast()"
+          >
+            {{
+              card.hasActiveReminder()
+                ? (card.reminder_date | date: 'dd/MM/yyyy HH:mm')
+                : ('reminders.noReminder' | translate)
+            }}
+          </span>
+        </div>
+        <rte-icon-button
+          name="edit"
+          size="m"
+          appearance="filled"
+          variant="transparent"
+          [matTooltip]="
+            (card.hasActiveReminder() ? 'reminders.editReminder' : 'reminders.remindLater')
+              | translate
+          "
+          [matMenuTriggerFor]="reminderMenu.menu"
+        ></rte-icon-button>
+        <app-reminder-menu
+          #reminderMenu
+          [card]="card"
+          (reminderSet)="setReminder($event)"
+          (reminderCleared)="clearReminder()"
+        ></app-reminder-menu>
+      </div>
     </div>
 
     <!-- Deadline (todo cards only) -->

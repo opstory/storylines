@@ -750,6 +750,16 @@ export class CardsService implements OnDestroy {
     this.updateCardsInBatch(cardIds.map(cardId => ({ cardId, update })));
   }
 
+  // Reminder (a specific moment to be re-notified about the card; null clears it)
+  public setCardReminder(cardId: string, reminderDate: Date | null): void {
+    if (!this.workspaceId) return;
+
+    const card = this.cardsSubject.value.find(c => c._id === cardId);
+    if (!card) return;
+
+    this.updateCard(cardId, { reminder_date: reminderDate });
+  }
+
   // Todo card deadline (an exact moment, to the minute; null clears it)
   public setCardDeadline(cardId: string, deadline: Date | null): void {
     if (!this.workspaceId) return;

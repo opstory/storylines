@@ -2,7 +2,6 @@ import {
   Component,
   OnInit,
   OnDestroy,
-  AfterViewInit,
   OnChanges,
   SimpleChanges,
   inject,
@@ -37,7 +36,6 @@ import {
   CopyToWorkspaceDialogComponent,
   CopyToWorkspaceDialogResult,
 } from '../copy-to-workspace-dialog/copy-to-workspace-dialog.component';
-import { ReminderMenuComponent } from './reminder-menu/reminder-menu.component';
 import { DeadlineMenuComponent } from './deadline-menu/deadline-menu.component';
 import { Router } from '@angular/router';
 import { StorylineBadgeComponent } from './storyline-badge/storyline-badge.component';
@@ -61,7 +59,6 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
     CommonModule,
     CardMenuComponent,
     CardsMenuComponent,
-    ReminderMenuComponent,
     DeadlineMenuComponent,
     StorylineBadgeComponent,
     TagBadgeComponent,
@@ -77,7 +74,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
   templateUrl: './card.component.html',
   styleUrl: './card.component.scss',
 })
-export class CardComponent implements OnInit, OnDestroy, AfterViewInit, OnChanges {
+export class CardComponent implements OnInit, OnDestroy, OnChanges {
   @Input() public card!: Card;
   @Input() public isListView: boolean = false;
   @Input() public discreteIfPlaced: boolean = false;
@@ -97,30 +94,25 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit, OnChange
   public groupedCardsStorylines$: Observable<Storyline[]>;
   public isNewCard: boolean = true;
 
-  // Reminder menu properties
-  public showReminderMenu: boolean = false;
-
   // Context menu properties
   @ViewChild('cardMenu') cardMenuComponent!: CardMenuComponent;
   @ViewChild('cardsMenu') groupedCardsMenuComponent!: CardsMenuComponent;
-  @ViewChild('reminderMenu') reminderMenu!: ReminderMenuComponent;
   @ViewChild('deadlineMenu') deadlineMenu!: DeadlineMenuComponent;
   @ViewChild('menuTrigger', { read: MatMenuTrigger })
   menuTrigger!: MatMenuTrigger;
   @ViewChild('groupedMenuTrigger', { read: MatMenuTrigger })
   groupedMenuTrigger!: MatMenuTrigger;
-  @ViewChild('reminderMenuTrigger', { read: MatMenuTrigger })
-  reminderMenuTrigger!: MatMenuTrigger;
   @ViewChild('deadlineMenuTrigger', { read: MatMenuTrigger })
   deadlineMenuTrigger!: MatMenuTrigger;
   public contextMenuPosition = { x: 0, y: 0 };
-  public reminderMenuPosition = { x: 0, y: 0 };
   public deadlineMenuPosition = { x: 0, y: 0 };
 
   // Card menu actions
   public cardMenuActions: CardMenuAction = {
     copyContent: () => this.copyCardContent(),
-    toggleReminder: (event: MouseEvent) => this.toggleReminder(event),
+    // Just gates the menu entry; the reminder submenu's own outputs (wired on
+    // <app-card-menu>) handle the actual edit/remove
+    editReminder: () => {},
     setStatus: (status: CardStatus) => this.setStatus(status),
     setType: (type: CardType) => this.setType(type),
     editDeadline: (event: MouseEvent) => this.openDeadlineMenu(event),
@@ -230,15 +222,6 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit, OnChange
     setTimeout(() => {
       this.isNewCard = false;
     }, 600);
-  }
-
-  ngAfterViewInit(): void {
-    // Listen for reminder menu close events
-    if (this.reminderMenuTrigger) {
-      this.reminderMenuTrigger.menuClosed.subscribe(() => {
-        this.showReminderMenu = false;
-      });
-    }
   }
 
   ngOnDestroy(): void {
@@ -511,46 +494,12 @@ export class CardComponent implements OnInit, OnDestroy, AfterViewInit, OnChange
     await this.CardsService.deleteCard(this.card._id);
   }
 
-  toggleReminder(event: MouseEvent): void {
-    if (this.card.hasActiveReminder()) this.onReminderCleared();
-    else this.openReminderMenu(event);
-  }
-
-  openReminderMenu(event: MouseEvent): void {
-    event.stopPropagation();
-
-    if (this.showReminderMenu) {
-      // If menu is already open, close it
-      this.reminderMenuTrigger.closeMenu();
-      this.showReminderMenu = false;
-    } else {
-      // Capture cursor position
-      this.reminderMenuPosition.x = event.clientX;
-      this.reminderMenuPosition.y = event.clientY;
-
-      // Open the menu
-      this.showReminderMenu = true;
-      // Use setTimeout to ensure the view has updated before opening
-      setTimeout(() => {
-        this.reminderMenuTrigger.openMenu();
-      });
-    }
-  }
-
   onReminderSet(reminder_date: Date): void {
-    this.reminderMenuTrigger.closeMenu();
-    this.showReminderMenu = false;
-    setTimeout(() => {
-      this.CardsService.updateCard(this.card._id, { reminder_date });
-    }, 100);
+    this.CardsService.setCardReminder(this.card._id, reminder_date);
   }
 
   onReminderCleared(): void {
-    this.reminderMenuTrigger.closeMenu();
-    this.showReminderMenu = false;
-    setTimeout(() => {
-      this.CardsService.updateCard(this.card._id, { reminder_date: null });
-    }, 100);
+    this.CardsService.setCardReminder(this.card._id, null);
   }
 
   toggleHighPriority(): void {

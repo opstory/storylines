@@ -458,6 +458,7 @@
           "software": "Tool"
         }
       },
+      "reminder": "Reminder:",
       "deadline": "Deadline:",
       "convertedToTodo": "Card converted to a todo card.",
       "convertedToInfo": "Card converted to an info card."
@@ -469,6 +470,7 @@
       "copyToWorkspace": "Copy to another workspace",
       "removeReminder": "Remove reminder",
       "addReminder": "Add reminder",
+      "editReminder": "Edit reminder",
       "removePriority": "Remove priority",
       "addPriority": "Add priority",
       "status": "Status",
@@ -672,6 +674,7 @@
     "reminderOnAt": "reminder on {{date}} at {{time}}",
     "reminderWasOnAt": "reminder was on {{date}} at {{time}}",
     "todayAt": "today at {{time}}",
+    "noReminder": "No reminder",
     "acknowledge": "Acknowledge reminder",
     "scheduledFor": "Reminder scheduled: {{date}}",
     "remindLater": "Remind me later",

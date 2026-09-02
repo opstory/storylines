@@ -173,6 +173,8 @@
   (collectionSelected)="editCardCollection($event)"
   (storylineSelected)="editCardStoryline($event)"
   (unselectAllStorylines)="removeCardFromAllStorylines()"
+  (reminderSet)="onReminderSet($event)"
+  (reminderCleared)="onReminderCleared()"
 ></app-card-menu>
 
 <!-- Grouped cards contextual Menu -->
@@ -188,15 +190,6 @@
   (storylinesRemoved)="removeGroupedCardsFromStorylines($event)"
   (unselectAllStorylines)="removeGroupedCardsFromAllStorylines()"
 ></app-cards-menu>
-
-<!-- Reminder Menu -->
-<app-reminder-menu
-  #reminderMenu
-  [card]="card"
-  (reminderSet)="onReminderSet($event)"
-  (reminderCleared)="onReminderCleared()"
->
-</app-reminder-menu>
 
 <!-- Deadline Menu (todo cards only) -->
 <ng-container *ngIf="card.isTodo()">
@@ -222,18 +215,6 @@
   ></div>
 </ng-container>
 
-<!-- Hidden trigger for reminder menu positioned at cursor -->
-<div
-  #reminderMenuTrigger="matMenuTrigger"
-  [matMenuTriggerFor]="reminderMenu.menu"
-  class="reminder-menu-trigger"
-  [style.position]="'fixed'"
-  [style.left.px]="reminderMenuPosition.x"
-  [style.top.px]="reminderMenuPosition.y"
-  [style.width]="'1px'"
-  [style.height]="'1px'"
-  [style.visibility]="'hidden'"
-></div>
 
 <!-- Hidden trigger for context menu positioned at cursor -->
 <div

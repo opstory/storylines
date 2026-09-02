@@ -458,6 +458,7 @@
           "software": "Outil"
         }
       },
+      "reminder": "Rappel :",
       "deadline": "Échéance :",
       "convertedToTodo": "Carte convertie en tâche.",
       "convertedToInfo": "Carte convertie en carte info."
@@ -469,6 +470,7 @@
       "copyToWorkspace": "Copier vers un espace de travail",
       "removeReminder": "Supprimer le rappel",
       "addReminder": "Ajouter un rappel",
+      "editReminder": "Modifier le rappel",
       "removePriority": "Supprimer la priorité",
       "addPriority": "Ajouter la priorité",
       "status": "Statut",
@@ -672,6 +674,7 @@
     "reminderOnAt": "rappel le {{date}} à {{time}}",
     "reminderWasOnAt": "rappel était le {{date}} à {{time}}",
     "todayAt": "aujourd'hui à {{time}}",
+    "noReminder": "Aucun rappel",
     "acknowledge": "Acquitter le rappel",
     "scheduledFor": "Rappel prévu : {{date}}",
     "remindLater": "Me le rappeler plus tard",

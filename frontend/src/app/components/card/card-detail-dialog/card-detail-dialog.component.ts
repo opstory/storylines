@@ -22,6 +22,7 @@ import {
   CopyToWorkspaceDialogResult,
 } from '../../copy-to-workspace-dialog/copy-to-workspace-dialog.component';
 import { DeadlineMenuComponent } from '../deadline-menu/deadline-menu.component';
+import { ReminderMenuComponent } from '../reminder-menu/reminder-menu.component';
 import { MatChipInputEvent } from '@angular/material/chips';
 import { COMMA, ENTER } from '@angular/cdk/keycodes';
 import { AttachmentManagerComponent } from '../../attachment-manager/attachment-manager.component';
@@ -69,6 +70,7 @@ interface CardDetailDialogData {
     FormsModule,
     CardMenuComponent,
     DeadlineMenuComponent,
+    ReminderMenuComponent,
     AttachmentManagerComponent,
     AuditTrailComponent,
     StorylineBadgeComponent,
@@ -125,7 +127,9 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
   public cardMenuActions: CardMenuAction = {
     copyContent: () => this.copyCardContent(),
     deleteCard: () => this.deleteCard(),
-    toggleReminder: () => this.toggleReminder(),
+    // Just gates the menu entry; the reminder submenu's own outputs (wired on
+    // <app-card-menu>) handle the actual edit/remove
+    editReminder: () => {},
     toggleHighPriority: () => this.toggleHighPriority(),
     setStatus: (status: CardStatus) => this.setStatus(status),
     // No editDeadline here: the right panel has its own deadline row
@@ -553,36 +557,27 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     }));
   }
 
-  async toggleReminder(): Promise<void> {
-    try {
-      const newReminderDate = this.card.hasActiveReminder()
-        ? null
-        : new Date(Date.now() + 60 * 60 * 1000); // 1 hour from now
+  setReminder(reminder_date: Date): void {
+    this.cardsService.setCardReminder(this.card._id, reminder_date);
+    this.card.reminder_date = reminder_date;
+    this.card.reminder_acknowledged = false;
 
-      // Use the API service directly to ensure proper field mapping
-      const updateObservable = await this.apiService.updateCard(
-        this.card.workspace_id,
-        this.card._id,
-        { reminder_date: newReminderDate?.toISOString() } as any // Convert to backend format
-      );
+    this.snackBar.open(
+      this.translate.instant('cards.detail.reminderEnabled'),
+      this.translate.instant('common.close'),
+      { duration: 3000 }
+    );
+  }
 
-      updateObservable.subscribe(() => {
-        this.card.reminder_date = newReminderDate;
-        const message = newReminderDate
-          ? this.translate.instant('cards.detail.reminderEnabled')
-          : this.translate.instant('cards.detail.reminderDisabled');
-        this.snackBar.open(message, this.translate.instant('common.close'), { duration: 3000 });
-      });
-    } catch (error) {
-      console.error('Error updating reminder:', error);
-      this.snackBar.open(
-        this.translate.instant('cards.detail.reminderUpdateError'),
-        this.translate.instant('common.close'),
-        {
-          duration: 3000,
-        }
-      );
-    }
+  clearReminder(): void {
+    this.cardsService.setCardReminder(this.card._id, null);
+    this.card.reminder_date = null;
+
+    this.snackBar.open(
+      this.translate.instant('cards.detail.reminderDisabled'),
+      this.translate.instant('common.close'),
+      { duration: 3000 }
+    );
   }
 
   async toggleHighPriority(): Promise<void> {
