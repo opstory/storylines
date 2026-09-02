@@ -202,10 +202,6 @@ export interface CardsMenuAction {
         <mat-icon>check_circle</mat-icon>
         <span>{{ 'cards.menu.statusDone' | translate }}</span>
       </button>
-      <button mat-menu-item (click)="actions.setStatus!('expired')">
-        <mat-icon>hourglass_bottom</mat-icon>
-        <span>{{ 'cards.menu.statusExpired' | translate }}</span>
-      </button>
       <div class="empty-message hint">
         <span>{{ 'cards.menu.statusTodoOnlyHint' | translate }}</span>
       </div>

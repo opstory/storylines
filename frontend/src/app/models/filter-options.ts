@@ -4,7 +4,6 @@ import { CardStatus, CardSourceType, CardType } from './card';
 export const CARD_STATUS_OPTIONS: { value: CardStatus; labelKey: string }[] = [
   { value: 'ongoing', labelKey: 'cards.menu.statusOngoing' },
   { value: 'done', labelKey: 'cards.menu.statusDone' },
-  { value: 'expired', labelKey: 'cards.menu.statusExpired' },
 ];
 
 export const CARD_TYPE_OPTIONS: { value: CardType; labelKey: string }[] = [
