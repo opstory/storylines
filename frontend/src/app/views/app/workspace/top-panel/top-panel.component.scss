@@ -1,10 +1,17 @@
 @use '@angular/material' as mat;
 
+:host {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
 .info-list {
   display: flex;
   column-gap: 1.4rem;
   row-gap: 0rem;
   align-items: center;
+  justify-content: center;
   flex-wrap: wrap;
   font-size: 14px;
 
@@ -30,6 +37,12 @@
       font-weight: 700;
       line-height: 1;
     }
+  }
+
+  // Labels are dropped first when there isn't room for every KPI at full size
+  // (see TopPanelComponent, which measures this against .measure-wrapper).
+  &.compact .info .label {
+    display: none;
   }
 
   .no-kpi {
@@ -63,4 +76,15 @@
       cursor: pointer;
     }
   }
+}
+
+// Invisible clone of .info-list, always laid out on one row, used only to
+// measure the width needed to show every KPI with its label.
+.measure-wrapper {
+  height: 0;
+  overflow: hidden;
+}
+
+.info-list.measure {
+  flex-wrap: nowrap;
 }
