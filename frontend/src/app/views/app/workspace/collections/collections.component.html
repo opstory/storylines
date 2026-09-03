@@ -53,7 +53,10 @@
         <div
           rteDropdown
           rteDropdownPosition="left"
+          [rteDropdownAutoOpen]="false"
+          [rteDropdownIsOpen]="openCollectionMenuId === collection._id"
           (menuEvent)="onCollectionMenuEvent($event, collection)"
+          (closedDropdown)="onCollectionMenuClosed()"
           class="collection-menu-btn"
         >
           <rte-icon-button
@@ -62,6 +65,7 @@
             [ariaLabel]="'collections.actions' | translate"
             variant="neutral"
             size="m"
+            (dropdownTriggered)="toggleCollectionMenu(collection)"
           ></rte-icon-button>
           <rte-dropdown-menu [items]="getCollectionMenuItems(collection)" />
         </div>

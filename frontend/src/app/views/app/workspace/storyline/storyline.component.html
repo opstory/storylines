@@ -127,7 +127,10 @@
               <div
                 rteDropdown
                 rteDropdownPosition="left"
+                [rteDropdownAutoOpen]="false"
+                [rteDropdownIsOpen]="openStorylineMenuId === storyline.id"
                 (menuEvent)="onStorylineMenuEvent($event, storyline)"
+                (closedDropdown)="onStorylineMenuClosed()"
               >
                 <rte-icon-button
                   rteDropdownTrigger
@@ -135,6 +138,7 @@
                   [ariaLabel]="'storylinePanel.actions' | translate"
                   variant="neutral"
                   size="m"
+                  (dropdownTriggered)="toggleStorylineMenu(storyline)"
                 ></rte-icon-button>
                 <rte-dropdown-menu [items]="getStorylineMenuItems(storyline)" />
               </div>

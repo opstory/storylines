@@ -109,6 +109,11 @@ export class StorylineComponent implements OnInit, OnDestroy {
   renamingStoryline: Storyline | null = null;
   renamingStorylineExisting: Storyline[] = [];
 
+  // Id of the storyline whose kebab menu is currently open. The dropdown is
+  // driven in controlled mode (rteDropdownAutoOpen="false") so that clicking
+  // the trigger again toggles it closed instead of just reopening it.
+  openStorylineMenuId: string | null = null;
+
   private dialog = inject(MatDialog);
   private snackBar = inject(MatSnackBar);
   private visibilityService = inject(StorylineVisibilityService);
@@ -420,6 +425,14 @@ export class StorylineComponent implements OnInit, OnDestroy {
     else if (itemId.startsWith('close-')) this.closeStoryline(storyline);
     else if (itemId.startsWith('reopen-')) this.reopenStoryline(storyline);
     else if (itemId.startsWith('delete-')) this.deleteStoryline(storyline);
+  }
+
+  toggleStorylineMenu(storyline: Storyline): void {
+    this.openStorylineMenuId = this.openStorylineMenuId === storyline.id ? null : storyline.id;
+  }
+
+  onStorylineMenuClosed(): void {
+    this.openStorylineMenuId = null;
   }
 
   // Kanban columns for the "Copy content" action, in display order. Only todo

@@ -73,6 +73,11 @@ export class CollectionsComponent implements OnInit, OnDestroy {
   // Individually folded collections
   collapsedCollectionIds: Set<string> = new Set();
 
+  // Id of the collection whose kebab menu is currently open. The dropdown is
+  // driven in controlled mode (rteDropdownAutoOpen="false") so that clicking
+  // the trigger again toggles it closed instead of just reopening it.
+  openCollectionMenuId: string | null = null;
+
   // Cache for menu items to prevent infinite change detection
   private menuItemsCache = new Map<string, DropdownItemConfig[]>();
 
@@ -340,6 +345,14 @@ export class CollectionsComponent implements OnInit, OnDestroy {
     else if (itemId.startsWith('edit-filters-')) this.editCollectionFilters(collection);
     else if (itemId.startsWith('select-all-')) this.selectAllInCollection(collection);
     else if (itemId.startsWith('delete-')) this.deleteCollection(collection);
+  }
+
+  toggleCollectionMenu(collection: Collection): void {
+    this.openCollectionMenuId = this.openCollectionMenuId === collection._id ? null : collection._id;
+  }
+
+  onCollectionMenuClosed(): void {
+    this.openCollectionMenuId = null;
   }
 
   isCollectionCollapsed(collectionId: string): boolean {
