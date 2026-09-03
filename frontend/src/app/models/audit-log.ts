@@ -12,6 +12,9 @@ export enum AuditActionType {
   MARKED_OBSOLETE = 'marked_obsolete',
   COMMENT_ADDED = 'comment_added',
   CARD_COPIED = 'card_copied',
+  COLLECTION_CHANGED = 'collection_changed',
+  STORYLINE_ASSIGNED = 'storyline_assigned',
+  STORYLINE_UNASSIGNED = 'storyline_unassigned',
 }
 
 export interface AuditLogResponse {
@@ -96,6 +99,24 @@ export class AuditLog {
           ? `copied from "${workspaceName}" (${organizationName})`
           : `copied to "${workspaceName}" (${organizationName})`;
       }
+
+      case AuditActionType.COLLECTION_CHANGED: {
+        const previousName = this.details['previous_collection_name'];
+        const newName = this.details['new_collection_name'];
+        if (!previousName && newName) {
+          return `moved to the collection "${newName}"`;
+        }
+        if (previousName && !newName) {
+          return `removed from the collection "${previousName}"`;
+        }
+        return `moved from the collection "${previousName}" to "${newName}"`;
+      }
+
+      case AuditActionType.STORYLINE_ASSIGNED:
+        return `assigned to the storyline "${this.details['storyline_name']}"`;
+
+      case AuditActionType.STORYLINE_UNASSIGNED:
+        return `removed from the storyline "${this.details['storyline_name']}"`;
 
       default:
         return 'performed an action';

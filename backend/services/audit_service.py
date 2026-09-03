@@ -242,3 +242,57 @@ class AuditService:
         )
 
         return await AuditService.create_audit_log(organization_id, workspace_id, audit_data)
+
+    @staticmethod
+    async def log_collection_change(
+        organization_id: str,
+        workspace_id: str,
+        card_id: str,
+        user_id: str,
+        previous_collection_id: Optional[str],
+        previous_collection_name: Optional[str],
+        new_collection_id: Optional[str],
+        new_collection_name: Optional[str],
+    ):
+        """Log a card being moved into, out of, or between collections"""
+        details = {
+            "previous_collection_id": previous_collection_id,
+            "previous_collection_name": previous_collection_name,
+            "new_collection_id": new_collection_id,
+            "new_collection_name": new_collection_name,
+        }
+
+        audit_data = AuditLogCreation(
+            action_type=AuditActionType.COLLECTION_CHANGED,
+            card_id=card_id,
+            user_id=user_id,
+            details=details,
+            previous_value={"collection_id": previous_collection_id},
+            new_value={"collection_id": new_collection_id},
+        )
+
+        return await AuditService.create_audit_log(organization_id, workspace_id, audit_data)
+
+    @staticmethod
+    async def log_storyline_assignment(
+        organization_id: str,
+        workspace_id: str,
+        card_id: str,
+        user_id: str,
+        storyline_id: str,
+        storyline_name: str,
+        assigned: bool,
+    ):
+        """Log a card being assigned to or unassigned from a storyline"""
+        action_type = (
+            AuditActionType.STORYLINE_ASSIGNED if assigned else AuditActionType.STORYLINE_UNASSIGNED
+        )
+
+        audit_data = AuditLogCreation(
+            action_type=action_type,
+            card_id=card_id,
+            user_id=user_id,
+            details={"storyline_id": storyline_id, "storyline_name": storyline_name},
+        )
+
+        return await AuditService.create_audit_log(organization_id, workspace_id, audit_data)

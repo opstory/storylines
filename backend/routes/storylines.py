@@ -45,7 +45,7 @@ async def update_storyline(
     validated_org_id = await get_organization_id_for_user(user_info, organization_id)
     await verify_user_workspace_access(user_info, validated_org_id, workspace_id)
     return await StorylineService.update_storyline(
-        storyline_id, storyline_data, workspace_id, validated_org_id
+        storyline_id, storyline_data, workspace_id, validated_org_id, user_info.id
     )
 
 
@@ -62,5 +62,5 @@ async def delete_storyline(
     """Delete a storyline."""
     validated_org_id = await get_organization_id_for_user(user_info, organization_id)
     await verify_user_workspace_access(user_info, validated_org_id, workspace_id)
-    await StorylineService.delete_storyline(storyline_id, workspace_id, validated_org_id)
+    await StorylineService.delete_storyline(storyline_id, workspace_id, validated_org_id, user_info.id)
     return {"message": "Storyline deleted successfully"}

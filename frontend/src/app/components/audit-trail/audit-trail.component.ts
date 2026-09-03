@@ -103,6 +103,12 @@ export class AuditTrailComponent implements OnInit, OnDestroy {
         return 'comment';
       case AuditActionType.CARD_COPIED:
         return 'copy';
+      case AuditActionType.COLLECTION_CHANGED:
+        return 'folder-move';
+      case AuditActionType.STORYLINE_ASSIGNED:
+        return 'route';
+      case AuditActionType.STORYLINE_UNASSIGNED:
+        return 'alt-route';
       default:
         return 'info';
     }
@@ -127,6 +133,11 @@ export class AuditTrailComponent implements OnInit, OnDestroy {
         return 'comment-icon';
       case AuditActionType.CARD_COPIED:
         return 'copy-icon';
+      case AuditActionType.COLLECTION_CHANGED:
+        return 'collection-icon';
+      case AuditActionType.STORYLINE_ASSIGNED:
+      case AuditActionType.STORYLINE_UNASSIGNED:
+        return 'storyline-icon';
       default:
         return '';
     }

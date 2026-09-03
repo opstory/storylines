@@ -383,6 +383,7 @@ async def api_reorder_cards_batch(
             card_id=reorder_item.card_id,
             target_collection_id=reorder_item.collection_id,
             target_position=reorder_item.position,
+            user_id=user_info.id,
         )
         for card in affected_cards:
             print(f"- Card ID: {card.id}, New Position: {card.position}, collection_id: {card.collection_id}")
@@ -435,6 +436,7 @@ async def api_reorder_card(
         card_id=card_id,
         target_collection_id=reorder_data.collection_id,
         target_position=reorder_data.position,
+        user_id=user_info.id,
     )
 
     # Convert to responses

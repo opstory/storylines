@@ -205,8 +205,16 @@ class OrganizationService:
         return collection
 
     @staticmethod
-    async def delete_workspace_collection(organization_id: str, workspace_id: str, collection_id: str):
+    async def delete_workspace_collection(
+        organization_id: str,
+        workspace_id: str,
+        collection_id: str,
+        user_id: Optional[str] = None,
+    ):
         """Delete a collection from a workspace"""
+        # Import here to avoid circular imports
+        from services.audit_service import AuditService
+
         workspace = await OrganizationService.get_workspace_by_id(organization_id, workspace_id)
 
         # Get organization for card response generation
@@ -224,6 +232,7 @@ class OrganizationService:
             )
 
         # Remove the collection
+        deleted_collection_name = workspace.collections[collection_index].name
         workspace.collections.pop(collection_index)
         await workspace.save()
 
@@ -235,6 +244,18 @@ class OrganizationService:
         for card in cards_with_collection:
             card.collection_id = None
             await card.save()
+
+            if user_id:
+                await AuditService.log_collection_change(
+                    organization_id=organization_id,
+                    workspace_id=workspace_id,
+                    card_id=str(card.id),
+                    user_id=user_id,
+                    previous_collection_id=collection_id,
+                    previous_collection_name=deleted_collection_name,
+                    new_collection_id=None,
+                    new_collection_name=None,
+                )
 
             # Send WebSocket update event for each card that was modified
             updated_card_response = card.to_response(organization.name, workspace.name)
@@ -476,19 +497,24 @@ class CardService:
                     detail="Attachment does not belong to this card",
                 )
 
-        # Validate collection_id if being updated
-        if "collection_id" in update_fields and card_data.collection_id is not None:
-            workspace = await OrganizationService.get_workspace_by_id(card.organization_id, card.workspace_id)
-            valid_collection_ids = [c.id for c in workspace.collections]
-            if card_data.collection_id not in valid_collection_ids:
-                raise HTTPException(
-                    status_code=400,
-                    detail=(
-                        f"Collection ID '{card_data.collection_id}' does not "
-                        f"exist in workspace. Available collection IDs: "
-                        f"{valid_collection_ids}"
-                    ),
-                )
+        # Validate collection_id if being updated, fetching the workspace once so it
+        # can also be reused below to resolve collection names for the audit log
+        collection_workspace = None
+        if "collection_id" in update_fields:
+            collection_workspace = await OrganizationService.get_workspace_by_id(
+                card.organization_id, card.workspace_id
+            )
+            if card_data.collection_id is not None:
+                valid_collection_ids = [c.id for c in collection_workspace.collections]
+                if card_data.collection_id not in valid_collection_ids:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=(
+                            f"Collection ID '{card_data.collection_id}' does not "
+                            f"exist in workspace. Available collection IDs: "
+                            f"{valid_collection_ids}"
+                        ),
+                    )
 
         # Apply updates
         if "title" in update_fields and card_data.title is not None:
@@ -576,8 +602,23 @@ class CardService:
                     new_status=new_values["status"],
                 )
 
+            if "collection_id" in changed_fields:
+                collections_by_id = {c.id: c.name for c in collection_workspace.collections}
+                previous_collection_id = original_values.get("collection_id")
+                new_collection_id = new_values.get("collection_id")
+                await AuditService.log_collection_change(
+                    organization_id=card.organization_id,
+                    workspace_id=card.workspace_id,
+                    card_id=card_id,
+                    user_id=user_id,
+                    previous_collection_id=previous_collection_id,
+                    previous_collection_name=collections_by_id.get(previous_collection_id),
+                    new_collection_id=new_collection_id,
+                    new_collection_name=collections_by_id.get(new_collection_id),
+                )
+
             # Log general card edit for other fields
-            excluded_fields = ["reminder_date", "reminder_acknowledged", "status"]
+            excluded_fields = ["reminder_date", "reminder_acknowledged", "status", "collection_id"]
             other_fields = [f for f in changed_fields if f not in excluded_fields]
             if other_fields:
                 await AuditService.log_card_edit(
@@ -734,6 +775,7 @@ class CardService:
         card_id: str,
         target_collection_id: Optional[str],
         target_position: Optional[int],
+        user_id: Optional[str] = None,
     ) -> List[Card]:
         """
         Reorder a card within collections and return all affected cards.
@@ -753,7 +795,7 @@ class CardService:
         # Case 1: Moving to null collection (removing from collection)
         if target_collection_id is None:
             affected_cards = await CardService._handle_remove_from_collection(
-                workspace_id, card, card.collection_id
+                workspace_id, card, card.collection_id, user_id
             )
 
         # Case 2: Moving within same collection
@@ -770,13 +812,46 @@ class CardService:
                 original_collection_id=card.collection_id,
                 target_collection_id=target_collection_id,
                 target_position=target_position,
+                user_id=user_id,
             )
 
         return affected_cards
 
     @staticmethod
+    async def _log_collection_change(
+        card: Card,
+        workspace_id: str,
+        user_id: Optional[str],
+        previous_collection_id: Optional[str],
+        new_collection_id: Optional[str],
+    ) -> None:
+        """Resolve collection names and record a COLLECTION_CHANGED audit entry"""
+        if not user_id:
+            return
+
+        # Import here to avoid circular imports
+        from services.audit_service import AuditService
+
+        workspace = await OrganizationService.get_workspace_by_id(card.organization_id, workspace_id)
+        collections_by_id = {c.id: c.name for c in workspace.collections}
+
+        await AuditService.log_collection_change(
+            organization_id=card.organization_id,
+            workspace_id=workspace_id,
+            card_id=str(card.id),
+            user_id=user_id,
+            previous_collection_id=previous_collection_id,
+            previous_collection_name=collections_by_id.get(previous_collection_id),
+            new_collection_id=new_collection_id,
+            new_collection_name=collections_by_id.get(new_collection_id),
+        )
+
+    @staticmethod
     async def _handle_remove_from_collection(
-        workspace_id: str, card: Card, original_collection_id: Optional[str]
+        workspace_id: str,
+        card: Card,
+        original_collection_id: Optional[str],
+        user_id: Optional[str] = None,
     ) -> List[Card]:
         """Remove card from collection and reposition remaining cards"""
         affected_cards = []
@@ -796,6 +871,7 @@ class CardService:
         card.is_unread = False
         await card.save()
         affected_cards.append(card)
+        await CardService._log_collection_change(card, workspace_id, user_id, original_collection_id, None)
 
         # Reposition remaining cards
         for idx, c in enumerate(cards_to_reposition):
@@ -851,6 +927,7 @@ class CardService:
         original_collection_id: Optional[str],
         target_collection_id: str,
         target_position: Optional[int],
+        user_id: Optional[str] = None,
     ) -> List[Card]:
         """Move card to different collection and reposition in both"""
         affected_cards = []
@@ -877,6 +954,9 @@ class CardService:
         card.is_unread = False
         await card.save()
         affected_cards.append(card)
+        await CardService._log_collection_change(
+            card, workspace_id, user_id, original_collection_id, target_collection_id
+        )
 
         # Get cards in target collection
         target_cards = await Card.find(
@@ -1259,14 +1339,20 @@ class StorylineService:
         storyline_data: StorylineUpdate,
         workspace_id: str,
         organization_id: str,
+        user_id: Optional[str] = None,
     ) -> StorylineResponse:
         """Update a storyline"""
+        # Import here to avoid circular imports
+        from services.audit_service import AuditService
+
         # Verify workspace exists
         await OrganizationService.get_workspace_by_id(organization_id, workspace_id)
 
         storyline = await Storyline.get(storyline_id)
         if not storyline or storyline.workspace_id != workspace_id:
             raise HTTPException(status_code=404, detail="Storyline not found")
+
+        previous_card_ids = list(storyline.card_ids)
 
         # Reopening a closed storyline still has to respect the max number of
         # concurrently open storylines (closed storylines themselves don't count)
@@ -1338,6 +1424,31 @@ class StorylineService:
             organization = await OrganizationService.get_organization_by_id(organization_id)
             workspace = await OrganizationService.get_workspace_by_id(organization_id, workspace_id)
 
+            if user_id:
+                added_card_ids = [cid for cid in storyline_data.card_ids if cid not in previous_card_ids]
+                removed_card_ids = [cid for cid in previous_card_ids if cid not in storyline_data.card_ids]
+
+                for cid in added_card_ids:
+                    await AuditService.log_storyline_assignment(
+                        organization_id=organization_id,
+                        workspace_id=workspace_id,
+                        card_id=cid,
+                        user_id=user_id,
+                        storyline_id=storyline_id,
+                        storyline_name=storyline.name,
+                        assigned=True,
+                    )
+                for cid in removed_card_ids:
+                    await AuditService.log_storyline_assignment(
+                        organization_id=organization_id,
+                        workspace_id=workspace_id,
+                        card_id=cid,
+                        user_id=user_id,
+                        storyline_id=storyline_id,
+                        storyline_name=storyline.name,
+                        assigned=False,
+                    )
+
             for card_id in storyline_data.card_ids:
                 card = await CardService.get_card_by_id(card_id)
                 if card and card.is_unread:
@@ -1369,14 +1480,34 @@ class StorylineService:
         return storyline_response
 
     @staticmethod
-    async def delete_storyline(storyline_id: str, workspace_id: str, organization_id: str) -> bool:
+    async def delete_storyline(
+        storyline_id: str,
+        workspace_id: str,
+        organization_id: str,
+        user_id: Optional[str] = None,
+    ) -> bool:
         """Delete a storyline"""
+        # Import here to avoid circular imports
+        from services.audit_service import AuditService
+
         # Verify workspace exists
         await OrganizationService.get_workspace_by_id(organization_id, workspace_id)
 
         storyline = await Storyline.get(storyline_id)
         if not storyline or storyline.workspace_id != workspace_id:
             raise HTTPException(status_code=404, detail="Storyline not found")
+
+        if user_id:
+            for card_id in storyline.card_ids:
+                await AuditService.log_storyline_assignment(
+                    organization_id=organization_id,
+                    workspace_id=workspace_id,
+                    card_id=card_id,
+                    user_id=user_id,
+                    storyline_id=storyline_id,
+                    storyline_name=storyline.name,
+                    assigned=False,
+                )
 
         await storyline.delete()
         await websocket_manager.send_delete_storyline_event(workspace_id, storyline_id, organization_id)

@@ -168,7 +168,9 @@ async def api_delete_workspace_collection(
     Delete a collection from a workspace.
     """
     await verify_user_workspace_access(user_info, organization_id, workspace_id)
-    await OrganizationService.delete_workspace_collection(organization_id, workspace_id, collection_id)
+    await OrganizationService.delete_workspace_collection(
+        organization_id, workspace_id, collection_id, user_info.id
+    )
 
     # Send WebSocket notification for collection deletion
     await websocket_manager.send_delete_collection_event(workspace_id, collection_id, organization_id)
