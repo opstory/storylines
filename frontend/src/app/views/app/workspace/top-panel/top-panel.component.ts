@@ -1,4 +1,12 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  AfterViewInit,
+  OnDestroy,
+  ViewChild,
+  ElementRef,
+  NgZone,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
@@ -33,16 +41,23 @@ import {
   templateUrl: './top-panel.component.html',
   styleUrl: './top-panel.component.scss',
 })
-export class TopPanelComponent implements OnInit, OnDestroy {
+export class TopPanelComponent implements OnInit, AfterViewInit, OnDestroy {
   kpiValues: KpiValue[] = [];
+  isCompact = false;
+
+  @ViewChild('infoList') private infoListRef?: ElementRef<HTMLElement>;
+  @ViewChild('measureList') private measureListRef?: ElementRef<HTMLElement>;
+
   private destroy$ = new Subject<void>();
+  private resizeObserver?: ResizeObserver;
 
   constructor(
     private kpiService: KpiService,
     private cardsService: CardsService,
     private storylineService: StorylineService,
     private collectionService: CollectionService,
-    private dialog: MatDialog
+    private dialog: MatDialog,
+    private ngZone: NgZone
   ) {}
 
   ngOnInit(): void {
@@ -101,12 +116,36 @@ export class TopPanelComponent implements OnInit, OnDestroy {
       )
       .subscribe(values => {
         this.kpiValues = values;
+        // Defer until the *ngFor in .measure-wrapper has re-rendered with the new list.
+        setTimeout(() => this.updateCompactState());
       });
+  }
+
+  ngAfterViewInit(): void {
+    this.resizeObserver = new ResizeObserver(() => this.updateCompactState());
+    this.ngZone.runOutsideAngular(() => {
+      if (this.infoListRef) this.resizeObserver!.observe(this.infoListRef.nativeElement);
+      if (this.measureListRef) this.resizeObserver!.observe(this.measureListRef.nativeElement);
+    });
   }
 
   ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();
+    this.resizeObserver?.disconnect();
+  }
+
+  // Hides KPI labels once the panel no longer has room to show every KPI at
+  // full size. .measure-wrapper holds an invisible, always-single-row clone
+  // of .info-list so we know how much width the full (labelled) layout
+  // needs, independently of whether labels are currently hidden.
+  private updateCompactState(): void {
+    const availableWidth = this.infoListRef?.nativeElement.clientWidth ?? 0;
+    const requiredWidth = this.measureListRef?.nativeElement.scrollWidth ?? 0;
+    const isCompact = requiredWidth > availableWidth;
+    if (isCompact !== this.isCompact) {
+      this.ngZone.run(() => (this.isCompact = isCompact));
+    }
   }
 
   openKpiConfig(): void {

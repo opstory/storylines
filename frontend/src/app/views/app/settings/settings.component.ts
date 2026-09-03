@@ -1,10 +1,5 @@
-import { OnDestroy, OnInit, Component, inject, signal } from '@angular/core';
-import {
-  ApiService,
-  ApiKey,
-  ApiKeyCreation,
-  ApiKeyLevel,
-} from '../../../services/api.service';
+import { OnDestroy, OnInit, Component, inject } from '@angular/core';
+import { ApiService, ApiKey, ApiKeyCreation, ApiKeyLevel } from '../../../services/api.service';
 import { OrganizationStoreService } from '../../../services/organization-store.service';
 import { AuthService } from '../../../services/auth.service';
 import { NotificationService } from '../../../services/notification.service';
@@ -144,11 +139,11 @@ export class SettingsComponent implements OnInit, OnDestroy {
       this.updateSections();
     });
 
-    // Check for section query parameter
+    // Keep the selected section in sync with the `section` query parameter,
+    // so refreshing/sharing a link and using the browser back/forward
+    // buttons all land on the right panel.
     this.activatedRoute.queryParams.subscribe(params => {
-      if (params['section']) {
-        this.selectedSection = params['section'];
-      }
+      this.selectedSection = params['section'] || 'profile';
     });
 
     this.loadApiKeys();
@@ -184,6 +179,14 @@ export class SettingsComponent implements OnInit, OnDestroy {
       return `${key.organization_name} / ${key.workspace_name}`;
     }
     return key.organization_name || '';
+  }
+
+  selectSection(sectionId: string): void {
+    this.router.navigate([], {
+      relativeTo: this.activatedRoute,
+      queryParams: { section: sectionId },
+      queryParamsHandling: 'merge',
+    });
   }
 
   private updateSections(): void {
@@ -434,7 +437,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
 export class NewApiKeyDialog {
   readonly dialogRef = inject(MatDialogRef<NewApiKeyDialog>);
   readonly data = inject<{ title: string }>(MAT_DIALOG_DATA);
-  readonly title = signal(this.data.title);
+  title: string = "";
 
   level: ApiKeyLevel | null = null;
   organizationId: string | null = null;
@@ -481,7 +484,7 @@ export class NewApiKeyDialog {
 
   buildResult(): ApiKeyCreation {
     return {
-      title: this.title().trim(),
+      title: this.title.trim(),
       level: this.level as ApiKeyLevel,
       organization_id: this.level === 'user' ? null : this.organizationId,
       workspace_id: this.level === 'workspace' ? this.workspaceId : null,
@@ -489,9 +492,10 @@ export class NewApiKeyDialog {
   }
 
   isKeyValid(): boolean {
-    if (this.title().trim().length === 0 || this.level === null) return false;
+    if (this.title.trim().length === 0 || this.level === null) return false;
     if (this.level === 'organization') return this.organizationId !== null;
-    if (this.level === 'workspace') return this.organizationId !== null && this.workspaceId !== null;
+    if (this.level === 'workspace')
+      return this.organizationId !== null && this.workspaceId !== null;
     return true;
   }
 }

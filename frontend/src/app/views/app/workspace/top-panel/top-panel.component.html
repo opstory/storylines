@@ -1,4 +1,4 @@
-<div class="info-list">
+<div class="info-list" [class.compact]="isCompact" #infoList>
   <ng-container *ngIf="kpiValues.length > 0; else noKpi">
     <div
       class="info"
@@ -16,4 +16,14 @@
       <span>{{ 'kpiConfig.title' | translate }}</span>
     </div>
   </ng-template>
+</div>
+
+<div class="measure-wrapper">
+  <div class="info-list measure" #measureList aria-hidden="true">
+    <div class="info" *ngFor="let kpi of kpiValues">
+      <mat-icon class="kpi-icon">{{ kpi.config.icon }}</mat-icon>
+      <div class="label">{{ kpi.config.label }}</div>
+      <app-counter [count]="kpi.count" [hideZeroCount]="false" />
+    </div>
+  </div>
 </div>

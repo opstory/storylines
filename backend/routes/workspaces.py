@@ -123,9 +123,14 @@ async def api_create_workspace_collection(
     Create a new collection in a workspace.
     """
     await verify_user_workspace_access(user_info, organization_id, workspace_id)
-    return await OrganizationService.create_workspace_collection(
+    new_collection = await OrganizationService.create_workspace_collection(
         organization_id, workspace_id, collection_data
     )
+
+    # Send WebSocket notification for collection creation
+    await websocket_manager.send_new_collection_event(workspace_id, new_collection, organization_id)
+
+    return new_collection
 
 
 @router.patch(

@@ -1,3 +1,55 @@
 :host {
   padding: 0px 2px 2px 8px;
 }
+
+.counter-badge {
+  position: relative;
+  z-index: 1;
+}
+
+// rte-badge hides itself for count 0 (@design-system-rte/angular), so this
+// mirrors its size-m/type-brand|neutral styling to render "0" ourselves.
+.counter-badge-zero {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 2px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-feature-settings: 'liga' off, 'clig' off;
+  font-family: Arial;
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0px;
+  box-shadow:
+    0 2px 4px 0 var(--elevation-shadow-key-brand),
+    0 0 2px 0 var(--elevation-shadow-ambient-brand);
+  background:
+    linear-gradient(
+      0deg,
+      var(--elevation-surface-shadow-2) 0%,
+      var(--elevation-surface-shadow-2) 100%
+    ),
+    var(--background-brand-default);
+  color: var(--content-primary-inverse);
+
+  &.neutral {
+    box-shadow:
+      0 2px 4px 0 var(--elevation-shadow-key),
+      0 0 2px 0 var(--elevation-shadow-ambient);
+    background:
+      linear-gradient(
+        0deg,
+        var(--elevation-surface-shadow-2) 0%,
+        var(--elevation-surface-shadow-2) 100%
+      ),
+      var(--background-neutral-regular-default);
+    color: var(--content-secondary);
+  }
+}

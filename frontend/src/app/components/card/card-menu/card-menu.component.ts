@@ -207,11 +207,6 @@ export interface CardMenuAction {
         <mat-icon *ngIf="card.status !== 'done'" class="invisible-icon"></mat-icon>
         <span>{{ 'cards.menu.statusDone' | translate }}</span>
       </button>
-      <button mat-menu-item (click)="actions.setStatus!('expired')">
-        <mat-icon *ngIf="card.status === 'expired'">check</mat-icon>
-        <mat-icon *ngIf="card.status !== 'expired'" class="invisible-icon"></mat-icon>
-        <span>{{ 'cards.menu.statusExpired' | translate }}</span>
-      </button>
     </mat-menu>
   `,
   styles: [

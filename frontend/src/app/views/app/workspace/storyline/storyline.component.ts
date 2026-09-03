@@ -454,11 +454,6 @@ export class StorylineComponent implements OnInit, OnDestroy {
       matches: card => card.type === 'todo' && card.status === 'done',
     },
     {
-      id: 'expired',
-      labelKey: 'cards.menu.statusExpired',
-      matches: card => card.type === 'todo' && card.status === 'expired',
-    },
-    {
       id: 'info',
       labelKey: 'cards.menu.typeInfo',
       matches: card => card.type === 'info',

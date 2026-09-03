@@ -23,7 +23,6 @@ import { CARD_STATUS_ICONS } from '../../../models/filter-options';
       [class.expired]="status === 'expired'"
       [attr.aria-label]="statusLabelKey | translate"
       [attr.aria-pressed]="status === 'done'"
-      [matTooltip]="tooltipKey | translate"
       (click)="onToggle($event)"
     >
       <rte-icon [name]="icon" [size]="20" appearance="filled"></rte-icon>
@@ -76,15 +75,9 @@ export class TodoStatusToggleComponent {
     switch (this.status) {
       case 'done':
         return 'cards.menu.statusDone';
-      case 'expired':
-        return 'cards.menu.statusExpired';
       default:
         return 'cards.menu.statusOngoing';
     }
-  }
-
-  get tooltipKey(): string {
-    return this.status === 'done' ? 'cards.markAsOngoing' : 'cards.markAsDone';
   }
 
   onToggle(event: MouseEvent): void {

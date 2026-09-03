@@ -103,6 +103,16 @@ class WebSocketManager:
         }
         await self.broadcast_to_organization(organization_id, message)
 
+    async def send_new_collection_event(self, workspace_id: str, collection, organization_id: str):
+        message = {
+            "type": "collectionAdded",
+            "data": {
+                "workspace_id": workspace_id,
+                "collection": collection.model_dump(by_alias=True),
+            },
+        }
+        await self.broadcast_to_organization(organization_id, message)
+
     async def send_delete_collection_event(self, workspace_id: str, collection_id: str, organization_id: str):
         message = {
             "type": "collectionDeleted",

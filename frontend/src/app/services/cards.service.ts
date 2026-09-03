@@ -176,6 +176,7 @@ export class CardsService implements OnDestroy {
 
     // Set workspace info in sidenav service
     this.sidenavService.setWorkspaceName(workspace.name);
+    this.collectionService.setWorkspaceId(workspace._id);
     this.collectionService.setCollections(workspace.collections || []);
 
     // Load pre-fetched data
