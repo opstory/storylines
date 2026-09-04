@@ -4,7 +4,7 @@
   "scripts": {
     "env": "node scripts/generate-env.mjs",
     "ng": "ng",
-    "serve": "npm run env && ng serve --configuration development --port 4202",
+    "serve": "npm run env && ng serve --configuration development --port 4200",
     "build": "npm run build:production",
     "build:production": "npm run env && ng build --configuration production",
     "build:okd-dev": "npm run env && ng build --configuration okd-dev",
