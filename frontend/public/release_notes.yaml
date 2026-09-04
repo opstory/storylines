@@ -1,3 +1,19 @@
+1.41.0:
+  date: '2026-09-04'
+  features:
+    - title: "Retrait des cartes d'une collection par glisser-déposer"
+      description: "Les cartes peuvent désormais être retirées d'une collection en les glissant vers le backlog."
+  improvements:
+    - title: "Amélioration de l'édition des rappels"
+      description: 'Un rappel existant peut désormais être modifié directement, sans avoir à le supprimer pour en recréer un. Le détail des cartes affiche maintenant le rappel et permet de le modifier.'
+    - title: 'Synchronisation temps réel des collections'
+      description: "Les créations, modifications et suppressions de collections sont désormais propagées en temps réel aux autres utilisateurs de l'espace de travail."
+    - title: "Les indicateurs (KPI) s'adaptent désormais à la taille de l'écran"
+    - title: 'Les changements de collection et de storylines sont désormais tracés'
+  bugFixes:
+    - title: "Les raccourcis clavier ne s'appliquent plus par erreur en arrière-plan lorsqu'une fenêtre est ouverte."
+    - title: 'Les indicateurs affichent correctement la valeur zéro'
+    - title: "Le menu des storylines et collections peut se fermer en recliquant sur le bouton d'ouverture"
 1.40.0:
   date: '2026-08-28'
   features:
