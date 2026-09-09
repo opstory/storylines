@@ -97,6 +97,7 @@ export class NewCardDialogComponent implements AfterViewInit, OnDestroy {
 
   readonly selectedTabId = signal<'create' | 'paste'>('create');
   readonly title = signal('');
+  readonly description = signal('');
   readonly tags = signal<string[]>([]);
   readonly type = signal<CardType>('info');
 
@@ -133,6 +134,7 @@ export class NewCardDialogComponent implements AfterViewInit, OnDestroy {
 
   ngAfterViewInit(): void {
     this.title.set(this.data.title ?? '');
+    this.description.set(this.data.description ?? '');
     this.tags.set(this.data.tags || []);
     this.type.set(this.data.type || 'info');
     if (this.data.deadline) {
@@ -168,8 +170,12 @@ export class NewCardDialogComponent implements AfterViewInit, OnDestroy {
     this.selectedTabId.set(tabId as 'create' | 'paste');
   }
 
-  onContentInput(event: Event): void {
+  onTitleInput(event: Event): void {
     this.title.set((event.target as HTMLTextAreaElement).value);
+  }
+
+  onDescriptionInput(event: Event): void {
+    this.description.set((event.target as HTMLTextAreaElement).value);
   }
 
   onPasteInput(event: Event): void {
@@ -283,6 +289,7 @@ export class NewCardDialogComponent implements AfterViewInit, OnDestroy {
   getCardCreationData(): CardCreationWithAttachments {
     return {
       title: this.title(),
+      description: this.description().trim() || undefined,
       tags: this.getFinalTags(),
       type: this.type(),
       deadline: this.isTodo() && this.echeance() === 'precise' ? this.deadline() : null,

@@ -108,7 +108,11 @@ export class GlobalSearchPanelComponent implements OnInit, AfterViewInit, OnDest
       return;
     }
     this.results = this.allCards
-      .filter(card => card.title.toLowerCase().includes(term))
+      .filter(
+        card =>
+          card.title.toLowerCase().includes(term) ||
+          !!card.description?.toLowerCase().includes(term)
+      )
       .slice(0, MAX_RESULTS);
   }
 

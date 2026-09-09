@@ -18,6 +18,7 @@ CardType = Literal["info", "todo"]
 
 class CardBase(BaseModel):
     title: str
+    description: Optional[str] = None
     type: CardType = "info"
     collection_id: Optional[str] = None
     tags: List[str] = Field(default_factory=list)
@@ -41,6 +42,7 @@ class CardBase(BaseModel):
 
 class CardCreation(BaseModel):  # Used for creating new cards
     title: str
+    description: Optional[str] = None
     type: Optional[CardType] = None
     collection_id: Optional[str] = None
     tags: Optional[List[str]] = None
@@ -53,6 +55,7 @@ class CardCreation(BaseModel):  # Used for creating new cards
 
 class CardUpdate(BaseModel):  # Used for partial updates
     title: Optional[str] = None
+    description: Optional[str] = None
     type: Optional[CardType] = None
     collection_id: Optional[str] = None
     tags: Optional[List[str]] = None
@@ -118,6 +121,7 @@ class Card(Document, CardBase):  # Document for MongoDB
         return CardResponse(
             _id=str(self.id),
             title=self.title,
+            description=self.description,
             type=self.type,
             collection_id=self.collection_id,
             tags=self.tags,
@@ -146,6 +150,7 @@ class Card(Document, CardBase):  # Document for MongoDB
 class CardResponse(BaseModel):  # Used for API responses
     id: str = Field(alias="_id")
     title: str
+    description: Optional[str] = None
     type: CardType = "info"
     timestamp: str
     organization_id: str

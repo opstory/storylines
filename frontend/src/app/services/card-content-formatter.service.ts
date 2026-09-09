@@ -51,8 +51,15 @@ export class CardContentFormatterService {
     let storylinesHtml = '';
     if (storylineNames.length > 0) storylinesHtml = `{${storylineNames.join(', ')}} `;
 
+    // Description follows the title on its own line. Note that pasting such text
+    // back in creates one card per line: the parser makes no title/description
+    // distinction, so a copied description comes back merged into card titles.
+    const descriptionHtml = card.description?.trim()
+      ? `<br>${card.description.trim().replaceAll('\n', '<br>')}`
+      : '';
+
     // Format content
-    return `[${formatted}] ${tagsHtml}${collectionHtml}${storylinesHtml}<strong>${card.title}</strong> `;
+    return `[${formatted}] ${tagsHtml}${collectionHtml}${storylinesHtml}<strong>${card.title}</strong> ${descriptionHtml}`;
   }
 
   // Format multiple cards' content, combining them with line breaks

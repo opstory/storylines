@@ -20,7 +20,7 @@ export const CARD_SOURCE_OPTIONS: { value: CardSourceType; labelKey: string }[] 
 
 export const CARD_SORT_OPTIONS: { value: BacklogSortBy; labelKey: string }[] = [
   { value: 'timestamp', labelKey: 'backlogFilter.date' },
-  { value: 'title', labelKey: 'backlogFilter.content' },
+  { value: 'title', labelKey: 'backlogFilter.cardTitle' },
   { value: 'deadline', labelKey: 'backlogFilter.deadline' },
 ];
 
