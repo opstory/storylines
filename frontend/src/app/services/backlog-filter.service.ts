@@ -39,12 +39,13 @@ export class BacklogFilterService {
   filterCards(cards: Card[], filter: BacklogFilter): Card[] {
     let filteredCards = [...cards];
 
-    // Filter by search text (title, workspace, organization)
+    // Filter by search text (title and description)
     if (filter.searchText.trim()) {
       const searchTerm = filter.searchText.toLowerCase().trim();
       filteredCards = filteredCards.filter(card => {
         const matchesTitle = card.title.toLowerCase().includes(searchTerm);
-        return matchesTitle;
+        const matchesDescription = !!card.description?.toLowerCase().includes(searchTerm);
+        return matchesTitle || matchesDescription;
       });
     }
 

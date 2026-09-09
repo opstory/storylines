@@ -414,6 +414,13 @@ class CardService:
                 new_values["title"] = card_data.title
                 changed_fields.append("title")
 
+        # No `is not None` guard: sending an explicit null clears the description
+        if "description" in update_fields:
+            if (card.description or None) != (card_data.description or None):
+                original_values["description"] = card.description
+                new_values["description"] = card_data.description
+                changed_fields.append("description")
+
         if "collection_id" in update_fields:
             if card.collection_id != card_data.collection_id:
                 original_values["collection_id"] = card.collection_id
@@ -519,6 +526,8 @@ class CardService:
         # Apply updates
         if "title" in update_fields and card_data.title is not None:
             card.title = card_data.title
+        if "description" in update_fields:
+            card.description = card_data.description
         if "collection_id" in update_fields:
             card.collection_id = card_data.collection_id
             # When collection changes, position needs to be recalculated
@@ -673,6 +682,7 @@ class CardService:
         # Create the card
         card = Card(
             title=card_data.title,
+            description=card_data.description,
             type=card_type,
             tags=tags,
             timestamp=timestamp,
@@ -997,6 +1007,7 @@ class CardService:
 
         new_card = Card(
             title=card.title,
+            description=card.description,
             type=card.type,
             collection_id=None,
             tags=list(card.tags),

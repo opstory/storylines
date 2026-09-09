@@ -88,6 +88,13 @@
     .full-width {
       width: 100%;
     }
+
+    .field-label {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 12px;
+      color: var(--content-secondary);
+    }
   }
 
   .save-controls {
@@ -159,6 +166,20 @@
     color: var(--content-primary);
     word-break: break-word;
     line-height: 1.5;
+
+    .title {
+      padding-top: 12px;
+      font-weight: bold;
+      font-size: 1.4rem;
+
+    }
+
+    // Set apart from the title it follows, without competing with it
+    .description-preview {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-tertiary);
+    }
   }
 
   .ner-content {

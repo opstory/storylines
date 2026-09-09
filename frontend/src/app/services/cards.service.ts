@@ -232,7 +232,7 @@ export class CardsService implements OnDestroy {
     }
   }
 
-  // Create a card (title and/or attachments) coming out of the new-card dialog,
+  // Create a card (title, description and/or attachments) coming out of the new-card dialog,
   // then upload any pending attachments to it once it exists
   public addCardWithAttachments(
     cardData: CardCreationWithAttachments,
@@ -242,6 +242,7 @@ export class CardsService implements OnDestroy {
 
     const basicCard: CardCreation = {
       title: cardData.title,
+      description: cardData.description,
       tags: cardData.tags,
       type: cardData.type,
       deadline: cardData.deadline,

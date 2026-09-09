@@ -37,7 +37,7 @@
 
   <!-- Priority, notification, ongoing -->
   <div class="priority-controls">
-    <rte-icon
+    <!-- <rte-icon
       *ngIf="card.hasActiveReminder()"
       name="notification"
       class="reminder icon"
@@ -64,7 +64,7 @@
       class="expired icon"
       [matTooltip]="'cards.detail.expired' | translate"
       [size]="24"
-    ></rte-icon>
+    ></rte-icon> -->
   </div>
 
   <!-- Tabs -->
@@ -75,22 +75,41 @@
     [compactSpacing]="true"
   ></rte-tab>
 
-  <!-- Title -->
+  <!-- Title & description edition -->
   <div class="edit-title" *ngIf="selectedTabId === 'title'">
+    <label class="field-label">{{ 'cards.detail.titleLabel' | translate }}</label>
     <mat-form-field appearance="outline" class="full-width">
       <textarea
         matInput
         [(ngModel)]="editedTitle"
         (ngModelChange)="onTitleInput()"
-        (keydown)="onTitleKeydown($event)"
+        (keydown)="onEditKeydown($event)"
         autofocus
-        rows="10"
+        rows="1"
         [placeholder]="'cards.detail.placeholder' | translate"
       ></textarea>
     </mat-form-field>
+
+    <label class="field-label">{{ 'cards.detail.descriptionLabel' | translate }}</label>
+    <mat-form-field appearance="outline" class="full-width">
+      <textarea
+        matInput
+        [(ngModel)]="editedDescription"
+        (ngModelChange)="onDescriptionInput()"
+        (keydown)="onEditKeydown($event)"
+        rows="8"
+        [placeholder]="'cards.detail.descriptionPlaceholder' | translate"
+      ></textarea>
+    </mat-form-field>
+
     <!-- Save button and success message -->
-    <div class="save-controls" *ngIf="titleChanged || showSaveSuccess">
-      <button *ngIf="titleChanged" rteButton rteButtonVariant="secondary" (click)="saveChanges()">
+    <div class="save-controls" *ngIf="hasUnsavedChanges() || showSaveSuccess">
+      <button
+        *ngIf="hasUnsavedChanges()"
+        rteButton
+        rteButtonVariant="secondary"
+        (click)="saveChanges()"
+      >
         <!-- <rte-loader *ngIf="isSubmittingComment" size="small"></rte-loader> -->
         <!-- *ngIf="!isSubmittingComment" -->
         <rte-icon
@@ -101,7 +120,12 @@
         <span>{{ 'cards.detail.save' | translate }}</span>
       </button>
 
-      <button *ngIf="titleChanged" rteButton rteButtonVariant="text" (click)="cancelChanges()">
+      <button
+        *ngIf="hasUnsavedChanges()"
+        rteButton
+        rteButtonVariant="text"
+        (click)="cancelChanges()"
+      >
         <rte-icon
           name="undo"
           appearance="filled"
@@ -125,8 +149,17 @@
     </div>
   </div>
 
-  <!-- Markdown preview -->
-  <div class="markdown-preview" *ngIf="selectedTabId === 'preview'" [innerHTML]="renderedTitle"></div>
+  <!-- Title & Markdown preview of the description -->
+  <div class="markdown-preview" *ngIf="selectedTabId === 'preview'">
+    <div class="title">
+      {{ card.title }}
+    </div>
+    <div
+      class="description-preview"
+      *ngIf="renderedDescription"
+      [innerHTML]="renderedDescription"
+    ></div>
+  </div>
 
   <!-- Featured attachment full-size preview -->
   <div

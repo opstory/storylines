@@ -33,14 +33,25 @@
 
         <rte-textarea
           #contentTextarea
-          [label]="'newCardDialog.contentLabel' | translate"
+          [label]="'newCardDialog.titleLabel' | translate"
           [value]="title()"
           [maxLength]="200"
           [showCounter]="true"
           [required]="false"
+          [rows]="1"
+          [width]="'100%'"
+          (change)="onTitleInput($event)"
+        ></rte-textarea>
+
+        <rte-textarea
+          [label]="'newCardDialog.descriptionLabel' | translate"
+          [value]="description()"
+          [maxLength]="2000"
+          [showCounter]="true"
+          [required]="false"
           [rows]="4"
           [width]="'100%'"
-          (change)="onContentInput($event)"
+          (change)="onDescriptionInput($event)"
         ></rte-textarea>
 
         <!-- Planification (todo cards only) -->

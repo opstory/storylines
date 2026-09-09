@@ -13,6 +13,7 @@ export interface CardSource {
 
 export interface CardCreationWithAttachments {
   title: string;
+  description?: string;
   tags: string[];
   type?: CardType;
   deadline?: Date | null;
@@ -22,6 +23,7 @@ export interface CardCreationWithAttachments {
 
 export class CardCreation {
   title: string;
+  description?: string | null;
   tags?: string[];
   timestamp?: Date;
   status?: CardStatus;
@@ -36,9 +38,11 @@ export class CardCreation {
     status?: CardStatus,
     type?: CardType,
     deadline?: Date | null,
-    reminder_date?: Date | null
+    reminder_date?: Date | null,
+    description?: string | null
   ) {
     this.title = title;
+    this.description = description;
     this.tags = tags;
     this.timestamp = timestamp;
     this.status = status;
@@ -50,6 +54,7 @@ export class CardCreation {
 
 export class Card extends CardCreation {
   _id: string;
+  override description: string | null = null;
   override timestamp: Date;
   workspace_id: string;
   organization_id: string;
@@ -94,6 +99,7 @@ export class Card extends CardCreation {
     this.organization_id = cardData.organization_id;
     this.timestamp = new Date(cardData.timestamp);
 
+    this.description = cardData.description || null;
     this.user_id = cardData.user_id || null;
     this.workspace_name = cardData.workspace_name || null;
     this.organization_name = cardData.organization_name || null;

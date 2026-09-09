@@ -31,6 +31,7 @@ import { SidenavService } from '../../../services/sidenav.service';
 import { ChangingService } from '../../../services/changing.service';
 import { NotificationService } from '../../../services/notification.service';
 import { KeyboardShortcutService } from '../../../services/keyboard-shortcut.service';
+import { KpiService } from '../../../services/kpi.service';
 import { DragStateService } from '../../../services/drag-state.service';
 import { Observable, Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
@@ -96,6 +97,7 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     private changingService: ChangingService,
     private notificationService: NotificationService,
     private keyboardShortcutService: KeyboardShortcutService,
+    private kpiService: KpiService,
     private dragStateService: DragStateService,
     private cardParserService: CardParserService,
     private websocketService: WebsocketService,
@@ -170,6 +172,7 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
         this.loadWorkspace(workspaceId);
         this.changingService.setWorkspaceId(workspaceId);
         this.notificationService.setWorkspaceId(workspaceId);
+        this.kpiService.setWorkspaceId(workspaceId);
       }
 
       // Get the card id from the route if available
@@ -229,6 +232,9 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     // Clear notifications workspace when leaving
     this.notificationService.setWorkspaceId(null);
     this.notificationService.dismissAllNotifications();
+
+    // Clear KPI workspace when leaving
+    this.kpiService.setWorkspaceId(null);
 
     // Close any open dialogs
     this.cardDetailDialogService.closeCardDetailDialog();

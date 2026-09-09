@@ -113,9 +113,11 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
   isDeleting = false;
   isConfirmDialogOpen = false;
 
-  // Title editing properties
+  // Title & description editing properties
   editedTitle = '';
   titleChanged = false;
+  editedDescription = '';
+  descriptionChanged = false;
   showSaveSuccess = false;
   editedTags: string[] = [];
   editedCollection: string | null = null;
@@ -179,6 +181,7 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
 
   // Markdown rendering
   renderedTitle: SafeHtml | null = null;
+  renderedDescription: SafeHtml | null = null;
   private md = new MarkdownIt().use(markdownItTaskLists);
   private destroy$ = new Subject<void>();
 
@@ -187,6 +190,7 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     this.cardsService = this.dialogData.cardsService;
     this.storylineService = this.dialogData.storylineService;
     this.editedTitle = this.card.title;
+    this.editedDescription = this.card.description ?? '';
     this.editedTags = [...this.card.tags];
     this.editedCollection = this.card.collection_id;
 
@@ -210,8 +214,9 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     // Update URL to card detail
     this.location.go(`/workspaces/${this.card.workspace_id}/cards/${this.card._id}`);
 
-    // Render card title as markdown
+    // Render card title and description as markdown
     this.renderTitle();
+    this.renderDescription();
 
     // Load the featured attachment, if any, for the full-size preview tab
     this.loadFeaturedAttachment();
@@ -259,7 +264,7 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     this.keyboardShortcutService.registerShortcut(
       this.saveShortcut,
       async () => {
-        if (this.titleChanged) this.saveChanges();
+        if (this.hasUnsavedChanges()) this.saveChanges();
       },
       undefined,
       true
@@ -273,14 +278,23 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
         filter((card): card is Card => !!card)
       )
       .subscribe(updatedCard => {
-        // Preserve unsaved title edits; update everything else
+        // Preserve unsaved title/description edits; update everything else
         const savedTitle = this.titleChanged ? this.card.title : updatedCard.title;
+        const savedDescription = this.descriptionChanged
+          ? this.card.description
+          : updatedCard.description;
         Object.assign(this.card, updatedCard);
         if (!this.titleChanged) {
           this.editedTitle = updatedCard.title;
           this.renderTitle();
         } else {
           this.card.title = savedTitle;
+        }
+        if (!this.descriptionChanged) {
+          this.editedDescription = updatedCard.description ?? '';
+          this.renderDescription();
+        } else {
+          this.card.description = savedDescription;
         }
         this.loadFeaturedAttachment();
         this.refreshTabOptions();
@@ -432,10 +446,23 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     }
   }
 
+  onDescriptionInput(): void {
+    this.descriptionChanged =
+      this.editedDescription.trim() !== (this.card.description ?? '').trim();
+    if (this.descriptionChanged) {
+      this.showSaveSuccess = false;
+    }
+  }
+
+  // Title and description share one save button, so they are saved together
+  hasUnsavedChanges(): boolean {
+    return this.titleChanged || this.descriptionChanged;
+  }
+
   async saveChanges(): Promise<void> {
     if (!this.editedTitle.trim()) {
       this.snackBar.open(
-        this.translate.instant('cards.detail.emptyContentError'),
+        this.translate.instant('cards.detail.emptyTitleError'),
         this.translate.instant('common.close'),
         {
           duration: 3000,
@@ -444,21 +471,27 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (!this.titleChanged) {
+    if (!this.hasUnsavedChanges()) {
       return;
     }
 
     try {
-      // Update title
-      this.cardsService.updateCard(this.card._id, { title: this.editedTitle.trim() });
-      this.card.title = this.editedTitle.trim();
+      // An emptied description is sent as null, which clears it server-side
+      const update: { title?: string; description?: string | null } = {};
+      if (this.titleChanged) update.title = this.editedTitle.trim();
+      if (this.descriptionChanged) update.description = this.editedDescription.trim() || null;
 
-      // Update rendered title immediately for better UX
-      const htmlContent = this.md.render(this.editedTitle.trim());
-      this.renderedTitle = this.sanitizer.bypassSecurityTrustHtml(htmlContent);
+      this.cardsService.updateCard(this.card._id, update);
+      this.card.title = this.editedTitle.trim();
+      this.card.description = this.editedDescription.trim() || null;
+
+      // Update the rendered markdown immediately for better UX
+      this.renderTitle();
+      this.renderDescription();
 
       // Show success message
       this.titleChanged = false;
+      this.descriptionChanged = false;
       this.showSaveSuccess = true;
     } catch (error) {
       console.error('Error updating card:', error);
@@ -474,7 +507,9 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
 
   cancelChanges(): void {
     this.editedTitle = this.card.title;
+    this.editedDescription = this.card.description ?? '';
     this.titleChanged = false;
+    this.descriptionChanged = false;
     this.showSaveSuccess = false;
   }
 
@@ -502,7 +537,8 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     }
   }
 
-  onTitleKeydown(event: KeyboardEvent): void {
+  // Shared by the title and description textareas
+  onEditKeydown(event: KeyboardEvent): void {
     if (event.key === 'Enter' && event.ctrlKey) {
       this.saveChanges();
     }
@@ -512,6 +548,15 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     if (!this.card.title) return;
     const htmlContent = this.md.render(this.card.title);
     this.renderedTitle = this.sanitizer.bypassSecurityTrustHtml(htmlContent);
+  }
+
+  renderDescription(): void {
+    if (!this.card.description) {
+      this.renderedDescription = null;
+      return;
+    }
+    const htmlContent = this.md.render(this.card.description);
+    this.renderedDescription = this.sanitizer.bypassSecurityTrustHtml(htmlContent);
   }
 
   async copyCardContent(): Promise<void> {
@@ -959,7 +1004,7 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
   @HostListener('window:keydown', ['$event'])
   handleSaveShortcut(event: KeyboardEvent): void {
     const isSaveKey = (event.ctrlKey || event.metaKey) && event.key === 's';
-    if (isSaveKey && this.titleChanged) {
+    if (isSaveKey && this.hasUnsavedChanges()) {
       event.preventDefault();
       this.saveChanges();
     }

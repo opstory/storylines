@@ -125,7 +125,8 @@ export class AuditLog {
 
   private getFieldDisplayName(field: string): string {
     const fieldNames: { [key: string]: string } = {
-      title: 'content',
+      title: 'title',
+      description: 'description',
       tags: 'tags',
       collection_id: 'collection',
       type: 'type',
@@ -161,6 +162,11 @@ export class AuditLog {
           } else {
             details.push(`${fieldName}: [${oldTags.join(', ')}] → [${newTags.join(', ')}]`);
           }
+        } else if (field === 'description') {
+          // Descriptions are long and multi-line: report the change, not the diff
+          if (!oldValue && newValue) details.push(`${fieldName}: added`);
+          else if (oldValue && !newValue) details.push(`${fieldName}: removed`);
+          else details.push(`${fieldName}: updated`);
         } else {
           details.push(`${fieldName}: "${oldValue}" → "${newValue}"`);
         }
