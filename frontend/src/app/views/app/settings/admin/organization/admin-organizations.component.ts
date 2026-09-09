@@ -120,6 +120,13 @@ import {
                   <td>
                     <button
                       mat-icon-button
+                      (click)="showEditWorkspaceForm(workspace)"
+                      matTooltip="Rename"
+                    >
+                      <mat-icon>edit</mat-icon>
+                    </button>
+                    <button
+                      mat-icon-button
                       (click)="deleteWorkspace(workspace._id)"
                       matTooltip="Delete"
                       color="warn"
@@ -459,6 +466,50 @@ export class AdminOrganizationsComponent implements OnInit {
       error: error => {
         console.error('Error creating workspace:', error);
         const errorMessage = error.error?.detail || 'Error creating workspace';
+        this.snackBar.open(errorMessage, 'Close', {
+          duration: 3000,
+        });
+      },
+    });
+  }
+
+  showEditWorkspaceForm(workspace: WorkspaceAdmin) {
+    const dialogData: WorkspaceFormData = {
+      workspace: workspace,
+      organizations: this.organizations,
+      isEdit: true,
+    };
+
+    const dialogRef = this.dialog.open(WorkspaceFormDialogComponent, {
+      width: '500px',
+      data: dialogData,
+    });
+
+    dialogRef.afterClosed().subscribe(result => {
+      if (result) {
+        this.updateWorkspace(workspace._id, result);
+      }
+    });
+  }
+
+  private updateWorkspace(workspaceId: string, formData: any) {
+    const updateData: WorkspaceUpdate = {
+      name: formData.name,
+      organization_id: formData.organization_id,
+    };
+
+    this.adminService.updateWorkspace(workspaceId, updateData).subscribe({
+      next: () => {
+        this.snackBar.open('Workspace updated successfully', 'Close', {
+          duration: 3000,
+        });
+        this.organizationIdToExpand = formData.organization_id;
+        this.loadWorkspaces();
+        this.loadOrganizations();
+      },
+      error: error => {
+        console.error('Error updating workspace:', error);
+        const errorMessage = error.error?.detail || 'Error updating workspace';
         this.snackBar.open(errorMessage, 'Close', {
           duration: 3000,
         });
