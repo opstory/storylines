@@ -366,6 +366,8 @@
     "defaultUnavailableTitle": "Espace de travail par défaut indisponible",
     "defaultUnavailableMessage": "Votre espace de travail par défaut n'est plus disponible. Il a peut-être été supprimé ou votre organisation a peut-être changé.",
     "editSettings": "Modifier dans les paramètres",
+    "editOrganization": "Modifier",
+    "editOrganizationTooltip": "Gérer cette organisation et ses espaces de travail",
     "zones": "Zones",
     "defaultWorkspace": "Espace de travail par défaut",
     "serverError": "Il y a eu une erreur avec la connexion au serveur.",

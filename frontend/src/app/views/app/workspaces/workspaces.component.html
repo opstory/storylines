@@ -1,24 +1,42 @@
 <div class="workspaceContainer">
   <h1 *ngIf="loading"></h1>
-  <h1
+
+  <div
     *ngIf="!loading && userOrganizationName"
-    class="organization-switcher"
-    [class.clickable]="organizations.length > 1"
-    [matMenuTriggerFor]="organizations.length > 1 ? orgMenu : null"
+    style="display: flex; justify-content: space-between; align-items: center"
   >
-    {{ userOrganizationName }}
-    <mat-icon *ngIf="organizations.length > 1">arrow_drop_down</mat-icon>
-  </h1>
-  <mat-menu #orgMenu="matMenu">
-    <button
-      mat-menu-item
-      *ngFor="let org of organizations"
-      [disabled]="org._id === userOrganizationId"
-      (click)="selectOrganization(org)"
+    <h1
+      class="organization-switcher"
+      [class.clickable]="organizations.length > 1"
+      [matMenuTriggerFor]="organizations.length > 1 ? orgMenu : null"
     >
-      {{ org.name }}
-    </button>
-  </mat-menu>
+      {{ userOrganizationName }}
+      <mat-icon *ngIf="organizations.length > 1">arrow_drop_down</mat-icon>
+    </h1>
+    <mat-menu #orgMenu="matMenu">
+      <button
+        mat-menu-item
+        *ngFor="let org of organizations"
+        [disabled]="org._id === userOrganizationId"
+        (click)="selectOrganization(org)"
+      >
+        {{ org.name }}
+      </button>
+    </mat-menu>
+
+    <!-- Admin shortcut to the organization administration panel -->
+    <div class="organization-admin-actions" *ngIf="!loading && isAdmin && userOrganizationId">
+      <button
+        mat-button
+        class="edit-organization-button"
+        (click)="editOrganization()"
+        [matTooltip]="'workspaces.editOrganizationTooltip' | translate"
+      >
+        <mat-icon>edit</mat-icon>
+        {{ 'workspaces.editOrganization' | translate }}
+      </button>
+    </div>
+  </div>
 
   <app-error-message [errorMessage]="errorMessage" (refreshClick)="loadOrganization()" />
 

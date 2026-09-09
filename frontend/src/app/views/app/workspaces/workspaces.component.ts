@@ -28,6 +28,7 @@ export class WorkspacesComponent {
   loading: boolean = true;
   preferredWorkspaceNotFound: boolean = false;
   jumpToDefaultWorkspace: boolean = true;
+  isAdmin: boolean = false;
 
   constructor(
     private apiService: ApiService,
@@ -39,6 +40,9 @@ export class WorkspacesComponent {
   ) {}
 
   ngOnInit() {
+    this.authService.getUserInfo().then(userInfo => {
+      this.isAdmin = userInfo?.is_admin || false;
+    });
     this.loadOrganization();
   }
 
@@ -78,6 +82,17 @@ export class WorkspacesComponent {
       this.userOrganizationName = organization.name;
       this.preferredWorkspaceNotFound = false;
       this.getWorkspaces();
+    });
+  }
+
+  editOrganization() {
+    if (!this.userOrganizationId) return;
+
+    this.router.navigate(['/settings'], {
+      queryParams: {
+        section: 'admin-organizations',
+        organizationId: this.userOrganizationId,
+      },
     });
   }
 

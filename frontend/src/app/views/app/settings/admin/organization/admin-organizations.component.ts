@@ -13,6 +13,7 @@ import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
+import { ActivatedRoute } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import {
   AdminService,
@@ -274,6 +275,7 @@ export class AdminOrganizationsComponent implements OnInit {
   private snackBar = inject(MatSnackBar);
   private fb = inject(FormBuilder);
   private dialog = inject(MatDialog);
+  private route = inject(ActivatedRoute);
   private translate = inject(TranslateService);
 
   organizations: Organization[] = [];
@@ -286,6 +288,9 @@ export class AdminOrganizationsComponent implements OnInit {
   constructor() {}
 
   ngOnInit() {
+    // Expand the organization targeted by the caller (e.g. the edit shortcut
+    // on the workspaces page).
+    this.organizationIdToExpand = this.route.snapshot.queryParams['organizationId'] || null;
     this.loadOrganizations();
     this.loadWorkspaces();
   }

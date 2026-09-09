@@ -366,6 +366,8 @@
     "defaultUnavailableTitle": "Default workspace unavailable",
     "defaultUnavailableMessage": "Your default workspace is no longer available. It may have been deleted or your organization may have changed.",
     "editSettings": "Edit in settings",
+    "editOrganization": "Edit",
+    "editOrganizationTooltip": "Manage this organization and its workspaces",
     "zones": "Zones",
     "defaultWorkspace": "Default workspace",
     "serverError": "There was a server connection error.",
