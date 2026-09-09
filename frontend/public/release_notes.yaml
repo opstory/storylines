@@ -1,3 +1,15 @@
+1.42.0:
+  date: '2026-09-09'
+  features:
+    - title: 'Titre et description des cartes'
+      description: "Les cartes disposent désormais d'un titre et d'une description distincte."
+  improvements:
+    - title: 'Édition des espaces de travail'
+      description: "Les espaces de travail peuvent désormais être renommés et réassignés à une autre organisation depuis le panneau d'administration."
+    - title: "Ajout d'un raccourci vers l'administration de l'organisation"
+  bugFixes:
+    - title: 'Indicateurs (KPI) propres à chaque espace de travail'
+      description: 'La configuration des indicateurs affichés est désormais sauvegardée séparément pour chaque espace de travail.'
 1.41.0:
   date: '2026-09-04'
   features:
