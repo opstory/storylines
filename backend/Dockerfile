@@ -1,6 +1,6 @@
 ARG PREFIX=""
 
-FROM ${PREFIX}python:3.10.12-slim-bullseye
+FROM ${PREFIX}python:3.10-slim-bookworm
 
 WORKDIR /app
 
