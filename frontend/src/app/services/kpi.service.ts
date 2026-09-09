@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { KpiConfig, DEFAULT_KPI_CONFIGS } from '../models/kpi-config';
 
-const KPI_CONFIG_STORAGE_KEY = 'storylines-kpi-config';
+const KPI_CONFIG_STORAGE_PREFIX = 'storylines-kpi-config-';
 
 @Injectable({
   providedIn: 'root',
@@ -11,7 +11,12 @@ export class KpiService {
   private kpiConfigsSubject = new BehaviorSubject<KpiConfig[]>([]);
   public kpiConfigs$ = this.kpiConfigsSubject.asObservable();
 
-  constructor() {
+  private workspaceId: string | null = null;
+
+  // Set the active workspace and (re)load its KPI configuration
+  public setWorkspaceId(workspaceId: string | null): void {
+    if (this.workspaceId === workspaceId) return;
+    this.workspaceId = workspaceId;
     this.loadConfigs();
   }
 
@@ -40,32 +45,41 @@ export class KpiService {
     this.updateConfigs([...configs, newConfig]);
   }
 
-  // Reset to default configurations
+  // Reset to default configurations (no KPIs enabled)
   public resetToDefaults(): void {
     this.updateConfigs([...DEFAULT_KPI_CONFIGS]);
   }
 
-  // Load configurations from localStorage
+  private getStorageKey(): string | null {
+    return this.workspaceId ? `${KPI_CONFIG_STORAGE_PREFIX}${this.workspaceId}` : null;
+  }
+
+  // Load configurations from localStorage for the current workspace
   private loadConfigs(): void {
+    const storageKey = this.getStorageKey();
+    if (!storageKey) {
+      // No workspace open - nothing to show
+      this.kpiConfigsSubject.next([]);
+      return;
+    }
+
     try {
-      const saved = localStorage.getItem(KPI_CONFIG_STORAGE_KEY);
-      if (saved) {
-        const configs = JSON.parse(saved) as KpiConfig[];
-        this.kpiConfigsSubject.next(configs);
-      } else {
-        // Use defaults
-        this.kpiConfigsSubject.next([...DEFAULT_KPI_CONFIGS]);
-      }
+      const saved = localStorage.getItem(storageKey);
+      const configs = saved ? (JSON.parse(saved) as KpiConfig[]) : [...DEFAULT_KPI_CONFIGS];
+      this.kpiConfigsSubject.next(configs);
     } catch (error) {
       console.warn('Failed to load KPI configs from localStorage:', error);
       this.kpiConfigsSubject.next([...DEFAULT_KPI_CONFIGS]);
     }
   }
 
-  // Save configurations to localStorage
+  // Save configurations to localStorage for the current workspace
   private saveConfigs(configs: KpiConfig[]): void {
+    const storageKey = this.getStorageKey();
+    if (!storageKey) return;
+
     try {
-      localStorage.setItem(KPI_CONFIG_STORAGE_KEY, JSON.stringify(configs));
+      localStorage.setItem(storageKey, JSON.stringify(configs));
     } catch (error) {
       console.error('Failed to save KPI configs to localStorage:', error);
     }
