@@ -1,3 +1,8 @@
+1.42.1:
+  date: '2026-09-17'
+  features:
+    - title: 'Mention des utilisateurs'
+      description: "Écrire @ dans un commentaire ou une description de carte affiche le nom des utilisateurs de l'organisation et aide dans leur sélection."
 1.42.0:
   date: '2026-09-09'
   features:
