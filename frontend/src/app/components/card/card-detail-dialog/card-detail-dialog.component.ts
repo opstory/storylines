@@ -1,4 +1,5 @@
-import { Component, OnInit, OnDestroy, inject, HostListener, ViewChild } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, HostListener, Injector, ViewChild } from '@angular/core';
+import { Overlay } from '@angular/cdk/overlay';
 import { CommonModule } from '@angular/common';
 import { SharedMaterialModule } from '../../../shared/shared-material.module';
 import { FormsModule } from '@angular/forms';
@@ -52,6 +53,8 @@ import {
 } from '@design-system-rte/angular';
 import { TabItemProps } from '@design-system-rte/core/components/tab/tab.interface';
 import { NerDisplayComponent } from '../ner-display/ner-display.component';
+import { MentionController } from '../../../shared/mention/mention.controller';
+import { highlightMentions } from '../../../shared/mention/mention.util';
 
 interface CardDetailDialogData {
   card: Card;
@@ -99,6 +102,8 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
   readonly sanitizer = inject(DomSanitizer);
   readonly translate = inject(TranslateService);
   readonly attachmentService = inject(AttachmentService);
+  readonly overlay = inject(Overlay);
+  readonly injector = inject(Injector);
 
   @ViewChild(AttachmentManagerComponent)
   attachmentManager!: AttachmentManagerComponent;
@@ -124,6 +129,14 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
   availableCollections: Collection[] = [];
   newTag = '';
   readonly separatorKeysCodes = [ENTER, COMMA] as const;
+
+  // "@" mentions in the description textarea
+  organizationUserIds: string[] = [];
+  readonly descriptionMention = new MentionController(
+    this.overlay,
+    this.injector,
+    () => this.organizationUserIds
+  );
 
   // Card menu actions
   public cardMenuActions: CardMenuAction = {
@@ -221,6 +234,11 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     // Load the featured attachment, if any, for the full-size preview tab
     this.loadFeaturedAttachment();
 
+    // Candidate list for "@" mentions in the description
+    this.organizationStore.getOrganizationUsers().then(userIds => {
+      this.organizationUserIds = userIds;
+    });
+
     // Register delete card shortcut. `allowInDialog` because this dialog is itself
     // a MatDialog: without it, the shortcut would gate itself off the moment it opens.
     this.keyboardShortcutService.registerShortcut(
@@ -307,6 +325,7 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     this.keyboardShortcutService.unregisterShortcut(this.deleteCardShortcut);
     this.keyboardShortcutService.unregisterShortcut(this.copyCardContentShortcut);
     this.keyboardShortcutService.unregisterShortcut(this.saveShortcut);
+    this.descriptionMention.close();
 
     if (this.featuredAttachmentImageUrl) URL.revokeObjectURL(this.featuredAttachmentImageUrl);
 
@@ -544,6 +563,20 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     }
   }
 
+  // Description textarea: lets the mention popup intercept navigation keys first
+  onDescriptionKeydown(event: KeyboardEvent): void {
+    if (this.descriptionMention.handleKeydown(event)) return;
+    this.onEditKeydown(event);
+  }
+
+  onDescriptionRawInput(event: Event): void {
+    this.descriptionMention.handleInput(event);
+  }
+
+  onDescriptionBlur(): void {
+    this.descriptionMention.close();
+  }
+
   renderTitle(): void {
     if (!this.card.title) return;
     const htmlContent = this.md.render(this.card.title);
@@ -555,7 +588,7 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
       this.renderedDescription = null;
       return;
     }
-    const htmlContent = this.md.render(this.card.description);
+    const htmlContent = highlightMentions(this.md.render(this.card.description));
     this.renderedDescription = this.sanitizer.bypassSecurityTrustHtml(htmlContent);
   }
 

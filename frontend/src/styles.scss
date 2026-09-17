@@ -285,3 +285,12 @@ span {
   line-height: 1.5;
   vertical-align: middle;
 }
+
+// "@" mention shorthand rendered inside markdown/comment [innerHTML] content (see
+// highlightMentions()/MentionHighlightPipe) - global because dynamically injected HTML isn't
+// reachable by a component's own scoped styles.
+.mention {
+  color: var(--content-brand-default);
+  font-weight: 600;
+  cursor: default;
+}

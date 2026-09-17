@@ -96,7 +96,9 @@
         matInput
         [(ngModel)]="editedDescription"
         (ngModelChange)="onDescriptionInput()"
-        (keydown)="onEditKeydown($event)"
+        (input)="onDescriptionRawInput($event)"
+        (keydown)="onDescriptionKeydown($event)"
+        (blur)="onDescriptionBlur()"
         rows="8"
         [placeholder]="'cards.detail.descriptionPlaceholder' | translate"
       ></textarea>

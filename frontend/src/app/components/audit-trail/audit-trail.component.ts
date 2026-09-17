@@ -1,20 +1,24 @@
-import { Component, Input, OnInit, OnDestroy, inject } from '@angular/core';
+import { Component, Input, OnInit, OnDestroy, inject, Injector } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Overlay } from '@angular/cdk/overlay';
 import { SharedMaterialModule } from '../../shared/shared-material.module';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { filter, takeUntil } from 'rxjs/operators';
 import { AuditService } from '../../services/audit.service';
 import { AuditLog, AuditActionType } from '../../models/audit-log';
 import { WebsocketService } from '../../services/websocket.service';
+import { OrganizationStoreService } from '../../services/organization-store.service';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { NgxJdenticonModule } from 'ngx-jdenticon';
 import { TranslateService } from '@ngx-translate/core';
+import { MentionController } from '../../shared/mention/mention.controller';
+import { MentionHighlightPipe } from '../../shared/mention/mention-highlight.pipe';
 
 @Component({
   selector: 'app-audit-trail',
   standalone: true,
-  imports: [CommonModule, FormsModule, SharedMaterialModule, NgxJdenticonModule],
+  imports: [CommonModule, FormsModule, SharedMaterialModule, NgxJdenticonModule, MentionHighlightPipe],
   templateUrl: './audit-trail.component.html',
   styleUrl: './audit-trail.component.scss',
 })
@@ -24,8 +28,11 @@ export class AuditTrailComponent implements OnInit, OnDestroy {
 
   private auditService = inject(AuditService);
   private websocketService = inject(WebsocketService);
+  private organizationStore = inject(OrganizationStoreService);
   private snackBar = inject(MatSnackBar);
   private translate = inject(TranslateService);
+  private overlay = inject(Overlay);
+  private injector = inject(Injector);
   private destroy$ = new Subject<void>();
 
   private auditLogsSubject = new BehaviorSubject<AuditLog[]>([]);
@@ -38,7 +45,19 @@ export class AuditTrailComponent implements OnInit, OnDestroy {
   newComment = '';
   isSubmittingComment = false;
 
+  // "@" mentions in the comment input
+  organizationUserIds: string[] = [];
+  readonly commentMention = new MentionController(
+    this.overlay,
+    this.injector,
+    () => this.organizationUserIds
+  );
+
   async ngOnInit() {
+    this.organizationStore.getOrganizationUsers().then(userIds => {
+      this.organizationUserIds = userIds;
+    });
+
     if (this.cardId && this.workspaceId) {
       await this.loadAuditLogs();
 
@@ -59,6 +78,7 @@ export class AuditTrailComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();
+    this.commentMention.close();
   }
 
   private async loadAuditLogs(): Promise<void> {
@@ -195,9 +215,19 @@ export class AuditTrailComponent implements OnInit, OnDestroy {
   }
 
   onCommentKeyDown(event: KeyboardEvent): void {
+    if (this.commentMention.handleKeydown(event)) return;
+
     if (event.key === 'Enter') {
       event.preventDefault();
       this.submitComment();
     }
+  }
+
+  onCommentRawInput(event: Event): void {
+    this.commentMention.handleInput(event);
+  }
+
+  onCommentBlur(): void {
+    this.commentMention.close();
   }
 }

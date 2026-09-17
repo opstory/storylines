@@ -8,7 +8,9 @@
     <rte-text-input
       [value]="newComment"
       (valueChange)="newComment = $event"
+      (input)="onCommentRawInput($event)"
       (keydown)="onCommentKeyDown($event)"
+      (inputBlur)="onCommentBlur()"
       [placeholder]="'audit.placeholder' | translate"
       class="comment-input"
     ></rte-text-input>
@@ -49,9 +51,11 @@
       </div>
 
       <div class="audit-details" *ngIf="log.getChangeDetails().length > 0">
-        <div class="change-detail" *ngFor="let detail of log.getChangeDetails()">
-          {{ detail }}
-        </div>
+        <div
+          class="change-detail"
+          *ngFor="let detail of log.getChangeDetails()"
+          [innerHTML]="detail | mentionHighlight"
+        ></div>
       </div>
     </div>
   </div>

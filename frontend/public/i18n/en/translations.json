@@ -32,6 +32,9 @@
     "commentAdded": "Comment added.",
     "commentError": "Failed to add the comment."
   },
+  "mentions": {
+    "noResults": "No matching users"
+  },
   "notificationPanel": {
     "title": "Scheduled reminders",
     "refresh": "Refresh",

@@ -107,6 +107,23 @@ async def api_get_workspace_by_id(
     )
 
 
+@router.get(
+    "/organizations/{organization_id}/users",
+    response_model=list[str],
+    tags=["Organizations", "API Key Access"],
+)
+async def api_get_organization_users(
+    organization_id: str,
+    user_info: DualAuthUserInfo = Depends(verify_dual_auth),
+):
+    """
+    List the user IDs of everyone with access to this organization.
+    """
+    await verify_user_organization_access(user_info, organization_id)
+    users = await User.find(User.organization_ids == organization_id).to_list()
+    return [user.user_id for user in users]
+
+
 # Collections
 @router.post(
     "/organizations/{organization_id}/workspaces/{workspace_id}/collections",

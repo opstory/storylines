@@ -32,6 +32,9 @@
     "commentAdded": "Commentaire ajouté.",
     "commentError": "Erreur lors de l'ajout du commentaire."
   },
+  "mentions": {
+    "noResults": "Aucun utilisateur correspondant"
+  },
   "notificationPanel": {
     "title": "Rappels programmés",
     "refresh": "Actualiser",

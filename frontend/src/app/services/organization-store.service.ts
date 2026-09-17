@@ -79,6 +79,14 @@ export class OrganizationStoreService {
     return firstValueFrom(this.http.get<Organization[]>(`${apiUrl}/userOrganizations`));
   }
 
+  /** User IDs of everyone with access to the active organization (used for @-mentions). */
+  async getOrganizationUsers(): Promise<string[]> {
+    const organizationId = await this.getUserOrganizationId();
+    if (!organizationId) return [];
+    const apiUrl = environment.apiBaseUrl;
+    return firstValueFrom(this.http.get<string[]>(`${apiUrl}/organizations/${organizationId}/users`));
+  }
+
   async switchActiveOrganization(organization: Organization): Promise<void> {
     const apiUrl = environment.apiBaseUrl;
     await firstValueFrom(
