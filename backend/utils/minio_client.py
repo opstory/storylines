@@ -25,17 +25,21 @@ def connect_to_minio():
     access_key = config.get("minio", "ACCESS_KEY")
     secret_key = config.get("minio", "SECRET_KEY")
     secure = config.get("minio", "SECURE").lower() == "true"
+    # Garage requires the client region to match its configured s3_region
+    # ("garage" by default) or request signatures are rejected.
+    region = config.get("minio", "REGION", default="garage")
 
-    logger.info(f"Connecting to MinIO at {endpoint}")
+    logger.info(f"Connecting to object storage at {endpoint}")
 
     minio_client = Minio(
         endpoint=endpoint,
         access_key=access_key,
         secret_key=secret_key,
         secure=secure,
+        region=region,
     )
 
-    logger.info(" - Connected to MinIO server successfully.")
+    logger.info(" - Connected to object storage server successfully.")
 
     ensure_bucket_exists(ATTACHMENTS_BUCKET)
     ensure_bucket_exists(THUMBNAILS_BUCKET)
@@ -57,6 +61,8 @@ def ensure_bucket_exists(bucket_name: str) -> bool:
         if client.bucket_exists(bucket_name):
             logger.info(f" -  Bucket {bucket_name} already exists.")
             return True
+        # Garage doesn't implement S3 CreateBucket (buckets are provisioned out-of-band
+        # via the garage-init bootstrap), so this only helps against a real MinIO/AWS backend.
         resp = client.make_bucket(bucket_name)
         logger.info(f" - Created bucket: {bucket_name} (response: {resp})")
         return True

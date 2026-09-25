@@ -23,7 +23,7 @@ Before installing, ensure you have:
 ### Peripheral services
 
 - MongoDB: mongodb://admin:password@localhost:27017
-- MinIO: http://localhost:9000 (default minioadmin/minioadmin)
+- Garage (S3 API): http://localhost:3900 (see `backend/config.ini.example` for credentials)
 
 Keycloak is optional and only needed when auth is enabled:
 

@@ -34,17 +34,56 @@ services:
       ME_CONFIG_BASICAUTH_USERNAME: admin
       ME_CONFIG_BASICAUTH_PASSWORD: admin
 
-  minio:
-    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+  garage:
+    image: dxflrs/garage:v2.4.1
     ports:
-      - "9000:9000"
-      - "9001:9001"
-    environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
-    command: server /data --console-address ":9001"
+      - "3900:3900"
     volumes:
-      - rte_minio_data:/data
+      - ./garage/garage-dev.toml:/etc/garage.toml:ro
+      - rte_garage_meta:/var/lib/garage/meta
+      - rte_garage_data:/var/lib/garage/data
+
+  # One-shot bootstrap: applies the single-node cluster layout and creates the
+  # buckets/access key on first start. Garage has no S3 CreateBucket support and
+  # no root user like MinIO did, so this has to happen out-of-band via the CLI.
+  # Safe to re-run: every step is idempotent (`|| true` / role-already-assigned checks).
+  garage-init:
+    image: alpine:3.21
+    depends_on:
+      garage:
+        condition: service_started
+    network_mode: "service:garage"
+    pid: "service:garage"
+    restart: "on-failure:5"
+    entrypoint:
+      - /bin/sh
+      - -eu
+      - -c
+      - |
+        G="chroot /proc/1/root /garage -c /etc/garage.toml"
+
+        for i in $$(seq 1 20); do
+          if $$G node id -q 2>/dev/null; then break; fi
+          echo "Waiting for Garage RPC... ($$i/20)"
+          sleep 3
+        done
+        $$G node id -q || { echo "Garage RPC not ready"; exit 1; }
+
+        if $$G status 2>&1 | grep -q 'NO ROLE ASSIGNED'; then
+          NODE_ID=$$($$G node id -q | cut -c1-16)
+          $$G layout assign "$$NODE_ID" -z local -c 1G
+          $$G layout apply --version 1
+        fi
+
+        $$G key import --yes -n storylines \
+          GKe01f030d200063bff79eeee3 \
+          e2390dfa3a72fdcc083888be133e9dd49ad0ca161b73cb240786dcbe9a212e84 || true
+        $$G bucket create storylines-attachments || true
+        $$G bucket create storylines-thumbnails || true
+        $$G bucket allow storylines-attachments --key storylines --read --write --owner || true
+        $$G bucket allow storylines-thumbnails --key storylines --read --write --owner || true
+
+        echo "Garage initialized."
 
   prefect:
     image: prefecthq/prefect:3.5.0-python3.14
@@ -55,4 +94,5 @@ services:
 volumes:
   rte_keycloak_data:
   rte_mongodb_data:
-  rte_minio_data:
+  rte_garage_meta:
+  rte_garage_data:

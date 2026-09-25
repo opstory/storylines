@@ -112,10 +112,11 @@ KEYCLOAK__REALM: master
 KEYCLOAK__CLIENT_ID: storylines
 MONGODB__URL: mongodb://admin:password@172.17.0.1:27017
 MONGODB__DATABASE: storylines
-MINIO__ENDPOINT: localhost:9000
-MINIO__ACCESS_KEY: minioadmin
-MINIO__SECRET_KEY: minioadmin
+MINIO__ENDPOINT: localhost:3900
+MINIO__ACCESS_KEY: <garage access key, see garage-init bootstrap>
+MINIO__SECRET_KEY: <garage secret key, see garage-init bootstrap>
 MINIO__SECURE: false
+MINIO__REGION: garage
 ```
 
 ```bash
@@ -125,10 +126,11 @@ docker run -p 8080:8080 -e APP_AUTH_ENABLED=true \
                    -e KEYCLOAK__CLIENT_ID=storylines \
                    -e MONGODB__URL=mongodb://admin:password@localhost:27017 \
                    -e MONGODB__DATABASE=storylines \
-                   -e MINIO__ENDPOINT=localhost:9000 \
-                   -e MINIO__ACCESS_KEY=minioadmin \
-                   -e MINIO__SECRET_KEY=minioadmin \
+                   -e MINIO__ENDPOINT=localhost:3900 \
+                   -e MINIO__ACCESS_KEY=<garage access key> \
+                   -e MINIO__SECRET_KEY=<garage secret key> \
                    -e MINIO__SECURE=false \
+                   -e MINIO__REGION=garage \
                    storylines-app
 ```
 
@@ -145,7 +147,7 @@ Set `APP_AUTH_ENABLED=false` and `FRONTEND_AUTH_ENABLED=false` to run without au
 
 ### Keycloak
 
-### Minio
+### Garage
 
 ---
 

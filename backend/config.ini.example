@@ -14,11 +14,14 @@ CLIENT_ID = storylines-app
 URL = mongodb://admin:password@localhost:27017
 DATABASE = storylines
 
+; S3-compatible object storage (Garage). Section is still named [minio] since
+; the client code (utils/minio_client.py) talks plain S3 API, not anything MinIO-specific.
 [minio]
-ENDPOINT = localhost:9000
-ACCESS_KEY = minioadmin
-SECRET_KEY = minioadmin
+ENDPOINT = localhost:3900
+ACCESS_KEY = GKe01f030d200063bff79eeee3
+SECRET_KEY = e2390dfa3a72fdcc083888be133e9dd49ad0ca161b73cb240786dcbe9a212e84
 SECURE = false
+REGION = garage
 
 [app]
 AUTH_ENABLED = true
