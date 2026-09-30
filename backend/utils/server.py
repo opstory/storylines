@@ -15,7 +15,7 @@ from routes.admin import router as admin_api_router
 from routes.auth import router as auth_api_router
 from services.migration_service import MigrationService
 from utils.config import setup_config
-from utils.auth import setup_keycloak
+from utils.auth import setup_keycloak, close_keycloak
 from utils.database import connect_to_mongo, close_mongo_connection
 from utils.minio_client import connect_to_minio
 from utils.logging_config import setup_logging, get_logger
@@ -50,7 +50,7 @@ def build_server(
         # Startup
         logger.info("Starting application...")
 
-        setup_keycloak()
+        await setup_keycloak()
         connect_to_minio()
         await connect_to_mongo()
 
@@ -78,6 +78,7 @@ def build_server(
         # Stop the scheduler
         scheduler_service.stop_scheduler()
 
+        await close_keycloak()
         await close_mongo_connection()
         logger.info("Application shutdown complete.")
 

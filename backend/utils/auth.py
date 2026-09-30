@@ -1,4 +1,4 @@
-from keycloak import KeycloakOpenID
+import httpx
 from fastapi import HTTPException, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from models.user import UserInfo
@@ -9,10 +9,12 @@ from typing import Optional
 logger = get_logger(__name__)
 
 
-keycloak_openid: KeycloakOpenID | None = None
+keycloak_client: httpx.AsyncClient | None = None
+keycloak_userinfo_url: str | None = None
 security = HTTPBearer(auto_error=False)
 
 DEFAULT_NO_AUTH_USER_ID = "user@storylines.com"
+KEYCLOAK_TIMEOUT_SECONDS = 10
 
 
 def _parse_bool(value: str | bool | None, default: bool = True) -> bool:
@@ -74,10 +76,11 @@ async def get_default_user_info() -> UserInfo:
     )
 
 
-def setup_keycloak():
-    global keycloak_openid
+async def setup_keycloak():
+    global keycloak_client, keycloak_userinfo_url
     if not is_auth_enabled():
-        keycloak_openid = None
+        keycloak_client = None
+        keycloak_userinfo_url = None
         logger.info("Authentication disabled, skipping Keycloak setup")
         return
 
@@ -99,23 +102,30 @@ def setup_keycloak():
     admin_username = DEFAULT_ADMIN_USERNAME if DEFAULT_ADMIN_USERNAME else "[Not Set]"
     logger.info(f" - Default Admin Username: {admin_username}")
 
-    keycloak_openid = KeycloakOpenID(
-        server_url=KEYCLOAK_URL,
-        client_id=KEYCLOAK_CLIENT_ID,
-        realm_name=KEYCLOAK_REALM,
-        verify=True,
-        custom_headers={"scope": "openid"},
-    )
+    # Built from the configured URL rather than taken from the well-known
+    # document, which may advertise a public hostname the backend can't reach
+    realm_url = f"{KEYCLOAK_URL.rstrip('/')}/realms/{KEYCLOAK_REALM}"
+    keycloak_userinfo_url = f"{realm_url}/protocol/openid-connect/userinfo"
+    keycloak_client = httpx.AsyncClient(timeout=KEYCLOAK_TIMEOUT_SECONDS)
 
     # Get the OpenID configuration
     try:
-        openid_config = keycloak_openid.well_known()
+        response = await keycloak_client.get(f"{realm_url}/.well-known/openid-configuration")
+        response.raise_for_status()
+        openid_config = response.json()
         logger.info(" - Successfully connected to Keycloak")
         auth_endpoint = openid_config["authorization_endpoint"]
         logger.info(f"   - Auth endpoint: {auth_endpoint}")
     except Exception as e:
         logger.error(f" - Failed to connect to Keycloak: {e}")
         raise e
+
+
+async def close_keycloak():
+    global keycloak_client
+    if keycloak_client:
+        await keycloak_client.aclose()
+        keycloak_client = None
 
 
 async def verify_token(
@@ -144,13 +154,18 @@ async def get_user_from_token(token: str | None) -> UserInfo | None:
     if not token:
         return None
 
-    if not keycloak_openid:
+    if not keycloak_client or not keycloak_userinfo_url:
         raise HTTPException(status_code=500, detail="Keycloak not configured")
     try:
         from models.user import User
         from utils.datetime_utils import paris_now
 
-        keycloak_user_info = keycloak_openid.userinfo(token)
+        response = await keycloak_client.get(
+            keycloak_userinfo_url,
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        response.raise_for_status()
+        keycloak_user_info = response.json()
         email = keycloak_user_info.get("email", "")
         user_id = email if email else keycloak_user_info["preferred_username"]
 
