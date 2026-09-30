@@ -235,6 +235,15 @@ export class StorylineService implements OnDestroy {
     return new Set(this.storylinesSubject.value.map(s => s.colorIndex));
   }
 
+  /**
+   * Whether a storyline (open or closed) with this name already exists in the
+   * workspace. Case-insensitive, like the rename dialog's duplicate check.
+   */
+  public hasStorylineNamed(name: string): boolean {
+    const normalized = name.trim().toLowerCase();
+    return this.storylinesSubject.value.some(s => s.name.toLowerCase() === normalized);
+  }
+
   public getAvailableColorIndices(): number[] {
     const usedIndices = this.getUsedColorIndices();
     return colors.map((_, index) => index).filter(index => !usedIndices.has(index));
@@ -265,8 +274,14 @@ export class StorylineService implements OnDestroy {
       .then(storylineObservable => {
         storylineObservable.subscribe({
           next: createdStoryline => {
-            // Add the new storyline to the local state
+            // Add the new storyline to the local state, unless the
+            // storylineUpdated websocket event already added it (the backend
+            // broadcasts before the HTTP response returns, so it can win the race)
             const currentStorylines = this.storylinesSubject.value;
+            if (currentStorylines.some(s => s.id === createdStoryline._id)) {
+              if (callback) callback(createdStoryline);
+              return;
+            }
             const newStoryline = new Storyline(
               createdStoryline._id,
               currentStorylines.length,
@@ -324,7 +339,15 @@ export class StorylineService implements OnDestroy {
     );
     await firstValueFrom(updateObservable);
 
+    // The storylineUpdated websocket events may already have added this
+    // storyline; if so, update it in place instead of appending a duplicate.
     const currentStorylines = this.storylinesSubject.value;
+    const existing = currentStorylines.find(s => s.id === createdStorylineData._id);
+    if (existing) {
+      existing.cards = createdCards;
+      this.storylinesSubject.next([...currentStorylines]);
+      return { storyline: existing, count: createdCards.length };
+    }
     const newStoryline = new Storyline(
       createdStorylineData._id,
       currentStorylines.length,

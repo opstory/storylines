@@ -30,7 +30,10 @@ export interface AddStorylineDialogResult {
           (keydown.enter)="onAdd()"
           maxlength="50"
         />
-        <mat-hint>{{ storylineName.length }}/50</mat-hint>
+        <mat-hint *ngIf="!isDuplicateName">{{ storylineName.length }}/50</mat-hint>
+        <mat-hint *ngIf="isDuplicateName" class="duplicate-hint">
+          {{ 'storylineDialogs.nameDuplicate' | translate }}
+        </mat-hint>
       </mat-form-field>
 
       <div class="color-section" *ngIf="availableColors.length > 0">
@@ -59,7 +62,7 @@ export interface AddStorylineDialogResult {
         mat-raised-button
         color="primary"
         (click)="onAdd()"
-        [disabled]="!storylineName.trim()"
+        [disabled]="!storylineName.trim() || isDuplicateName"
       >
         {{ 'storylinePanel.addAction' | translate }}
       </button>
@@ -76,6 +79,9 @@ export interface AddStorylineDialogResult {
         padding-top: 10px !important;
         min-width: 300px;
         overflow: none;
+      }
+      .duplicate-hint {
+        color: var(--mat-sys-error, #d32f2f);
       }
       .color-section {
         margin-top: 8px;
@@ -124,12 +130,16 @@ export class AddStorylineDialogComponent {
     this.selectedColorIndex = this.storylineService.getNextAvailableColorIndex();
   }
 
+  get isDuplicateName(): boolean {
+    return !!this.storylineName.trim() && this.storylineService.hasStorylineNamed(this.storylineName);
+  }
+
   onCancel(): void {
     this.dialogRef.close();
   }
 
   onAdd(): void {
-    if (this.storylineName.trim()) {
+    if (this.storylineName.trim() && !this.isDuplicateName) {
       const result: AddStorylineDialogResult = { name: this.storylineName.trim() };
       if (this.selectedColorIndex !== null) result.colorIndex = this.selectedColorIndex;
       this.dialogRef.close(result);
