@@ -747,6 +747,9 @@ class CardService:
 
         # Delete from cards collection
         await card.delete()
+
+        # Drop the card from any storyline still referencing it
+        await StorylineService.remove_card_from_storylines(card_id, card.workspace_id, card.organization_id)
         return True
 
     @staticmethod
@@ -1273,6 +1276,35 @@ class StorylineService:
                 )
             )
         return result
+
+    @staticmethod
+    async def remove_card_from_storylines(card_id: str, workspace_id: str, organization_id: str) -> None:
+        """Remove a (deleted) card from every storyline of the workspace that references it.
+
+        Otherwise the stale id stays in card_ids and any later update that sends the
+        storyline's card list back is rejected by update_storyline's card validation.
+        """
+        storylines = await Storyline.find({"workspace_id": workspace_id, "card_ids": card_id}).to_list()
+        for storyline in storylines:
+            storyline.card_ids = [cid for cid in storyline.card_ids if cid != card_id]
+            storyline.updated_at = paris_now()
+            await storyline.update(
+                {"$pull": {"card_ids": card_id}, "$set": {"updated_at": storyline.updated_at}}
+            )
+
+            await StorylineService._ensure_color_index(storyline)
+            storyline_response = StorylineResponse(
+                _id=str(storyline.id),
+                name=storyline.name,
+                card_ids=storyline.card_ids,
+                workspace_id=storyline.workspace_id,
+                organization_id=storyline.organization_id,
+                created_at=storyline.created_at,
+                updated_at=storyline.updated_at,
+                closed=storyline.closed,
+                color_index=storyline.color_index,
+            )
+            await websocket_manager.send_update_storyline_event(storyline_response, organization_id)
 
     @staticmethod
     def get_max_storylines() -> int:

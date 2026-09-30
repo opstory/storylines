@@ -1,6 +1,9 @@
 from typing import Any, Dict, Optional
 
+from bson import ObjectId
+
 from models.card import Card
+from models.storyline import Storyline
 from models.user import User
 from models.workspace import Workspace
 from utils.logging_config import get_logger
@@ -24,6 +27,7 @@ class MigrationService:
         await MigrationService._rename_obsolete_status_in_dynamic_collections()
         await MigrationService._migrate_organization_id_to_membership()
         await MigrationService._migrate_api_key_type_to_level()
+        await MigrationService._remove_deleted_cards_from_storylines()
         logger.info("Data migrations complete.")
 
     @staticmethod
@@ -143,6 +147,33 @@ class MigrationService:
             logger.info(
                 f" - Migrated {result.modified_count} user(s) API keys from 'type' to 'level'."
             )
+
+    @staticmethod
+    async def _remove_deleted_cards_from_storylines() -> None:
+        """
+        Deleting a card used to leave its id in the storylines' card_ids, which
+        made every later update of those storylines fail card validation.
+        Drop any card id that no longer exists in the storyline's workspace.
+        """
+        cleaned = 0
+        async for storyline in Storyline.get_motor_collection().find({"card_ids.0": {"$exists": True}}):
+            object_ids = [ObjectId(cid) for cid in storyline["card_ids"] if ObjectId.is_valid(cid)]
+            existing = {
+                str(doc["_id"])
+                async for doc in Card.get_motor_collection().find(
+                    {"_id": {"$in": object_ids}, "workspace_id": storyline["workspace_id"]},
+                    {"_id": 1},
+                )
+            }
+            kept = [cid for cid in storyline["card_ids"] if cid in existing]
+            if len(kept) != len(storyline["card_ids"]):
+                await Storyline.get_motor_collection().update_one(
+                    {"_id": storyline["_id"]}, {"$set": {"card_ids": kept}}
+                )
+                cleaned += 1
+
+        if cleaned:
+            logger.info(f" - Removed deleted card ids from {cleaned} storyline(s).")
 
     @staticmethod
     async def _set_card_field(match: Dict[str, Optional[str]], field: str, value: Any) -> int:
