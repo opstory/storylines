@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { environment } from '../../environments/environment';
-import { Observable } from 'rxjs';
+import { Observable, from, throwError } from 'rxjs';
+import { catchError, switchMap } from 'rxjs/operators';
 import { Card, CardCreation } from '../models/card';
 import { DynamicCollectionFilters } from '../models/backlog-filter';
 import { StorylineCreation } from '../models/storyline';
@@ -181,8 +182,24 @@ export class ApiService {
       );
     }
 
+    return this.fetchWorkspace(userOrganizationId, workspaceId).pipe(
+      catchError((error: HttpErrorResponse) => {
+        // A workspace link carries no organization, so it may well point at a
+        // workspace of another of the user's organizations (a shared link, or
+        // the active organization changed since). Switch to the organization
+        // that actually owns it and retry, rather than surfacing the 404.
+        if (error.status !== 404) return throwError(() => error);
+
+        return from(this.organizationStore.activateOrganizationForWorkspace(workspaceId)).pipe(
+          switchMap(organizationId => this.fetchWorkspace(organizationId, workspaceId))
+        );
+      })
+    );
+  }
+
+  private fetchWorkspace(organizationId: string, workspaceId: string): Observable<Workspace> {
     return this.http.get<Workspace>(
-      `${this.apiUrl}/organizations/${userOrganizationId}/workspaces/${workspaceId}`
+      `${this.apiUrl}/organizations/${organizationId}/workspaces/${workspaceId}`
     );
   }
 

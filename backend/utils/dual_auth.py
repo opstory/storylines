@@ -140,6 +140,34 @@ async def verify_dual_auth(
     )
 
 
+async def verify_workspace_management_access(
+    user_info: DualAuthUserInfo = Depends(verify_dual_auth),
+) -> DualAuthUserInfo:
+    """Authorize creating/deleting workspaces, for admins and organization-level API keys.
+
+    A bearer caller still needs the admin flag, exactly like verify_admin. An
+    API key only qualifies at "organization" level: a "workspace" key is pinned
+    to a single workspace and a "user" key carries no organization scope of its
+    own, so neither may create or delete workspaces.
+
+    This only decides *who* may manage workspaces - which organization a caller
+    may act in is a separate check (verify_user_organization_access), so an
+    organization-level key stays confined to the organization it is pinned to.
+    """
+    if user_info.auth_method == "api_key":
+        if user_info.api_key_level != "organization":
+            raise HTTPException(
+                status_code=403,
+                detail="An organization-level API key is required to manage workspaces",
+            )
+        return user_info
+
+    if not user_info.is_admin:
+        raise HTTPException(status_code=403, detail="Admin access required")
+
+    return user_info
+
+
 async def get_organization_id_for_user(user_info: DualAuthUserInfo, organization_id: str) -> str:
     """
     Get the organization ID for a user, verifying they have access to it.

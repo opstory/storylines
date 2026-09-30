@@ -15,6 +15,7 @@ from models.user import ApiKey, DualAuthUserInfo
 from utils.dual_auth import (
     build_dual_auth_user_info_for_api_key,
     get_organization_id_for_user,
+    verify_workspace_management_access,
     verify_user_organization_access,
     verify_user_workspace_access,
 )
@@ -163,3 +164,54 @@ class TestVerifyUserWorkspaceAccess:
             api_key_level="user",
         )
         assert run(verify_user_workspace_access(info, "org2", "any-workspace")) == "any-workspace"
+
+
+class TestVerifyWorkspaceManagementAccess:
+    def test_organization_level_api_key_is_allowed(self):
+        info = DualAuthUserInfo(
+            id="user1",
+            email="",
+            organization_ids=["org1"],
+            auth_method="api_key",
+            api_key_level="organization",
+        )
+        assert run(verify_workspace_management_access(info)) is info
+
+    @pytest.mark.parametrize("level", ["user", "workspace"])
+    def test_other_api_key_levels_are_rejected(self, level):
+        info = DualAuthUserInfo(
+            id="user1",
+            email="",
+            organization_ids=["org1"],
+            auth_method="api_key",
+            api_key_level=level,
+        )
+        with pytest.raises(HTTPException) as exc_info:
+            run(verify_workspace_management_access(info))
+        assert exc_info.value.status_code == 403
+
+    def test_admin_bearer_token_is_allowed(self):
+        info = DualAuthUserInfo(id="user1", email="a@b.c", auth_method="bearer", is_admin=True)
+        assert run(verify_workspace_management_access(info)) is info
+
+    def test_non_admin_bearer_token_is_rejected(self):
+        info = DualAuthUserInfo(id="user1", email="a@b.c", auth_method="bearer", is_admin=False)
+        with pytest.raises(HTTPException) as exc_info:
+            run(verify_workspace_management_access(info))
+        assert exc_info.value.status_code == 403
+
+    def test_an_organization_key_may_only_manage_its_own_organization(self):
+        # The dependency grants the right to manage workspaces; the organization
+        # acted in is still narrowed by verify_user_organization_access.
+        info = DualAuthUserInfo(
+            id="user1",
+            email="",
+            organization_ids=["org1"],
+            auth_method="api_key",
+            api_key_level="organization",
+        )
+        run(verify_workspace_management_access(info))
+        assert run(verify_user_organization_access(info, "org1")) == "org1"
+        with pytest.raises(HTTPException) as exc_info:
+            run(verify_user_organization_access(info, "org2"))
+        assert exc_info.value.status_code == 401

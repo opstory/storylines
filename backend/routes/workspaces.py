@@ -11,6 +11,7 @@ from services.database_service import (
 from models.user import DualAuthUserInfo, User
 from models.collection import Collection, CollectionCreation, CollectionUpdate
 from models.workspace import WorkspaceDisplay, WorkspaceResponse
+from models.organization import OrganizationDisplay
 from models.completed_passing import (
     CompletedPassingCreation,
     CompletedPassingResponse,
@@ -105,6 +106,32 @@ async def api_get_workspace_by_id(
         completed_passings=[passing.model_dump() for passing in completed_passings],
         max_storylines=StorylineService.get_max_storylines(),
     )
+
+
+@router.get(
+    "/workspaces/{workspace_id}/organization",
+    response_model=OrganizationDisplay,
+    tags=["Organizations", "API Key Access"],
+)
+async def api_get_workspace_organization(
+    workspace_id: str,
+    user_info: DualAuthUserInfo = Depends(verify_dual_auth),
+):
+    """
+    Resolve which organization owns a workspace.
+    Workspace links carry no organization, so this lets a client open one while
+    a different organization is active - it switches to the owning organization
+    instead of requesting the workspace under the wrong one (a 404).
+    Returns 404 if the workspace doesn't exist, 401/403 if the caller has no
+    access to the organization that owns it.
+    """
+    workspace = await OrganizationService.get_workspace_by_id_any_organization(workspace_id)
+
+    # The caller must actually have access to the organization behind the link
+    await verify_user_workspace_access(user_info, workspace.organization_id, workspace_id)
+
+    organization = await OrganizationService.get_organization_by_id(workspace.organization_id)
+    return OrganizationDisplay(_id=str(organization.id), name=organization.name)
 
 
 @router.get(

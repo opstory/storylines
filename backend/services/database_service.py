@@ -101,6 +101,25 @@ class OrganizationService:
         return workspace
 
     @staticmethod
+    async def get_workspace_by_id_any_organization(workspace_id: str) -> Workspace:
+        """Get a workspace by ID without knowing which organization owns it.
+
+        Used where the organization still has to be discovered - resolving a
+        link that only carries a workspace ID, or checking which organization a
+        workspace belongs to before acting on it. It performs no access check of
+        its own, so callers must still verify the caller's access to
+        workspace.organization_id.
+        """
+        try:
+            workspace = await Workspace.get(workspace_id)
+        except ValidationError:
+            workspace = None
+
+        if not workspace:
+            raise HTTPException(status_code=404, detail="Workspace not found")
+        return workspace
+
+    @staticmethod
     async def ensure_default_organization() -> None:
         """Ensure default organizations exist, create if not"""
         config = get_config()

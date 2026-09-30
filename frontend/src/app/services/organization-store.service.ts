@@ -87,6 +87,29 @@ export class OrganizationStoreService {
     return firstValueFrom(this.http.get<string[]>(`${apiUrl}/organizations/${organizationId}/users`));
   }
 
+  /**
+   * Resolve the organization a workspace belongs to and make it the active one.
+   *
+   * Workspace links carry no organization (/workspaces/:id/cards/:id), so a link
+   * shared between organizations would otherwise be requested under whichever
+   * organization happens to be active and come back 404. Returns the id of the
+   * organization that owns the workspace.
+   */
+  async activateOrganizationForWorkspace(workspaceId: string): Promise<string> {
+    const apiUrl = environment.apiBaseUrl;
+    const activeOrganizationId = await this.getUserOrganizationId();
+
+    const organization = await firstValueFrom(
+      this.http.get<Organization>(`${apiUrl}/workspaces/${workspaceId}/organization`)
+    );
+
+    if (organization._id !== activeOrganizationId) {
+      await this.switchActiveOrganization(organization);
+    }
+
+    return organization._id;
+  }
+
   async switchActiveOrganization(organization: Organization): Promise<void> {
     const apiUrl = environment.apiBaseUrl;
     await firstValueFrom(

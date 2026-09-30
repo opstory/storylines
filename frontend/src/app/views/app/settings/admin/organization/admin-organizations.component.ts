@@ -344,9 +344,15 @@ export class AdminOrganizationsComponent implements OnInit {
     dialogRef.afterClosed().subscribe(result => {
       if (result) {
         this.adminService.createOrganization(result.name).subscribe({
-          next: () => {
+          next: (organization: Organization) => {
             this.snackBar.open('Organization created', 'Close', { duration: 3000 });
+            // A new organization is created with a default workspace, so the
+            // workspace list has to be refreshed too - otherwise the new
+            // organization shows "0 workspaces" until the page is reloaded, and
+            // deleting it fails on the workspace nobody can see.
+            this.organizationIdToExpand = organization?._id ?? null;
             this.loadOrganizations();
+            this.loadWorkspaces();
           },
           error: (error: any) => {
             console.error('Error during creation', error);
@@ -400,6 +406,7 @@ export class AdminOrganizationsComponent implements OnInit {
         next: () => {
           this.snackBar.open('Organization deleted', 'Close', { duration: 3000 });
           this.loadOrganizations();
+          this.loadWorkspaces();
         },
         error: error => {
           console.error('Error during deletion', error);

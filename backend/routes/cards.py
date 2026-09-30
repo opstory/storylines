@@ -271,6 +271,39 @@ async def api_get_deleted_cards(
     return deleted_cards
 
 
+# Declared after /cards/deleted so that literal path never gets swallowed by {card_id}
+@router.get(
+    "/organizations/{organization_id}/workspaces/{workspace_id}/cards/{card_id}",
+    tags=["Cards", "API Key Access"],
+)
+async def api_get_card_by_id(
+    organization_id: str,
+    workspace_id: str,
+    card_id: str,
+    user_info: DualAuthUserInfo = Depends(verify_dual_auth),
+) -> CardResponse:
+    """
+    Get a single card by ID.
+    Deleted cards are moved out of the cards collection, so they return 404 here.
+    """
+    # Validate that the user has access to this organization and workspace
+    validated_org_id = await get_organization_id_for_user(user_info, organization_id)
+    await verify_user_workspace_access(user_info, validated_org_id, workspace_id)
+
+    # Verify organization & workspace exists
+    organization = await OrganizationService.get_organization_by_id(validated_org_id)
+    workspace = await OrganizationService.get_workspace_by_id(validated_org_id, workspace_id)
+
+    # Get the card to verify it exists and belongs to the specified workspace/org
+    card = await CardService.get_card_by_id(card_id)
+
+    # Verify the card belongs to the specified workspace and organization
+    if not card or card.workspace_id != workspace_id or card.organization_id != validated_org_id:
+        raise HTTPException(status_code=404, detail="Card not found")
+
+    return card.to_response(organization.name, workspace.name)
+
+
 @router.post(
     "/organizations/{organization_id}/workspaces/{workspace_id}/cards/deleted/{deleted_card_id}/restore",
     tags=["Cards"],

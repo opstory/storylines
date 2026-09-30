@@ -374,7 +374,8 @@
     "zones": "Zones",
     "defaultWorkspace": "Default workspace",
     "serverError": "There was a server connection error.",
-    "loadError": "Error loading workspaces. Please try again later."
+    "loadError": "Error loading workspaces. Please try again later.",
+    "workspaceUnavailable": "This workspace is not available. It may have been deleted, or you may not have access to it."
   },
   "loginError": {
     "title": "Authentication required",

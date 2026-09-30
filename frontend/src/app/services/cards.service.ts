@@ -150,6 +150,15 @@ export class CardsService implements OnDestroy {
   }
 
   /**
+   * Stop the loading state without any workspace data.
+   * Only initializeFromWorkspace clears the spinner on the happy path, so a
+   * workspace that fails to load would otherwise spin forever.
+   */
+  public cancelLoading(): void {
+    this.loadingSubject.next(false);
+  }
+
+  /**
    * Initialize workspace with pre-loaded cards and workspace data
    * This is used when loading workspace and cards in a single request
    */

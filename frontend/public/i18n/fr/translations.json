@@ -374,7 +374,8 @@
     "zones": "Zones",
     "defaultWorkspace": "Espace de travail par défaut",
     "serverError": "Il y a eu une erreur avec la connexion au serveur.",
-    "loadError": "Erreur lors du chargement des espaces de travail. Veuillez réessayer plus tard."
+    "loadError": "Erreur lors du chargement des espaces de travail. Veuillez réessayer plus tard.",
+    "workspaceUnavailable": "Cet espace de travail n'est pas disponible. Il a peut-être été supprimé, ou vous n'y avez pas accès."
   },
   "loginError": {
     "title": "Authentification requise",

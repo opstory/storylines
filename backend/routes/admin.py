@@ -2,10 +2,21 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from fastapi.responses import StreamingResponse
 from typing import List
 import io
-from models.user import User, UserProfile, UpdateUserAdmin, UserInfo, UpdateUserOrganizations
+from models.user import (
+    User,
+    UserProfile,
+    UpdateUserAdmin,
+    UserInfo,
+    DualAuthUserInfo,
+    UpdateUserOrganizations,
+)
 from models.workspace import WorkspaceAdmin, WorkspaceCreation, WorkspaceUpdate
 from models.organization import OrganizationDisplay, Organization
 from utils.auth import verify_admin
+from utils.dual_auth import (
+    verify_workspace_management_access,
+    verify_user_organization_access,
+)
 from utils.logging_config import get_logger
 from utils.datetime_utils import paris_now, convert_utc_to_paris
 from utils.websocket_manager import websocket_manager
@@ -319,12 +330,22 @@ async def get_all_workspaces(admin_user: UserInfo = Depends(verify_admin)):
         raise HTTPException(status_code=500, detail="Failed to fetch workspaces")
 
 
-@router.post("/admin/workspaces", response_model=WorkspaceAdmin, tags=["Admin"])
-async def create_workspace(workspace_data: WorkspaceCreation, admin_user: UserInfo = Depends(verify_admin)):
-    """Create a new workspace - admin only"""
+@router.post("/admin/workspaces", response_model=WorkspaceAdmin, tags=["Admin", "API Key Access"])
+async def create_workspace(
+    workspace_data: WorkspaceCreation,
+    caller: DualAuthUserInfo = Depends(verify_workspace_management_access),
+):
+    """Create a new workspace - admins and organization-level API keys.
+
+    An organization-level API key may only create workspaces in the organization
+    it is pinned to.
+    """
     from services.database_service import OrganizationService
 
     try:
+        if caller.auth_method == "api_key":
+            await verify_user_organization_access(caller, workspace_data.organization_id)
+
         return await OrganizationService.create_workspace_admin(workspace_data)
     except HTTPException:
         raise
@@ -351,12 +372,23 @@ async def update_workspace(
         raise HTTPException(status_code=500, detail="Failed to update workspace")
 
 
-@router.delete("/admin/workspaces/{workspace_id}", tags=["Admin"])
-async def delete_workspace(workspace_id: str, admin_user: UserInfo = Depends(verify_admin)):
-    """Delete a workspace and all its content - admin only"""
+@router.delete("/admin/workspaces/{workspace_id}", tags=["Admin", "API Key Access"])
+async def delete_workspace(
+    workspace_id: str,
+    caller: DualAuthUserInfo = Depends(verify_workspace_management_access),
+):
+    """Delete a workspace and all its content.
+
+    An admin may delete any workspace; an organization-level API key may only
+    delete workspaces belonging to the organization it is pinned to.
+    """
     from services.database_service import OrganizationService
 
     try:
+        if caller.auth_method == "api_key":
+            workspace = await OrganizationService.get_workspace_by_id_any_organization(workspace_id)
+            await verify_user_organization_access(caller, workspace.organization_id)
+
         success = await OrganizationService.delete_workspace_admin(workspace_id)
         if success:
             return {"detail": "Workspace deleted successfully"}

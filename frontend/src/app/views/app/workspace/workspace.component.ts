@@ -167,13 +167,10 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     // Get the workspace id from the route parameters
     this.routeParamsSubscription = this.route.paramMap.subscribe(params => {
       const workspaceId = params.get('workspaceId');
-      if (workspaceId) {
-        // Load workspace
-        this.loadWorkspace(workspaceId);
-        this.changingService.setWorkspaceId(workspaceId);
-        this.notificationService.setWorkspaceId(workspaceId);
-        this.kpiService.setWorkspaceId(workspaceId);
-      }
+      // The workspace-scoped services are pointed at it once it has loaded, in
+      // loadWorkspace - they resolve their URLs from the active organization,
+      // which loading a workspace of another organization may still switch.
+      if (workspaceId) this.loadWorkspace(workspaceId);
 
       // Get the card id from the route if available
       const cardId = params.get('cardId');
@@ -266,16 +263,36 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     apiService
       .getWorkspace(workspaceId)
       .then((workspaceObservable: any) => {
-        workspaceObservable.subscribe((workspace: any) => {
-          // Initialize both services with the combined workspace data
-          this.CardsService.initializeFromWorkspace(workspace);
-          this.storylineService.initializeFromWorkspace(workspace, this.CardsService);
+        workspaceObservable.subscribe({
+          next: (workspace: any) => {
+            // Initialize both services with the combined workspace data
+            this.CardsService.initializeFromWorkspace(workspace);
+            this.storylineService.initializeFromWorkspace(workspace, this.CardsService);
+
+            // The active organization is settled now, so the services that
+            // query it can safely be pointed at the workspace
+            this.changingService.setWorkspaceId(workspaceId);
+            this.notificationService.setWorkspaceId(workspaceId);
+            this.kpiService.setWorkspaceId(workspaceId);
+          },
+          // The request itself can fail (deleted workspace, or one in an
+          // organization the user has no access to); without this the panels
+          // would stay on the loading spinner for good.
+          error: (error: any) => this.handleWorkspaceLoadError(error),
         });
       })
-      .catch(error => {
-        console.error('Error loading workspace:', error);
-        this.router.navigate(['']);
-      });
+      .catch(error => this.handleWorkspaceLoadError(error));
+  }
+
+  private handleWorkspaceLoadError(error: any): void {
+    console.error('Error loading workspace:', error);
+    this.CardsService.cancelLoading();
+    this.snackBar.open(
+      this.translate.instant('workspaces.workspaceUnavailable'),
+      this.translate.instant('common.close'),
+      { duration: 5000 }
+    );
+    this.router.navigate(['']);
   }
 
   private handleCardIdFromRoute(cardId: string): void {
