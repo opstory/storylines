@@ -402,8 +402,16 @@ class CardService:
 
     @staticmethod
     async def get_card_by_id(card_id: str) -> Card:
-        """Get card by ID"""
-        card = await Card.get(card_id)
+        """Get card by ID
+
+        A card ID that isn't a valid ObjectId is reported as a missing card
+        rather than a server error - these come straight from URLs.
+        """
+        try:
+            card = await Card.get(card_id)
+        except ValidationError:
+            card = None
+
         if not card:
             raise HTTPException(status_code=404, detail="Card not found")
         return card
