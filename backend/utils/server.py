@@ -88,7 +88,7 @@ def build_server(
     app.version = VERSION
 
     # Health route
-    @app.get("/health", tags=["Health"])
+    @app.get(f"{prefix}/health", tags=["Health"])
     async def health():
         return {"name": NAME, "version": VERSION, "status": "ok"}
 
