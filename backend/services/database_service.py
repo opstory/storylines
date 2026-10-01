@@ -721,7 +721,7 @@ class CardService:
             source=source,
             status=status,
             deadline=card_data.deadline if is_todo else None,
-            reminder_date=card_data.reminder_date if is_todo else None,
+            reminder_date=card_data.reminder_date,
         )
 
         await card.insert()
