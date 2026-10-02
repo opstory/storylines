@@ -187,7 +187,18 @@
 
   <!-- NER content panel -->
   <div class="ner-content" *ngIf="selectedTabId === 'ner' && hasNerContent()">
-    <app-ner-display [text]="card.title" [entities]="card.content['ner']"></app-ner-display>
+    <ng-container *ngIf="hasDescriptionNer(); else titleNerOnly">
+      <label class="ner-section-label">{{ 'cards.detail.titleLabel' | translate }}</label>
+      <app-ner-display [text]="card.title" [entities]="nerEntities('title')"></app-ner-display>
+      <label class="ner-section-label">{{ 'cards.detail.descriptionLabel' | translate }}</label>
+      <app-ner-display
+        [text]="card.description ?? ''"
+        [entities]="nerEntities('description')"
+      ></app-ner-display>
+    </ng-container>
+    <ng-template #titleNerOnly>
+      <app-ner-display [text]="card.title" [entities]="nerEntities('title')"></app-ner-display>
+    </ng-template>
   </div>
 
   <!-- Content, comments & audit -->

@@ -1,4 +1,12 @@
-import { Component, OnInit, OnDestroy, inject, HostListener, Injector, ViewChild } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  OnDestroy,
+  inject,
+  HostListener,
+  Injector,
+  ViewChild,
+} from '@angular/core';
 import { Overlay } from '@angular/cdk/overlay';
 import { CommonModule } from '@angular/common';
 import { SharedMaterialModule } from '../../../shared/shared-material.module';
@@ -52,7 +60,7 @@ import {
   TabComponent as RteTabComponent,
 } from '@design-system-rte/angular';
 import { TabItemProps } from '@design-system-rte/core/components/tab/tab.interface';
-import { NerDisplayComponent } from '../ner-display/ner-display.component';
+import { NerDisplayComponent, NerEntity } from '../ner-display/ner-display.component';
 import { MentionController } from '../../../shared/mention/mention.controller';
 import { highlightMentions } from '../../../shared/mention/mention.util';
 
@@ -334,8 +342,20 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
   }
 
   hasNerContent(): boolean {
+    return this.nerEntities('title').length > 0 || this.hasDescriptionNer();
+  }
+
+  hasDescriptionNer(): boolean {
+    return !!this.card.description && this.nerEntities('description').length > 0;
+  }
+
+  // content.ner is either the legacy flat list of title entities, or { title, description }
+  nerEntities(field: 'title' | 'description'): NerEntity[] {
     const ner = this.card.content?.['ner'];
-    return Array.isArray(ner) && ner.length > 0;
+    const NO_NER_ENTITIES: NerEntity[] = [];
+    if (Array.isArray(ner)) return field === 'title' ? ner : NO_NER_ENTITIES;
+    const entities = ner?.[field];
+    return Array.isArray(entities) ? entities : NO_NER_ENTITIES;
   }
 
   initTabOptions(): void {
@@ -606,7 +626,11 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
 
     dialogRef.afterClosed().subscribe((result?: CopyToWorkspaceDialogResult) => {
       if (!result) return;
-      this.cardsService.copyCardsToWorkspace([this.card._id], result.organizationId, result.workspaceId);
+      this.cardsService.copyCardsToWorkspace(
+        [this.card._id],
+        result.organizationId,
+        result.workspaceId
+      );
     });
   }
 
