@@ -21,6 +21,11 @@ export interface KpiValue {
   count: number;
 }
 
+// A KPI offered in the KPI selector, shown in the top bar when selected
+export interface KpiOption extends KpiValue {
+  selected: boolean;
+}
+
 export const DEFAULT_KPI_CONFIGS: KpiConfig[] = [
   {
     id: 'reminders',

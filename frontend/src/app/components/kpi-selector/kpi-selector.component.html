@@ -1,0 +1,52 @@
+<div class="kpi-selector" role="dialog" [attr.aria-label]="'kpiConfig.title' | translate">
+  <rte-searchbar
+    [id]="inputId"
+    [label]="'kpiConfig.searchPlaceholder' | translate"
+    [showResetButton]="true"
+    [appearance]="'secondary'"
+    [value]="searchTerm"
+    (valueChange)="onSearchChange($event)"
+    (clear)="onSearchChange('')"
+    width="100%"
+  ></rte-searchbar>
+
+  <div class="kpi-options">
+    <ng-container *ngFor="let option of visibleBaseOptions; trackBy: trackByOption">
+      <ng-container *ngTemplateOutlet="optionRow; context: { $implicit: option }"></ng-container>
+    </ng-container>
+
+    <div
+      class="separator"
+      *ngIf="visibleBaseOptions.length > 0 && visibleTagOptions.length > 0"
+      role="separator"
+    ></div>
+
+    <ng-container *ngFor="let option of visibleTagOptions; trackBy: trackByOption">
+      <ng-container *ngTemplateOutlet="optionRow; context: { $implicit: option }"></ng-container>
+    </ng-container>
+
+    <div
+      class="no-results"
+      *ngIf="visibleBaseOptions.length === 0 && visibleTagOptions.length === 0"
+    >
+      {{ 'kpiConfig.noResults' | translate: { term: searchTerm } }}
+    </div>
+  </div>
+</div>
+
+<ng-template #optionRow let-option>
+  <button
+    type="button"
+    class="kpi-option"
+    [class.selected]="option.selected"
+    [attr.aria-pressed]="option.selected"
+    (click)="toggled.emit(option)"
+  >
+    <span class="check-slot">
+      <rte-icon *ngIf="option.selected" name="check" [size]="20"></rte-icon>
+    </span>
+    <mat-icon class="kpi-icon">{{ option.config.icon }}</mat-icon>
+    <span class="kpi-label">{{ option.config.label }}</span>
+    <app-counter [count]="option.count" [hideZeroCount]="false" />
+  </button>
+</ng-template>

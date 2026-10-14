@@ -19,7 +19,6 @@
     display: flex;
     align-items: center;
     gap: 0.3rem;
-    cursor: pointer;
 
     .kpi-icon {
       font-size: 20px;
@@ -45,11 +44,20 @@
     display: none;
   }
 
+  // Sits right after the last KPI; pulled closer than the KPI-to-KPI gap.
+  .edit-kpi-btn {
+    margin-left: 8px;
+  }
+
   .no-kpi {
     display: flex;
     align-items: center;
     gap: 0.5rem;
     padding: 0.5rem 1rem;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
     cursor: pointer;
     opacity: 0.6;
     transition: all 0.2s ease;
@@ -70,12 +78,16 @@
       opacity: 1;
     }
   }
+}
 
-  &:hover {
-    .info {
-      cursor: pointer;
-    }
-  }
+// Centered on the screen, just below the KPI row (top is set from the row's position on open).
+.kpi-selector-popover {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  width: 480px;
+  max-width: calc(100vw - 32px);
 }
 
 // Invisible clone of .info-list, always laid out on one row, used only to

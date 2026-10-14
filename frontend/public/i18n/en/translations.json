@@ -218,13 +218,8 @@
   },
   "kpiConfig": {
     "title": "Configure indicators",
-    "addTagTitle": "Add a tag indicator",
-    "selectTag": "Select a tag",
-    "addTag": "Add the tag",
-    "noTags": "No tag available to create indicators.",
-    "reset": "Reset to default",
-    "save": "Save",
-    "resetConfirm": "Are you sure you want to reset KPIs to their default values? This will remove all custom tag KPIs."
+    "searchPlaceholder": "Search an indicator or a tag",
+    "noResults": "No indicator matches \"{{term}}\""
   },
   "pastePreview": {
     "title": "Preview cards to create",

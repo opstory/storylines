@@ -45,9 +45,28 @@ export class KpiService {
     this.updateConfigs([...configs, newConfig]);
   }
 
-  // Reset to default configurations (no KPIs enabled)
-  public resetToDefaults(): void {
-    this.updateConfigs([...DEFAULT_KPI_CONFIGS]);
+  // Toggle a built-in KPI, restoring it from the defaults if it's missing from the saved configs
+  public toggleBaseKpi(id: string): void {
+    const configs = this.getConfigs();
+    if (configs.some(c => c.id === id)) {
+      this.updateConfigs(configs.map(c => (c.id === id ? { ...c, enabled: !c.enabled } : c)));
+      return;
+    }
+    const defaultConfig = DEFAULT_KPI_CONFIGS.find(c => c.id === id);
+    if (defaultConfig) this.updateConfigs([...configs, { ...defaultConfig, enabled: true }]);
+  }
+
+  // Toggle a tag KPI: removed when shown, otherwise re-enabled or added
+  public toggleTagKpi(tagName: string): void {
+    const configs = this.getConfigs();
+    const existing = configs.find(c => c.type === 'tag' && c.tagName === tagName);
+    if (!existing) {
+      this.addTagKpi(tagName);
+    } else if (existing.enabled) {
+      this.updateConfigs(configs.filter(c => c !== existing));
+    } else {
+      this.updateConfigs(configs.map(c => (c === existing ? { ...c, enabled: true } : c)));
+    }
   }
 
   private getStorageKey(): string | null {

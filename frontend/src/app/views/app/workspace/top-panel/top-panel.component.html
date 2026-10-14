@@ -1,22 +1,45 @@
 <div class="info-list" [class.compact]="isCompact" #infoList>
   <ng-container *ngIf="kpiValues.length > 0; else noKpi">
-    <div
-      class="info"
-      *ngFor="let kpi of kpiValues"
-      (click)="openKpiConfig(); $event.stopPropagation()"
-    >
+    <div class="info" *ngFor="let kpi of kpiValues">
       <mat-icon class="kpi-icon">{{ kpi.config.icon }}</mat-icon>
       <div class="label">{{ kpi.config.label }}</div>
       <app-counter [count]="kpi.count" [hideZeroCount]="false" />
     </div>
+    <rte-icon-button
+      name="edit"
+      size="m"
+      appearance="filled"
+      variant="text"
+      class="edit-kpi-btn"
+      [matTooltip]="'kpiConfig.title' | translate"
+      [ariaLabel]="'kpiConfig.title' | translate"
+      [ariaExpanded]="isSelectorOpen"
+      ariaHaspopup="dialog"
+      (click)="toggleSelector()"
+    ></rte-icon-button>
   </ng-container>
   <ng-template #noKpi>
-    <div class="no-kpi" (click)="openKpiConfig()">
+    <button
+      type="button"
+      class="no-kpi"
+      [attr.aria-expanded]="isSelectorOpen"
+      aria-haspopup="dialog"
+      (click)="toggleSelector()"
+    >
       <mat-icon>settings</mat-icon>
       <span>{{ 'kpiConfig.title' | translate }}</span>
-    </div>
+    </button>
   </ng-template>
 </div>
+
+<app-kpi-selector
+  *ngIf="isSelectorOpen"
+  class="kpi-selector-popover"
+  [style.top.px]="selectorTop"
+  [baseOptions]="baseOptions"
+  [tagOptions]="tagOptions"
+  (toggled)="onKpiToggled($event)"
+/>
 
 <div class="measure-wrapper">
   <div class="info-list measure" #measureList aria-hidden="true">
@@ -25,5 +48,14 @@
       <div class="label">{{ kpi.config.label }}</div>
       <app-counter [count]="kpi.count" [hideZeroCount]="false" />
     </div>
+    <rte-icon-button
+      *ngIf="kpiValues.length > 0"
+      class="edit-kpi-btn"
+      name="edit"
+      size="m"
+      appearance="filled"
+      variant="text"
+      [tabIndex]="-1"
+    ></rte-icon-button>
   </div>
 </div>

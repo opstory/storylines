@@ -218,13 +218,8 @@
   },
   "kpiConfig": {
     "title": "Configurer les indicateurs",
-    "addTagTitle": "Ajouter un indicateur de tag",
-    "selectTag": "Sélectionner un tag",
-    "addTag": "Ajouter le tag",
-    "noTags": "Aucun tag disponible pour créer des indicateurs.",
-    "reset": "Remettre par défaut",
-    "save": "Sauvegarder",
-    "resetConfirm": "Êtes-vous sûr de vouloir réinitialiser les KPIs aux valeurs par défaut ? Cela supprimera tous les KPIs de tag personnalisés."
+    "searchPlaceholder": "Rechercher un indicateur ou un tag",
+    "noResults": "Aucun indicateur ne correspond à « {{term}} »"
   },
   "pastePreview": {
     "title": "Aperçu des cartes à créer",
