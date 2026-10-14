@@ -81,11 +81,13 @@
     <mat-form-field appearance="outline" class="full-width">
       <textarea
         matInput
+        class="title-textarea"
+        cdkTextareaAutosize
+        cdkAutosizeMinRows="1"
         [(ngModel)]="editedTitle"
         (ngModelChange)="onTitleInput()"
         (keydown)="onEditKeydown($event)"
         autofocus
-        rows="1"
         [placeholder]="'cards.detail.placeholder' | translate"
       ></textarea>
     </mat-form-field>

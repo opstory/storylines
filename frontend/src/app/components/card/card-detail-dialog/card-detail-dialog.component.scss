@@ -89,6 +89,12 @@
       width: 100%;
     }
 
+    // Grows with its content (cdkTextareaAutosize), so manual resizing is disabled
+    .title-textarea {
+      resize: none;
+      overflow: hidden;
+    }
+
     .field-label {
       display: block;
       margin-bottom: 4px;

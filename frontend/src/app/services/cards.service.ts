@@ -542,7 +542,6 @@ export class CardsService implements OnDestroy {
         deletedCardsObservable.subscribe({
           next: response => {
             this.deletedCardsSubject.next(response);
-            console.log(response);
             resolve();
           },
           error: error => {
