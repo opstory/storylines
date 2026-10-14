@@ -1,4 +1,5 @@
 import {
+  ChangeDetectorRef,
   Component,
   OnInit,
   OnDestroy,
@@ -164,6 +165,7 @@ export class CardComponent implements OnInit, OnDestroy, OnChanges {
   private organizationStore = inject(OrganizationStoreService);
   private snackBar = inject(MatSnackBar);
   private cardHoverService = inject(CardHoverService);
+  private cdr = inject(ChangeDetectorRef);
   private storylineService = inject(StorylineService);
   private collectionService = inject(CollectionService);
   private router = inject(Router);
@@ -215,8 +217,13 @@ export class CardComponent implements OnInit, OnDestroy, OnChanges {
     );
 
     // Subscribe to hovered card changes
+    // Cards inside an OnPush parent (storylines) aren't re-checked on their own,
+    // so mark the view dirty when this card's hover state changes
     this.hoverSubscription = this.cardHoverService.hoveredCardId$.subscribe(hoveredCardId => {
-      this.isHovered = hoveredCardId === this.card._id;
+      const isHovered = hoveredCardId === this.card._id;
+      if (isHovered === this.isHovered) return;
+      this.isHovered = isHovered;
+      this.cdr.markForCheck();
     });
 
     // Remove the new card animation class after animation completes (0.6s)

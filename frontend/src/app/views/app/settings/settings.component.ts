@@ -4,6 +4,7 @@ import { OrganizationStoreService } from '../../../services/organization-store.s
 import { AuthService } from '../../../services/auth.service';
 import { NotificationService } from '../../../services/notification.service';
 import { WorkspacePanelsService } from '../../../services/resizable-panels.service';
+import { CardHoverService } from '../../../services/card-hover.service';
 import { AdminService } from '../../../services/admin.service';
 import { ActivatedRoute } from '@angular/router';
 import { UserInfo } from '../../../models/user';
@@ -87,6 +88,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
   workspaces: Workspace[] = [];
   isLoadingWorkspaces: boolean = false;
   preferredWorkspaceId: string | null = null;
+  highlightLinkedCards = false;
   userOrganizationId: string | null = null;
 
   // For checking self-admin removal (may be used in templates)
@@ -99,6 +101,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
   private readonly activatedRoute = inject(ActivatedRoute);
   private readonly translate = inject(TranslateService);
   private readonly languageService = inject(LanguageService);
+  private readonly cardHoverService = inject(CardHoverService);
   private languageSubscription?: Subscription;
 
   constructor(
@@ -119,6 +122,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
       this.userInfo = info;
       this.snoozeDuration = this.notificationService.snoozeDuration;
       this.preferredWorkspaceId = info?.preferred_workspace || null;
+      this.highlightLinkedCards = !!info?.highlight_linked_cards;
     });
 
     this.notificationSettings = this.notificationService.getSettings();
@@ -300,6 +304,24 @@ export class SettingsComponent implements OnInit, OnDestroy {
       error: error => {
         console.error('Error updating preferred workspace:', error);
         this.openTranslatedSnackBar('settings.workspaces.updateError');
+      },
+    });
+  }
+
+  updateHighlightLinkedCards(enabled: boolean): void {
+    // Applied right away, and rolled back if the backend rejects it
+    this.highlightLinkedCards = enabled;
+    this.cardHoverService.setHoverEnabled(enabled);
+
+    this.apiService.updateUserPreferences({ highlight_linked_cards: enabled }).subscribe({
+      next: () => {
+        if (this.userInfo) this.userInfo.highlight_linked_cards = enabled;
+      },
+      error: error => {
+        console.error('Error updating highlight linked cards:', error);
+        this.highlightLinkedCards = !enabled;
+        this.cardHoverService.setHoverEnabled(!enabled);
+        this.openTranslatedSnackBar('settings.workspaces.highlightLinkedCardsError');
       },
     });
   }

@@ -23,15 +23,13 @@ import {
   NewCardDialogComponent,
   NewCardDialogData,
 } from '../new-card-dialog/new-card-dialog.component';
-import { DeletedCardsDialogComponent } from './deleted-cards-dialog/deleted-cards-dialog.component';
 import {
   BacklogFilter,
   backlogFilterFromQueryParams,
   backlogFilterToQueryParams,
 } from '../../../../models/backlog-filter';
-import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { CollapsiblePanelComponent } from '../../../../components/collapsible-panel/collapsible-panel.component';
-import { CardHoverService } from '../../../../services/card-hover.service';
+import { DeletedCardsPanelService } from '../../../../services/deleted-cards-panel.service';
 import { WorkspacePanelsService } from '../../../../services/resizable-panels.service';
 import { KeyboardNavigationService } from '../../../../services/keyboard-navigation.service';
 import { StorylineService } from '../../../../services/storyline.service';
@@ -40,7 +38,6 @@ import { CardDetailDialogService } from '../../../../services/card-detail-dialog
 import { DragStateService } from '../../../../services/drag-state.service';
 import { CardContentFormatterService } from '../../../../services/card-content-formatter.service';
 import { CollectionService } from '../../../../services/collections.service';
-import { IconButtonComponent as RteIconButtonComponent } from '@design-system-rte/angular';
 
 @Component({
   selector: 'app-backlog',
@@ -50,7 +47,6 @@ import { IconButtonComponent as RteIconButtonComponent } from '@design-system-rt
     CardComponent,
     BacklogFilterComponent,
     CollapsiblePanelComponent,
-    RteIconButtonComponent,
     NewCardDialogComponent,
   ],
   templateUrl: './backlog.component.html',
@@ -63,7 +59,6 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
   filteredCards$: Observable<Card[]>;
   loading = true;
   panelCollapsed = false;
-  hoverEnabled = false;
   // Emits the source ID while dragging a card out of a storyline/collection so it can be dropped back to remove it
   // Emits null when not applicable
   showRemoveFromSourceDropZone$: Observable<string | null>;
@@ -71,7 +66,6 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
   selectedCardId$: Observable<string | null>;
   isNavigationActive$: Observable<boolean>;
   newCardDialogData: NewCardDialogData | null = null;
-  private deletedCardsDialogRef: MatDialogRef<DeletedCardsDialogComponent> | null = null;
 
   // Filter state, seeded from the URL's query params so a shared link reopens
   // with the same filters. Exposed for the filter component to seed its form.
@@ -86,7 +80,7 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
   }>();
   @Output() collapseChange = new EventEmitter<boolean>();
 
-  private cardHoverService = inject(CardHoverService);
+  private deletedCardsPanelService = inject(DeletedCardsPanelService);
   private keyboardNavigationService = inject(KeyboardNavigationService);
   private storylineService = inject(StorylineService);
   private keyboardShortcutService = inject(KeyboardShortcutService);
@@ -100,7 +94,6 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
   constructor(
     private cardsService: CardsService,
     private filterService: BacklogFilterService,
-    private dialog: MatDialog,
     private router: Router,
     private route: ActivatedRoute
   ) {
@@ -276,10 +269,7 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
   }
 
   private isDialogOpen(): boolean {
-    return (
-      this.newCardDialogData !== null ||
-      (this.deletedCardsDialogRef !== null && this.deletedCardsDialogRef.getState() !== 2)
-    );
+    return this.newCardDialogData !== null || this.deletedCardsPanelService.isOpen();
   }
 
   // TrackBy function to prevent unnecessary re-rendering of cards
@@ -331,31 +321,11 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
     this.panelCollapsed = event;
   }
 
-  openDeletedCardsModal(): void {
-    if (this.deletedCardsDialogRef && this.deletedCardsDialogRef.getState() !== 2) return;
-
-    this.deletedCardsDialogRef = this.dialog.open(DeletedCardsDialogComponent, {
-      width: '700px',
-      maxWidth: '90vw',
-      maxHeight: '80vh',
-      data: { cardsService: this.cardsService },
-    });
-
-    this.deletedCardsDialogRef.afterClosed().subscribe(result => {
-      this.deletedCardsDialogRef = null;
-    });
-  }
-
   selectAllCards(): void {
     this.dragStateService.clearGroup();
     this.filteredCards$.pipe(take(1)).subscribe(cards => {
       cards.forEach(card => this.dragStateService.addToGroup(card._id, null));
     });
-  }
-
-  toggleHoverEffect(): void {
-    this.cardHoverService.toggleHoverEffect();
-    this.hoverEnabled = this.cardHoverService.isHoverEnabled();
   }
 
   // Remove dragged cards from their originating storyline/collection when they are

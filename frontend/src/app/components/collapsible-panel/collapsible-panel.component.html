@@ -12,6 +12,7 @@
         <span class="panel-title"> {{ headerTitle }}</span>
         <app-counter *ngIf="countValue !== null && !isCollapsed" [count]="countValue"></app-counter>
       </button>
+      <!-- actions -->
       <app-counter
         *ngIf="countValue !== null && isCollapsed"
         [count]="countValue"
@@ -30,6 +31,9 @@
         size="l"
       >
       </rte-icon-button>
+
+      <!-- Spacer -->
+      <div style="flex: 1"></div>
 
       <!-- Header actions -->
       <ng-content select="[slot=header-actions]"></ng-content>

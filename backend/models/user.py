@@ -36,6 +36,7 @@ class User(Document):
     is_admin: bool = Field(default=False)
     snooze_duration: int = Field(default=5)  # Snooze duration in minutes
     preferred_workspace: Optional[str] = None  # User's preferred workspace ID
+    highlight_linked_cards: bool = Field(default=False)  # Highlight a card's linked cards on hover
     created_at: datetime = Field(default_factory=paris_now)
     updated_at: datetime = Field(default_factory=paris_now)
     last_connection: Optional[datetime] = None
@@ -65,6 +66,7 @@ class UserInfo(BaseModel):
     active_organization_id: Optional[str] = None
     snooze_duration: int = 5
     preferred_workspace: Optional[str] = None
+    highlight_linked_cards: bool = False
 
 
 class UserProfile(BaseModel):

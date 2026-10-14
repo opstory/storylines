@@ -25,6 +25,17 @@
       </div>
     </div>
 
+    <!-- Deleted Cards Panel (workspace only) -->
+    <div
+      class="notification-panel-overlay"
+      *ngIf="(showDeletedCardsPanel$ | async) && (workspaceName$ | async)"
+      (click)="hideDeletedCardsPanel()"
+    >
+      <div class="notification-panel-container" (click)="$event.stopPropagation()">
+        <app-deleted-cards-panel></app-deleted-cards-panel>
+      </div>
+    </div>
+
     <!-- Global Search Panel -->
     <app-global-search-panel *ngIf="showGlobalSearchPanel$ | async" />
   </div>

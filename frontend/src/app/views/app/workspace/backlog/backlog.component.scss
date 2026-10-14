@@ -15,11 +15,36 @@
       padding-left: 0px;
     }
 
-    button {
-      &.active {
-        mat-icon {
-          color: var(--mat-sys-primary);
-        }
+    // Same look as a size "l", variant "text" rte-icon-button
+    .select-all-btn {
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+      height: 40px;
+      padding: 6px 8px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--content-brand-default);
+      cursor: pointer;
+
+      &:hover {
+        background: var(--background-brand-inverse-hover);
+      }
+
+      &:active {
+        background: var(--background-brand-inverse-pressed);
+      }
+
+      &:focus-visible {
+        outline: 1px solid var(--border-brand-focused);
+        outline-offset: 4px;
+      }
+
+      mat-icon {
+        font-size: 24px;
+        width: 24px;
+        height: 24px;
       }
     }
   }

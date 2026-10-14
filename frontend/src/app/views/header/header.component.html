@@ -1,17 +1,25 @@
 <div class="app-toolbar">
   <div class="toolbar-content">
-    <!-- App Logo/Title or Workspace Title on the left -->
+    <!-- App title, or Zones / {workspace} breadcrumbs inside a workspace -->
     <div class="toolbar-left">
-      <div class="app-title" (click)="navigateToHome()">
-        <!-- Workspace title with icon -->
-        <ng-container *ngIf="workspaceName; else appTitle">
-          <h2 class="workspace-name">{{ workspaceName }}</h2>
-        </ng-container>
-        <!-- Default app title -->
-        <ng-template #appTitle>
+      <rte-breadcrumbs
+        *ngIf="workspaceName; else appTitle"
+        class="workspace-breadcrumbs"
+        [items]="[
+          {
+            label: 'workspaces.zones' | translate,
+            link: '/',
+            routerLinkConfig: { queryParams: { jumpToDefaultWorkspace: false } },
+          },
+          { label: workspaceName, link: '' },
+        ]"
+        [breadcrumbItemMaxWidth]="300"
+      />
+      <ng-template #appTitle>
+        <div class="app-title" (click)="navigateToHome()">
           <h2>Storylines</h2>
-        </ng-template>
-      </div>
+        </div>
+      </ng-template>
     </div>
 
     <!-- Center content - Top Panel KPIs -->
@@ -27,10 +35,24 @@
         *ngIf="workspaceName"
         (click)="onSearchClick()"
         [matTooltip]="'header.search' | translate"
-        appearance="filled"
-        variant="text"
+        appearance="outlined"
+        variant="secondary"
         icon
-        size="l"
+        size="m"
+      >
+      </rte-icon-button>
+
+      <!-- Deleted cards button -->
+      <rte-icon-button
+        name="trash-restore"
+        *ngIf="workspaceName"
+        (click)="toggleDeletedCards()"
+        [matTooltip]="'deletedCards.title' | translate"
+        [ariaLabel]="'deletedCards.title' | translate"
+        appearance="outlined"
+        variant="secondary"
+        icon
+        size="m"
       >
       </rte-icon-button>
 
@@ -39,10 +61,10 @@
         name="notification"
         (click)="toggleNotifications()"
         [matTooltip]="'header.notifications' | translate"
-        appearance="filled"
-        variant="text"
+        appearance="outlined"
+        variant="secondary"
         icon
-        size="l"
+        size="m"
       >
       </rte-icon-button>
 
@@ -51,10 +73,10 @@
         [name]="isDarkMode ? 'mode-light' : 'mode-dark'"
         (click)="toggleTheme()"
         [matTooltip]="'header.theme' | translate"
-        appearance="filled"
-        variant="text"
+        appearance="outlined"
+        variant="secondary"
         icon
-        size="l"
+        size="m"
       >
       </rte-icon-button>
 
@@ -63,10 +85,10 @@
         name="user-circle"
         [matMenuTriggerFor]="profileMenu"
         *ngIf="isLoggedIn"
-        appearance="filled"
-        variant="text"
+        appearance="outlined"
+        variant="secondary"
         icon
-        size="l"
+        size="m"
       >
       </rte-icon-button>
 

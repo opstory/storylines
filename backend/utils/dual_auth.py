@@ -66,6 +66,7 @@ async def verify_dual_auth(
             is_admin=default_user.is_admin,
             snooze_duration=default_user.snooze_duration,
             preferred_workspace=default_user.preferred_workspace,
+            highlight_linked_cards=default_user.highlight_linked_cards,
             auth_method="bearer",
         )
 
@@ -111,6 +112,7 @@ async def verify_dual_auth(
             is_admin=user_info.is_admin,
             snooze_duration=user_info.snooze_duration,
             preferred_workspace=user_info.preferred_workspace,
+            highlight_linked_cards=user_info.highlight_linked_cards,
             auth_method="bearer",
         )
 

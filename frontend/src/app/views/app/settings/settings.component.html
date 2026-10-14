@@ -303,6 +303,20 @@
 
           <div class="setting-row">
             <div class="setting-info">
+              <h3>{{ 'settings.workspaces.highlightLinkedCardsTitle' | translate }}</h3>
+              <p>{{ 'settings.workspaces.highlightLinkedCardsDescription' | translate }}</p>
+            </div>
+            <div class="setting-control">
+              <mat-slide-toggle
+                [checked]="highlightLinkedCards"
+                (change)="updateHighlightLinkedCards($event.checked)"
+              >
+              </mat-slide-toggle>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
               <h3>{{ 'settings.workspaces.resetLayoutTitle' | translate }}</h3>
               <p>{{ 'settings.workspaces.resetLayoutDescription' | translate }}</p>
             </div>

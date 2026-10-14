@@ -5,6 +5,7 @@ export interface UserInfo {
   is_admin: boolean;
   snooze_duration?: number;
   preferred_workspace?: string | null;
+  highlight_linked_cards?: boolean;
 }
 
 export interface UserProfile {

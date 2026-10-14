@@ -46,30 +46,6 @@
       [matTooltip]="'backlog.selectAllAction' | translate"
       (click)="$event.stopPropagation(); selectAllCards()"
       *ngIf="(filteredCards$ | async)?.length"
-      appearance="filled"
-      variant="text"
-      icon
-      size="l"
-    >
-    </rte-icon-button>
-    <rte-icon-button
-      [name]="hoverEnabled ? 'link' : 'link-off'"
-      [matTooltip]="
-        hoverEnabled ? ('backlog.disableHover' | translate) : ('backlog.enableHover' | translate)
-      "
-      [class.active]="hoverEnabled"
-      (click)="$event.stopPropagation(); toggleHoverEffect()"
-      appearance="filled"
-      variant="text"
-      icon
-      size="l"
-    >
-    </rte-icon-button>
-    <rte-icon-button
-      name="trash-restore"
-      [matTooltip]="'backlog.restoreDeleted' | translate"
-      (click)="$event.stopPropagation(); openDeletedCardsModal()"
-      appearance="filled"
       variant="text"
       icon
       size="l"

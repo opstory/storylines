@@ -14,6 +14,7 @@ import { AuthService } from '../../services/auth.service';
 import { UserInfo } from '../../models/user';
 import { NotificationService } from '../../services/notification.service';
 import { GlobalSearchService } from '../../services/global-search.service';
+import { DeletedCardsPanelService } from '../../services/deleted-cards-panel.service';
 import { KeyboardShortcutService } from '../../services/keyboard-shortcut.service';
 import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
@@ -22,6 +23,7 @@ import { FeaturesDialogComponent } from '../../components/features-dialog/featur
 import { environment } from '../../../environments/environment';
 import { TopPanelComponent } from '../app/workspace/top-panel/top-panel.component';
 import {
+  BreadcrumbsComponent as RteBreadcrumbsComponent,
   IconComponent as RteIconComponent,
   IconButtonComponent as RteIconButtonComponent,
 } from '@design-system-rte/angular';
@@ -45,6 +47,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
     TopPanelComponent,
     RteIconComponent,
     RteIconButtonComponent,
+    RteBreadcrumbsComponent,
   ],
   templateUrl: './header.component.html',
   styleUrl: './header.component.scss',
@@ -63,6 +66,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
     private authService: AuthService,
     private notificationService: NotificationService,
     private globalSearchService: GlobalSearchService,
+    private deletedCardsPanelService: DeletedCardsPanelService,
     private keyboardShortcutService: KeyboardShortcutService,
     private router: Router,
     private dialog: MatDialog,
@@ -111,8 +115,15 @@ export class HeaderComponent implements OnInit, OnDestroy {
     this.router.navigate(['/settings']);
   }
 
+  // The reminders and deleted cards panels share the same spot, so opening one closes the other
   toggleNotifications() {
+    this.deletedCardsPanelService.close();
     this.notificationService.togglePanel();
+  }
+
+  toggleDeletedCards() {
+    this.notificationService.hidePanel();
+    this.deletedCardsPanelService.toggle();
   }
 
   openHelpDialog() {

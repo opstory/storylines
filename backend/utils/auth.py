@@ -73,6 +73,7 @@ async def get_default_user_info() -> UserInfo:
         active_organization_id=user.active_organization_id,
         snooze_duration=user.snooze_duration,
         preferred_workspace=user.preferred_workspace,
+        highlight_linked_cards=user.highlight_linked_cards,
     )
 
 
@@ -210,6 +211,7 @@ async def get_user_from_token(token: str | None) -> UserInfo | None:
             active_organization_id=user.active_organization_id,
             snooze_duration=user.snooze_duration,
             preferred_workspace=user.preferred_workspace,
+            highlight_linked_cards=user.highlight_linked_cards,
         )
         return user_info
     except Exception as e:

@@ -1,0 +1,74 @@
+<div class="deleted-cards-panel">
+  <div class="panel-header">
+    <mat-icon>delete</mat-icon>
+    <h3>{{ 'deletedCards.title' | translate }}</h3>
+    <button
+      mat-icon-button
+      [matTooltip]="'common.refresh' | translate"
+      (click)="loadDeletedCards()"
+    >
+      <mat-icon>refresh</mat-icon>
+    </button>
+    <button mat-icon-button [matTooltip]="'common.close' | translate" (click)="closePanel()">
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+
+  <div class="panel-content">
+    <div class="loading" *ngIf="loading">
+      <mat-spinner diameter="24"></mat-spinner>
+    </div>
+
+    <ng-container *ngIf="!loading && (deletedCards$ | async) as deletedCards">
+      <div
+        *ngFor="let deletedCard of deletedCards; trackBy: trackByDeletedCardId"
+        class="deleted-card-item"
+      >
+        <div class="deleted-card-content">
+          <div class="deleted-card-title">{{ deletedCard.title }}</div>
+
+          <div class="deleted-card-meta" *ngIf="deletedCard.deleted_at">
+            {{
+              'deletedCards.deletedOn'
+                | translate
+                  : {
+                      date: (deletedCard.deleted_at | date: "dd/MM/YYYY 'at' HH:mm"),
+                      user: deletedCard.deleted_by
+                    }
+            }}
+          </div>
+
+          <div *ngIf="deletedCard.tags.length > 0" class="deleted-card-tags">
+            <mat-chip-set>
+              <mat-chip *ngFor="let tag of deletedCard.tags">{{ tag }}</mat-chip>
+            </mat-chip-set>
+          </div>
+
+          <div class="deletion-timer" *ngIf="deletedCard.deleted_at">
+            <mat-icon class="time-icon">schedule</mat-icon>
+            <span>
+              {{
+                'deletedCards.permanentDeletion'
+                  | translate: { time: getTimeUntilDeletion(deletedCard) }
+              }}
+            </span>
+          </div>
+        </div>
+
+        <button
+          mat-icon-button
+          class="restore-btn"
+          [matTooltip]="'deletedCards.restore' | translate"
+          (click)="restoreCard(deletedCard)"
+        >
+          <mat-icon>restore</mat-icon>
+        </button>
+      </div>
+
+      <div *ngIf="deletedCards.length === 0" class="empty-state">
+        <mat-icon>delete</mat-icon>
+        <p>{{ 'deletedCards.empty' | translate }}</p>
+      </div>
+    </ng-container>
+  </div>
+</div>

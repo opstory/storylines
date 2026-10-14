@@ -1,42 +1,33 @@
-import { Component, Inject, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { SharedMaterialModule } from '../../../../../shared/shared-material.module';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { SharedMaterialModule } from '../../shared/shared-material.module';
 import { Observable } from 'rxjs';
-import { Card } from '../../../../../models/card';
-import { CardsService } from '../../../../../services/cards.service';
+import { Card } from '../../models/card';
+import { CardsService } from '../../services/cards.service';
+import { DeletedCardsPanelService } from '../../services/deleted-cards-panel.service';
 import { TranslateService } from '@ngx-translate/core';
 
 @Component({
-  selector: 'app-deleted-cards-dialog',
+  selector: 'app-deleted-cards-panel',
+  standalone: true,
   imports: [CommonModule, SharedMaterialModule],
-  templateUrl: './deleted-cards-dialog.component.html',
-  styleUrl: './deleted-cards-dialog.component.scss',
+  templateUrl: './deleted-cards-panel.component.html',
+  styleUrl: './deleted-cards-panel.component.scss',
 })
-export class DeletedCardsDialogComponent implements OnInit, OnDestroy {
+export class DeletedCardsPanelComponent implements OnInit {
   deletedCards$: Observable<Card[]>;
   loading = true;
-  private cardsService: CardsService;
-  private timeUpdateInterval?: number;
 
-  constructor(
-    private dialogRef: MatDialogRef<DeletedCardsDialogComponent>,
-    private cdr: ChangeDetectorRef,
-    private translate: TranslateService,
-    @Inject(MAT_DIALOG_DATA) public data: { cardsService: CardsService }
-  ) {
-    this.cardsService = data.cardsService;
+  private cardsService = inject(CardsService);
+  private panelService = inject(DeletedCardsPanelService);
+  private translate = inject(TranslateService);
+
+  constructor() {
     this.deletedCards$ = this.cardsService.getDeletedCards();
   }
 
   ngOnInit(): void {
     this.loadDeletedCards();
-  }
-
-  ngOnDestroy(): void {
-    if (this.timeUpdateInterval) {
-      clearInterval(this.timeUpdateInterval);
-    }
   }
 
   loadDeletedCards(): void {
@@ -78,7 +69,7 @@ export class DeletedCardsDialogComponent implements OnInit, OnDestroy {
     return `${minutes}m`;
   }
 
-  close(): void {
-    this.dialogRef.close();
+  closePanel(): void {
+    this.panelService.close();
   }
 }

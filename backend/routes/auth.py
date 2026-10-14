@@ -13,6 +13,7 @@ router = APIRouter()
 class UserPreferencesUpdate(BaseModel):
     snooze_duration: int | None = None
     preferred_workspace: str | None = None
+    highlight_linked_cards: bool | None = None
 
 
 @router.get("/auth/me", response_model=UserInfoModel, tags=["Auth", "API Key Access"])
@@ -49,6 +50,9 @@ async def update_user_preferences(
             preferences.preferred_workspace if preferences.preferred_workspace else None
         )
 
+    if preferences.highlight_linked_cards is not None:
+        user.highlight_linked_cards = preferences.highlight_linked_cards
+
     await user.save()
 
     # Return updated user info
@@ -60,6 +64,7 @@ async def update_user_preferences(
         active_organization_id=user.active_organization_id,
         snooze_duration=user.snooze_duration,
         preferred_workspace=user.preferred_workspace,
+        highlight_linked_cards=user.highlight_linked_cards,
     )
     return updated_user_info
 
@@ -90,4 +95,5 @@ async def update_active_organization(
         active_organization_id=user.active_organization_id,
         snooze_duration=user.snooze_duration,
         preferred_workspace=user.preferred_workspace,
+        highlight_linked_cards=user.highlight_linked_cards,
     )

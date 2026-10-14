@@ -6,10 +6,12 @@ import { HeaderComponent } from './header/header.component';
 import { NotificationPanelComponent } from '../components/notification-panel/notification-panel.component';
 import { ChangingPanelComponent } from '../components/changing-panel/changing-panel.component';
 import { GlobalSearchPanelComponent } from '../components/global-search-panel/global-search-panel.component';
+import { DeletedCardsPanelComponent } from '../components/deleted-cards-panel/deleted-cards-panel.component';
 import { KeyboardShortcutService } from '../services/keyboard-shortcut.service';
 import { NotificationService } from '../services/notification.service';
 import { ChangingService } from '../services/changing.service';
 import { GlobalSearchService } from '../services/global-search.service';
+import { DeletedCardsPanelService } from '../services/deleted-cards-panel.service';
 import { SidenavService } from '../services/sidenav.service';
 import { MatDialog } from '@angular/material/dialog';
 import { HelpDialogComponent } from '../components/help-dialog/help-dialog.component';
@@ -27,6 +29,7 @@ import { TranslateService } from '@ngx-translate/core';
     NotificationPanelComponent,
     ChangingPanelComponent,
     GlobalSearchPanelComponent,
+    DeletedCardsPanelComponent,
   ],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss',
@@ -36,6 +39,7 @@ export class AppComponent implements OnInit, OnDestroy {
   showNotificationPanel$: Observable<boolean>;
   showChangingPanel$: Observable<boolean>;
   showGlobalSearchPanel$: Observable<boolean>;
+  showDeletedCardsPanel$: Observable<boolean>;
   workspaceName$: Observable<string | null>;
   private subscriptions: Subscription[] = [];
 
@@ -45,12 +49,14 @@ export class AppComponent implements OnInit, OnDestroy {
     private notificationService: NotificationService,
     private changingService: ChangingService,
     private globalSearchService: GlobalSearchService,
+    private deletedCardsPanelService: DeletedCardsPanelService,
     private sidenavService: SidenavService,
     private translate: TranslateService
   ) {
     this.showNotificationPanel$ = this.notificationService.showPanel$;
     this.showChangingPanel$ = this.changingService.isPanelOpen$;
     this.showGlobalSearchPanel$ = this.globalSearchService.isOpen$;
+    this.showDeletedCardsPanel$ = this.deletedCardsPanelService.isOpen$;
     this.workspaceName$ = this.sidenavService.workspaceName$;
   }
 
@@ -68,5 +74,9 @@ export class AppComponent implements OnInit, OnDestroy {
 
   hideNotificationPanel() {
     this.notificationService.hidePanel();
+  }
+
+  hideDeletedCardsPanel() {
+    this.deletedCardsPanelService.close();
   }
 }

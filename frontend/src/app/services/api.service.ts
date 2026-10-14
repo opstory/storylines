@@ -302,7 +302,10 @@ export class ApiService {
   }
 
   // User Preferences
-  updateUserPreferences(preferences: { snooze_duration?: number }): Observable<any> {
+  updateUserPreferences(preferences: {
+    snooze_duration?: number;
+    highlight_linked_cards?: boolean;
+  }): Observable<any> {
     return this.http.patch<any>(`${this.apiUrl}/auth/me/preferences`, preferences);
   }
 

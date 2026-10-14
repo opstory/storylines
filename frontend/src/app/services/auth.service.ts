@@ -127,6 +127,7 @@ export class AuthService {
         is_admin: backendUserInfo.is_admin || false,
         snooze_duration: backendUserInfo.snooze_duration || 5,
         preferred_workspace: backendUserInfo.preferred_workspace || null,
+        highlight_linked_cards: backendUserInfo.highlight_linked_cards || false,
       };
 
       // Mark auth as ready once user info is loaded
