@@ -7,12 +7,14 @@
   rteModalIcon="subtitles"
 >
   <ng-template #customContent>
-    <rte-tab
-      [options]="tabOptions"
-      [selectedTabId]="selectedTabId()"
-      (change)="onTabChange($event)"
-      style="width: 100%"
-    />
+    @if (allowPaste) {
+      <rte-tab
+        [options]="tabOptions"
+        [selectedTabId]="selectedTabId()"
+        (change)="onTabChange($event)"
+        style="width: 100%"
+      />
+    }
 
     <p class="required-hint">{{ 'newCardDialog.requiredFieldsHint' | translate }}</p>
 

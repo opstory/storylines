@@ -83,6 +83,8 @@ function toTimeOfDay(date: Date): TimeOfDay {
 })
 export class NewCardDialogComponent implements AfterViewInit, OnDestroy {
   @Input() data: NewCardDialogData = {};
+  // Hide the "Paste text" tab, for hosts that need to act on the created card via confirm
+  @Input() allowPaste = true;
   @Output() confirm = new EventEmitter<CardCreationWithAttachments>();
   @Output() cancel = new EventEmitter<void>();
 
@@ -118,8 +120,16 @@ export class NewCardDialogComponent implements AfterViewInit, OnDestroy {
   pastePreviewCards: ParsedCardData[] | null = null;
 
   readonly tabOptions = [
-    { id: 'create', label: this.translate.instant('newCardDialog.createTab'), panelId: 'create-panel' },
-    { id: 'paste', label: this.translate.instant('newCardDialog.pasteTab'), panelId: 'paste-panel' },
+    {
+      id: 'create',
+      label: this.translate.instant('newCardDialog.createTab'),
+      panelId: 'create-panel',
+    },
+    {
+      id: 'paste',
+      label: this.translate.instant('newCardDialog.pasteTab'),
+      panelId: 'paste-panel',
+    },
   ];
 
   readonly typeOptions: SegmentOptions[] = [
@@ -316,7 +326,11 @@ export class NewCardDialogComponent implements AfterViewInit, OnDestroy {
       this.cancel.emit();
       return;
     }
-    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && this.selectedTabId() === 'create') {
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      event.key === 'Enter' &&
+      this.selectedTabId() === 'create'
+    ) {
       if (this.isNewCardValid()) {
         event.preventDefault();
         this.createCard();

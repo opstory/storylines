@@ -292,6 +292,7 @@
     "seeInTimeline": "See in timeline",
     "empty": "No cards in this storyline",
     "addToStoryline": "Add to storyline",
+    "createCardAction": "Create a card",
     "renameAction": "Rename",
     "copyContentAction": "Copy content",
     "closeAction": "Close",

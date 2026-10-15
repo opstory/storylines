@@ -6,6 +6,15 @@
   (cancel)="onRenameCancel()"
 ></app-rename-storyline-dialog>
 
+<!-- Paste is hidden: pasted cards are created outside this dialog's confirm,
+     so they couldn't be added to the storyline -->
+<app-new-card-dialog
+  *ngIf="creatingCardInStoryline"
+  [allowPaste]="false"
+  (confirm)="onNewCardConfirm($event)"
+  (cancel)="onNewCardDialogCancel()"
+></app-new-card-dialog>
+
 <app-collapsible-panel
   [headerTitle]="'storylinePanel.title' | translate"
   icon="timeline"

@@ -15,7 +15,7 @@ import { StorylineService } from '../../../../services/storyline.service';
 import { CardsService } from '../../../../services/cards.service';
 
 import { Storyline } from '../../../../models/storyline';
-import { Card } from '../../../../models/card';
+import { Card, CardCreationWithAttachments } from '../../../../models/card';
 import { copyTextToClipboard } from '../../../../utils/clipboard';
 import { BacklogFilterService } from '../../../../services/backlog-filter.service';
 import { CardComponent } from '../../../../components/card/card.component';
@@ -24,6 +24,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AddStorylineDialogComponent } from './add-storyline-dialog/add-storyline-dialog.component';
 import { RenameStorylineDialogComponent } from '../../../../components/rename-storyline-dialog/rename-storyline-dialog.component';
+import { NewCardDialogComponent } from '../new-card-dialog/new-card-dialog.component';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { CollapsiblePanelComponent } from '../../../../components/collapsible-panel/collapsible-panel.component';
 import { WorkspacePanelsService } from '../../../../services/resizable-panels.service';
@@ -63,6 +64,7 @@ const defaultStorylineFilter: StorylineFilter = { searchText: '' };
     DropdownTriggerDirective,
     DropdownMenuComponent,
     RenameStorylineDialogComponent,
+    NewCardDialogComponent,
   ],
   templateUrl: './storyline.component.html',
   styleUrl: './storyline.component.scss',
@@ -108,6 +110,9 @@ export class StorylineComponent implements OnInit, OnDestroy {
   // Storyline currently being renamed, drives the rename dialog's *ngIf
   renamingStoryline: Storyline | null = null;
   renamingStorylineExisting: Storyline[] = [];
+
+  // Storyline a new card is being created from, drives the new-card dialog's *ngIf
+  creatingCardInStoryline: Storyline | null = null;
 
   // Id of the storyline whose kebab menu is currently open. The dropdown is
   // driven in controlled mode (rteDropdownAutoOpen="false") so that clicking
@@ -377,6 +382,12 @@ export class StorylineComponent implements OnInit, OnDestroy {
 
     const items: DropdownItemConfig[] = [
       {
+        id: `create-card-${storyline.id}`,
+        label: this.translate.instant('storylinePanel.createCardAction'),
+        leftIcon: 'add',
+        hasSeparator: true,
+      },
+      {
         id: `rename-${storyline.id}`,
         label: this.translate.instant('storylinePanel.renameAction'),
         leftIcon: 'edit',
@@ -420,7 +431,8 @@ export class StorylineComponent implements OnInit, OnDestroy {
     const itemId = event?.id || event?.item?.id;
     if (!itemId) return;
 
-    if (itemId.startsWith('rename-')) this.renameStoryline(storyline);
+    if (itemId.startsWith('create-card-')) this.openCreateCardDialog(storyline);
+    else if (itemId.startsWith('rename-')) this.renameStoryline(storyline);
     else if (itemId.startsWith('copy-content-')) this.copyStorylineContent(storyline);
     else if (itemId.startsWith('close-')) this.closeStoryline(storyline);
     else if (itemId.startsWith('reopen-')) this.reopenStoryline(storyline);
@@ -549,6 +561,30 @@ export class StorylineComponent implements OnInit, OnDestroy {
 
   onRenameCancel(): void {
     this.renamingStoryline = null;
+  }
+
+  openCreateCardDialog(storyline: Storyline): void {
+    // Force-destroy any stale instance first, same as renameStoryline
+    this.creatingCardInStoryline = null;
+    setTimeout(() => {
+      this.creatingCardInStoryline = storyline;
+      this.cdr.markForCheck();
+    });
+  }
+
+  // Create the card, then add it to the storyline the dialog was opened from
+  onNewCardConfirm(result: CardCreationWithAttachments): void {
+    const storyline = this.creatingCardInStoryline;
+    this.creatingCardInStoryline = null;
+    if (!storyline) return;
+
+    this.cardsService.addCardWithAttachments(result, card =>
+      this.storylineService.addCardToStoryline(storyline.id, card, this.cardsService)
+    );
+  }
+
+  onNewCardDialogCancel(): void {
+    this.creatingCardInStoryline = null;
   }
 
   closeStoryline(storyline: Storyline): void {
