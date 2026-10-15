@@ -52,6 +52,7 @@ import { IconComponent as RteIconComponent } from '@design-system-rte/angular';
 import { IconButtonComponent as RteIconButtonComponent } from '@design-system-rte/angular';
 import { BadgeDirective as RteBadgeDirective } from '@design-system-rte/angular';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { MentionHighlightPipe } from '../../shared/mention/mention-highlight.pipe';
 
 @Component({
   selector: 'app-card',
@@ -71,6 +72,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
     RteIconComponent,
     RteIconButtonComponent,
     TranslateModule,
+    MentionHighlightPipe,
   ],
   templateUrl: './card.component.html',
   styleUrl: './card.component.scss',

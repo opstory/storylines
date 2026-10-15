@@ -63,6 +63,7 @@ import { TabItemProps } from '@design-system-rte/core/components/tab/tab.interfa
 import { NerDisplayComponent, NerEntity } from '../ner-display/ner-display.component';
 import { MentionController } from '../../../shared/mention/mention.controller';
 import { highlightMentions } from '../../../shared/mention/mention.util';
+import { MentionHighlightPipe } from '../../../shared/mention/mention-highlight.pipe';
 
 interface CardDetailDialogData {
   card: Card;
@@ -93,6 +94,7 @@ interface CardDetailDialogData {
     RteIconButtonComponent,
     RteTabComponent,
     NerDisplayComponent,
+    MentionHighlightPipe,
   ],
 })
 export class CardDetailDialogComponent implements OnInit, OnDestroy {
@@ -138,8 +140,13 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
   newTag = '';
   readonly separatorKeysCodes = [ENTER, COMMA] as const;
 
-  // "@" mentions in the description textarea
+  // "@" mentions in the title and description textareas
   organizationUserIds: string[] = [];
+  readonly titleMention = new MentionController(
+    this.overlay,
+    this.injector,
+    () => this.organizationUserIds
+  );
   readonly descriptionMention = new MentionController(
     this.overlay,
     this.injector,
@@ -242,7 +249,7 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     // Load the featured attachment, if any, for the full-size preview tab
     this.loadFeaturedAttachment();
 
-    // Candidate list for "@" mentions in the description
+    // Candidate list for "@" mentions in the title and description
     this.organizationStore.getOrganizationUsers().then(userIds => {
       this.organizationUserIds = userIds;
     });
@@ -333,6 +340,7 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     this.keyboardShortcutService.unregisterShortcut(this.deleteCardShortcut);
     this.keyboardShortcutService.unregisterShortcut(this.copyCardContentShortcut);
     this.keyboardShortcutService.unregisterShortcut(this.saveShortcut);
+    this.titleMention.close();
     this.descriptionMention.close();
 
     if (this.featuredAttachmentImageUrl) URL.revokeObjectURL(this.featuredAttachmentImageUrl);
@@ -581,6 +589,20 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     if (event.key === 'Enter' && event.ctrlKey) {
       this.saveChanges();
     }
+  }
+
+  // Title textarea: lets the mention popup intercept navigation keys first
+  onTitleKeydown(event: KeyboardEvent): void {
+    if (this.titleMention.handleKeydown(event)) return;
+    this.onEditKeydown(event);
+  }
+
+  onTitleRawInput(event: Event): void {
+    this.titleMention.handleInput(event);
+  }
+
+  onTitleBlur(): void {
+    this.titleMention.close();
   }
 
   // Description textarea: lets the mention popup intercept navigation keys first

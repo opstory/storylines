@@ -1,7 +1,16 @@
-import { Component, ElementRef, EventEmitter, Input, Output, QueryList, ViewChildren } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  EventEmitter,
+  Input,
+  Output,
+  QueryList,
+  ViewChildren,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { NgxJdenticonModule } from 'ngx-jdenticon';
 import { SharedMaterialModule } from '../shared-material.module';
+import { mentionDisplayName } from './mention.util';
 
 @Component({
   selector: 'app-mention-suggestions',
@@ -18,6 +27,8 @@ export class MentionSuggestionsComponent {
   @Output() hoverIndex = new EventEmitter<number>();
 
   @ViewChildren('itemEl') private itemEls!: QueryList<ElementRef<HTMLElement>>;
+
+  readonly displayName = mentionDisplayName;
 
   // Mousedown (not click) keeps focus on the textarea/input so no blur fires before the
   // pick is processed - preventDefault stops the browser from moving focus to the button.

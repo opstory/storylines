@@ -2,7 +2,12 @@ import { ComponentRef, Injector } from '@angular/core';
 import { FlexibleConnectedPositionStrategy, Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { ComponentPortal } from '@angular/cdk/portal';
 import { MentionSuggestionsComponent } from './mention-suggestions.component';
-import { applyMention, filterMentionCandidates, findActiveMention, MentionMatch } from './mention.util';
+import {
+  applyMention,
+  filterMentionCandidates,
+  findActiveMention,
+  MentionMatch,
+} from './mention.util';
 import { getCaretClientPosition } from './caret-coordinates';
 
 type MentionElement = HTMLTextAreaElement | HTMLInputElement;

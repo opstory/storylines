@@ -12,7 +12,7 @@
       (mouseenter)="hoverIndex.emit(i)"
     >
       <svg width="20" height="20" [data-jdenticon-value]="userId" class="mention-avatar"></svg>
-      <span class="mention-user-id">{{ userId }}</span>
+      <span class="mention-user-id mention" [title]="userId">&#64;{{ displayName(userId) }}</span>
     </button>
   </ng-container>
   <ng-template #empty>

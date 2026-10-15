@@ -54,21 +54,33 @@ export function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
-// Many user IDs are emails (e.g. "tom@storylines.com"), so a stored mention reads
-// "@tom@storylines.com" - matches that shape so display can shorten it to "@tom" with the
-// full ID as a title tooltip. Not anchored to a boundary before the leading "@": mentions are
-// frequently the first token of a markdown paragraph/list item, right after a ">" from the
-// wrapping tag, not whitespace.
-const MENTION_DISPLAY_PATTERN = /@([^\s@<>]+)@([^\s@<>]+\.[^\s@<>]+)/g;
+// Stored mentions read "@userId", and many user IDs are emails (e.g. "foo@bar.com"), so
+// this matches "@localPart" with an optional "@domain.tld" that display shortens away (keeping
+// the full ID as a title tooltip). The "@" must follow the start of the text, whitespace, "(" or
+// a ">" - mentions are often the first token of a markdown paragraph/list item, right after the
+// wrapping tag - so the domain half of a plain email ("bob@x.com") isn't taken for a mention.
+// "&" is excluded so escaped entities ("@foo&#39;s") stay out of the ID, and trailing
+// punctuation ("@foo, ...") is left outside the match.
+const MENTION_DISPLAY_PATTERN =
+  /(?<=^|[\s>(])@([^\s@<>&]*[^\s@<>&.,;:!?)])(?:@([^\s@<>&]+\.[^\s@<>&]*[^\s@<>&.,;:!?)]))?/g;
+
+// Same "localPart@domain.tld" shape as MENTION_DISPLAY_PATTERN, for a single bare user ID.
+const EMAIL_USER_ID_PATTERN = /^([^\s@<>]+)@[^\s@<>]+\.[^\s@<>]+$/;
+
+/** Short display form of a user ID, e.g. "foo@storylines.com" -> "foo". Non-email IDs are kept. */
+export function mentionDisplayName(userId: string): string {
+  return EMAIL_USER_ID_PATTERN.exec(userId)?.[1] ?? userId;
+}
 
 /**
- * Shortens "@localPart@domain" mentions in already-HTML-safe text to "@localPart", keeping
- * the full ID as a `title` tooltip. The raw stored text is never modified - this only affects
+ * Wraps "@userId" mentions in already-HTML-safe text in a `.mention` span, shortening
+ * "@localPart@domain" to "@localPart" with the full ID as a `title` tooltip. The raw stored text is never modified - this only affects
  * how it's rendered. `html` must already be HTML-escaped (e.g. markdown-rendered, or passed
  * through `escapeHtml`); the matched fragments are reused as-is, so it isn't escaped again.
  */
 export function highlightMentions(html: string): string {
-  return html.replace(MENTION_DISPLAY_PATTERN, (_match, localPart, domain) => {
+  return html.replace(MENTION_DISPLAY_PATTERN, (_match, localPart: string, domain?: string) => {
+    if (!domain) return `<span class="mention">@${localPart}</span>`;
     const fullId = `${localPart}@${domain}`;
     return `<span class="mention" title="${fullId}">@${localPart}</span>`;
   });

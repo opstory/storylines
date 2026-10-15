@@ -27,6 +27,8 @@
     "**.txt"
   ],
   "words": [
+    "datepicker",
+    "searchbar",
     "adoc",
     "ascii",
     "asyncio",

@@ -38,6 +38,7 @@
     flex-shrink: 0;
   }
 
+  // Also carries the global `.mention` class so it reads like a rendered mention
   .mention-user-id {
     overflow: hidden;
     text-overflow: ellipsis;

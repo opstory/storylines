@@ -41,6 +41,7 @@ frontend/.angular/cache
 *.sublime-workspace
 .continue/
 .github/instructions/
+CLAUDE.md
 
 # Visual Studio Code
 .vscode/

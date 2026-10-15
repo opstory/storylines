@@ -86,7 +86,9 @@
         cdkAutosizeMinRows="1"
         [(ngModel)]="editedTitle"
         (ngModelChange)="onTitleInput()"
-        (keydown)="onEditKeydown($event)"
+        (input)="onTitleRawInput($event)"
+        (keydown)="onTitleKeydown($event)"
+        (blur)="onTitleBlur()"
         autofocus
         [placeholder]="'cards.detail.placeholder' | translate"
       ></textarea>
@@ -155,9 +157,7 @@
 
   <!-- Title & Markdown preview of the description -->
   <div class="markdown-preview" *ngIf="selectedTabId === 'preview'">
-    <div class="title">
-      {{ card.title }}
-    </div>
+    <div class="title" [innerHTML]="card.title | mentionHighlight"></div>
     <div
       class="description-preview"
       *ngIf="renderedDescription"

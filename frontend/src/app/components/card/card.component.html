@@ -126,9 +126,7 @@
       />
 
       <!-- Card title text -->
-      <div class="text">
-        {{ card.title }}
-      </div>
+      <div class="text" [innerHTML]="card.title | mentionHighlight"></div>
     </div>
 
     <div class="tags-and-badges status-badges" *ngIf="card.status !== 'ongoing' || card.deadline">
@@ -214,7 +212,6 @@
     [style.visibility]="'hidden'"
   ></div>
 </ng-container>
-
 
 <!-- Hidden trigger for context menu positioned at cursor -->
 <div
