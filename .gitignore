@@ -42,6 +42,7 @@ frontend/.angular/cache
 .continue/
 .github/instructions/
 CLAUDE.md
+.claude/
 
 # Visual Studio Code
 .vscode/

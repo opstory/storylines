@@ -1,3 +1,18 @@
+1.43.0:
+  date: '2026-10-16'
+  features:
+    - title: "Création d'une carte depuis une storyline"
+      description: 'La carte est automatiquement ajoutée à la storyline.'
+  improvements:
+    - title: 'Nouvelle sélection des indicateurs'
+      description: 'La liste est désormais filtrable'
+    - title: 'Le titre des cartes supporte désormais les mentions @utilisateur'
+    - title: "Le titre d'une carte s'agrandit automatiquement lors de son édition"
+  bugFixes:
+    - title: 'Storylines en double'
+      description: "Correction d'un problème où une storyline nouvellement créée pouvait apparaître deux fois."
+    - title: 'Cartes supprimées dans les storylines'
+      description: 'Les cartes supprimées sont désormais retirées des storylines, ce qui empêchait auparavant toute modification de ces storylines.'
 1.42.2:
   date: '2026-09-17'
   features:
