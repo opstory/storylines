@@ -5,9 +5,13 @@ import { Collection } from '../../../models/organizations';
 import { Storyline } from '../../../models/storyline';
 import { CardStatus, CardType } from '../../../models/card';
 import { MatMenu } from '@angular/material/menu';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { StorylineBadgeComponent } from '../storyline-badge/storyline-badge.component';
 import { TranslateService } from '@ngx-translate/core';
+import {
+  ItemSelectorComponent,
+  ItemSelectorItem,
+} from '../../item-selector/item-selector.component';
 
 export interface CardsMenuAction {
   setHighPriority?: (value: boolean) => void;
@@ -18,6 +22,8 @@ export interface CardsMenuAction {
   setType?: (type: CardType) => void;
   setCollection?: (collectionId: string | null) => void;
   addToStorylines?: (storylineIds: string[]) => void;
+  // Present just to gate the menu entry; the parent listens to tagsAdded/tagsRemoved
+  editTags?: () => void;
   copyCards?: () => void;
   copyToWorkspace?: () => void;
   deleteCards?: () => void;
@@ -27,7 +33,7 @@ export interface CardsMenuAction {
 @Component({
   selector: 'app-cards-menu',
   standalone: true,
-  imports: [CommonModule, SharedMaterialModule, StorylineBadgeComponent],
+  imports: [CommonModule, SharedMaterialModule, StorylineBadgeComponent, ItemSelectorComponent],
   template: `
     <mat-menu #menu="matMenu" [hasBackdrop]="true" xPosition="after" yPosition="below">
       <!-- Header with card count -->
@@ -95,6 +101,12 @@ export interface CardsMenuAction {
         <span>{{ 'cards.menu.assignStoryline' | translate }}</span>
       </button>
 
+      <!-- Tags -->
+      <button mat-menu-item [matMenuTriggerFor]="tagMenu" *ngIf="actions.editTags">
+        <mat-icon>label</mat-icon>
+        <span>{{ 'cards.menu.assignTags' | translate }}</span>
+      </button>
+
       <!-- Copy to another workspace -->
       <button mat-menu-item (click)="actions.copyToWorkspace!()" *ngIf="actions.copyToWorkspace">
         <mat-icon>drive_file_move</mat-icon>
@@ -154,6 +166,27 @@ export interface CardsMenuAction {
       <div *ngIf="!(storylines$ | async)?.length" class="empty-message">
         <span>{{ 'cards.menu.noStorylineAvailable' | translate }}</span>
       </div>
+    </mat-menu>
+
+    <!-- Tag selection submenu (rendered lazily, only while open). A tag shows as
+         selected when ALL grouped cards carry it; toggling adds/removes it on all of them -->
+    <mat-menu #tagMenu="matMenu">
+      <ng-template matMenuContent>
+        <!-- Keep the menu from closing on click and from hijacking typing in the search field -->
+        <div (click)="$event.stopPropagation()" (keydown)="stopMenuKeydown($event)">
+          <app-item-selector
+            [items]="(tagItems$ | async) || []"
+            [selectedIds]="(groupedCardsTagIds$ | async) || emptyTagIds"
+            [itemType]="'tag'"
+            [allowMultiple]="true"
+            [allowCreate]="true"
+            [createItemLabel]="'cards.detail.createTag' | translate"
+            [selectorTitle]="'cards.detail.selectTags' | translate"
+            (selectionChanged)="onTagsSelected($event)"
+            (itemCreated)="tagsAdded.emit([$event])"
+          ></app-item-selector>
+        </div>
+      </ng-template>
     </mat-menu>
 
     <!-- Priority submenu -->
@@ -259,17 +292,33 @@ export class CardsMenuComponent implements OnInit {
   @Input() storylines$!: Observable<Storyline[]>;
   @Input() groupedCardsStorylines$!: Observable<Storyline[]>;
   @Input() cardCount: number = 0;
+  @Input() availableTags$?: Observable<string[]>;
+  @Input() groupedCardsTags$?: Observable<string[]>;
 
   @ViewChild('menu', { static: true }) menu!: MatMenu;
   @Output() collectionSelected = new EventEmitter<string | null>();
   @Output() storylinesSelected = new EventEmitter<string[]>();
   @Output() storylinesRemoved = new EventEmitter<string[]>();
   @Output() unselectAllStorylines = new EventEmitter<void>();
+  @Output() tagsAdded = new EventEmitter<string[]>();
+  @Output() tagsRemoved = new EventEmitter<string[]>();
   private readonly translate = inject(TranslateService);
 
   groupedCardsStorylineIds: Set<string> = new Set();
+  // Both only subscribed (through the async pipe) while the tag submenu is open
+  tagItems$?: Observable<ItemSelectorItem[]>;
+  groupedCardsTagIds$?: Observable<Set<string>>;
+  readonly emptyTagIds: Set<string> = new Set();
+  private groupedCardsTagIds: Set<string> = new Set();
 
   ngOnInit(): void {
+    this.tagItems$ = this.availableTags$?.pipe(
+      map(tags => tags.map(tag => ({ id: tag, name: tag, displayValue: tag })))
+    );
+    this.groupedCardsTagIds$ = this.groupedCardsTags$?.pipe(
+      map(tags => (this.groupedCardsTagIds = new Set(tags)))
+    );
+
     // Track which storylines ALL currently grouped cards already belong to,
     // so clicking one of them toggles into a removal instead of a no-op add
     if (this.groupedCardsStorylines$) {
@@ -304,5 +353,20 @@ export class CardsMenuComponent implements OnInit {
   toggleStoryline(storylineId: string): void {
     if (this.isStorylineSelected(storylineId)) this.storylinesRemoved.emit([storylineId]);
     else this.addToStorylines([storylineId]);
+  }
+
+  // The selector reports the whole new selection; diff it against the tags
+  // all grouped cards share to know what was toggled on or off
+  onTagsSelected(selectedIds: Set<string>): void {
+    const added = Array.from(selectedIds).filter(tag => !this.groupedCardsTagIds.has(tag));
+    const removed = Array.from(this.groupedCardsTagIds).filter(tag => !selectedIds.has(tag));
+    if (added.length > 0) this.tagsAdded.emit(added);
+    if (removed.length > 0) this.tagsRemoved.emit(removed);
+  }
+
+  // Mat-menu's keyboard handling (type-ahead, left arrow closing the submenu)
+  // would steal keys typed in the tag search field; only let Escape through
+  stopMenuKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape') event.stopPropagation();
   }
 }

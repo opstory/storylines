@@ -5,9 +5,13 @@ import { Card, CardStatus, CardType } from '../../../models/card';
 import { Collection } from '../../../models/organizations';
 import { Storyline } from '../../../models/storyline';
 import { MatMenu } from '@angular/material/menu';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { StorylineBadgeComponent } from '../storyline-badge/storyline-badge.component';
 import { ReminderMenuComponent } from '../reminder-menu/reminder-menu.component';
+import {
+  ItemSelectorComponent,
+  ItemSelectorItem,
+} from '../../item-selector/item-selector.component';
 
 export interface CardMenuAction {
   editCard?: () => void;
@@ -25,13 +29,21 @@ export interface CardMenuAction {
   toggleSticky?: () => void;
   editStorylines?: () => void;
   editCollection?: () => void;
+  // Present just to gate the menu entry; the parent listens to tagsChanged
+  editTags?: () => void;
   deleteCard: () => void;
 }
 
 @Component({
   selector: 'app-card-menu',
   standalone: true,
-  imports: [CommonModule, SharedMaterialModule, StorylineBadgeComponent, ReminderMenuComponent],
+  imports: [
+    CommonModule,
+    SharedMaterialModule,
+    StorylineBadgeComponent,
+    ReminderMenuComponent,
+    ItemSelectorComponent,
+  ],
   template: `
     <mat-menu #menu="matMenu" [hasBackdrop]="true" xPosition="after" yPosition="below">
       <!-- Edit card (only shown when not in modal) -->
@@ -55,7 +67,9 @@ export interface CardMenuAction {
 
       <!-- Reminder: opens a submenu to change or remove it without leaving the menu -->
       <button mat-menu-item [matMenuTriggerFor]="reminderMenu.menu" *ngIf="actions.editReminder">
-        <mat-icon>{{ card.hasActiveReminder() ? 'notifications_active' : 'notifications' }}</mat-icon>
+        <mat-icon>{{
+          card.hasActiveReminder() ? 'notifications_active' : 'notifications'
+        }}</mat-icon>
         <span>{{
           (card.hasActiveReminder() ? 'cards.menu.editReminder' : 'cards.menu.addReminder')
             | translate
@@ -128,6 +142,17 @@ export interface CardMenuAction {
         <span>{{ 'cards.menu.assignStoryline' | translate }}</span>
       </button>
 
+      <!-- Edit Tags -->
+      <button
+        mat-menu-item
+        [matMenuTriggerFor]="tagMenu"
+        (menuOpened)="tagSelectedIds = getCardTagIds()"
+        *ngIf="actions.editTags"
+      >
+        <mat-icon>label</mat-icon>
+        <span>{{ 'cards.menu.assignTags' | translate }}</span>
+      </button>
+
       <!-- Copy to another workspace -->
       <button mat-menu-item (click)="actions.copyToWorkspace!()" *ngIf="actions.copyToWorkspace">
         <mat-icon>drive_file_move</mat-icon>
@@ -187,6 +212,26 @@ export interface CardMenuAction {
       </div>
     </mat-menu>
 
+    <!-- Tag selection submenu (rendered lazily, only while open) -->
+    <mat-menu #tagMenu="matMenu">
+      <ng-template matMenuContent>
+        <!-- Keep the menu from closing on click and from hijacking typing in the search field -->
+        <div (click)="$event.stopPropagation()" (keydown)="stopMenuKeydown($event)">
+          <app-item-selector
+            [items]="(tagItems$ | async) || []"
+            [selectedIds]="tagSelectedIds"
+            [itemType]="'tag'"
+            [allowMultiple]="true"
+            [allowCreate]="true"
+            [createItemLabel]="'cards.detail.createTag' | translate"
+            [selectorTitle]="'cards.detail.selectTags' | translate"
+            (selectionChanged)="onTagsSelected($event)"
+            (itemCreated)="onTagCreated($event)"
+          ></app-item-selector>
+        </div>
+      </ng-template>
+    </mat-menu>
+
     <!-- Reminder submenu: change or remove without leaving the menu -->
     <app-reminder-menu
       #reminderMenu
@@ -238,16 +283,20 @@ export class CardMenuComponent {
   @Input() collections$!: Observable<Collection[]>;
   @Input() storylines$!: Observable<Storyline[]>;
   @Input() cardStorylines$!: Observable<Storyline[]>;
+  @Input() availableTags$?: Observable<string[]>;
 
   @ViewChild('menu', { static: true }) menu!: MatMenu;
   @ViewChild('storylineMenu', { static: true }) storylineMenu!: MatMenu;
   @Output() collectionSelected = new EventEmitter<string | null>();
   @Output() storylineSelected = new EventEmitter<string>();
   @Output() unselectAllStorylines = new EventEmitter<void>();
+  @Output() tagsChanged = new EventEmitter<string[]>();
   @Output() reminderSet = new EventEmitter<Date>();
   @Output() reminderCleared = new EventEmitter<void>();
 
   cardStorylineIds: Set<string> = new Set();
+  tagItems$?: Observable<ItemSelectorItem[]>;
+  tagSelectedIds: Set<string> = new Set();
 
   // The type the "convert" entry switches to
   get otherType(): CardType {
@@ -261,6 +310,31 @@ export class CardMenuComponent {
         this.cardStorylineIds = new Set(storylines.map(s => s.id));
       });
     }
+
+    // Only subscribed (through the async pipe) while the tag submenu is open
+    this.tagItems$ = this.availableTags$?.pipe(
+      map(tags => tags.map(tag => ({ id: tag, name: tag, displayValue: tag })))
+    );
+  }
+
+  getCardTagIds(): Set<string> {
+    return new Set(this.card.tags);
+  }
+
+  onTagsSelected(selectedIds: Set<string>): void {
+    this.tagSelectedIds = selectedIds;
+    this.tagsChanged.emit(Array.from(selectedIds).sort());
+  }
+
+  onTagCreated(tagName: string): void {
+    if (this.tagSelectedIds.has(tagName)) return;
+    this.onTagsSelected(new Set([...this.tagSelectedIds, tagName]));
+  }
+
+  // Mat-menu's keyboard handling (type-ahead, left arrow closing the submenu)
+  // would steal keys typed in the tag search field; only let Escape through
+  stopMenuKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape') event.stopPropagation();
   }
 
   selectCollection(collectionId: string | null): void {

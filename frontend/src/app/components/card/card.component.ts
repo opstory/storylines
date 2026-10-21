@@ -96,6 +96,8 @@ export class CardComponent implements OnInit, OnDestroy, OnChanges {
   public isGrouped$: Observable<boolean>;
   public groupedCardsCount$: Observable<number>;
   public groupedCardsStorylines$: Observable<Storyline[]>;
+  public availableTags$: Observable<string[]>;
+  public groupedCardsTags$: Observable<string[]>;
   public isNewCard: boolean = true;
 
   // Context menu properties
@@ -135,6 +137,7 @@ export class CardComponent implements OnInit, OnDestroy, OnChanges {
     editCollection: () => {},
     editCard: () => this.openCardDetails(),
     editStorylines: () => {},
+    editTags: () => {},
     copyToWorkspace: () => this.openCopyToWorkspaceDialog([this.card._id]),
   };
 
@@ -148,6 +151,7 @@ export class CardComponent implements OnInit, OnDestroy, OnChanges {
     setType: (type: CardType) => this.setGroupedCardsType(type),
     setCollection: () => {},
     addToStorylines: () => {},
+    editTags: () => {},
     copyCards: () => this.copyGroupedCards(),
     deleteCards: () => this.deleteGroupedCards(),
     clearSelection: () => this.dragStateService.clearGroup(),
@@ -200,6 +204,21 @@ export class CardComponent implements OnInit, OnDestroy, OnChanges {
               )
             )
       )
+    );
+    this.availableTags$ = this.CardsService.availableTags$;
+    // Tags that ALL currently grouped cards carry, so the bulk menu can show
+    // them as selected and toggle them off
+    this.groupedCardsTags$ = combineLatest([
+      this.dragStateService.groupedCards$,
+      this.CardsService.cards$,
+    ]).pipe(
+      map(([groupedCardIds, cards]) => {
+        const groupedCards = cards.filter(card => groupedCardIds.has(card._id));
+        if (groupedCards.length === 0) return [];
+        return groupedCards[0].tags.filter(tag =>
+          groupedCards.every(card => card.tags.includes(tag))
+        );
+      })
     );
   }
 
@@ -482,6 +501,9 @@ export class CardComponent implements OnInit, OnDestroy, OnChanges {
   editCardCollection(collectionId: string | null): void {
     this.CardsService.updateCard(this.card._id, { collection_id: collectionId });
   }
+  editCardTags(tags: string[]): void {
+    this.CardsService.updateCard(this.card._id, { tags });
+  }
   editCardStoryline(storylineId: string): void {
     // Use take(1) to get only the current value and unsubscribe immediately
     this.cardStorylines$.pipe(take(1)).subscribe(storylines => {
@@ -651,6 +673,20 @@ export class CardComponent implements OnInit, OnDestroy, OnChanges {
         storylineIds,
         this.storylineService
       );
+    }
+  }
+
+  addTagsToGroupedCards(tags: string[]): void {
+    const groupedCardIds = this.dragStateService.getGroupedCardIds();
+    if (groupedCardIds.length > 0) {
+      this.CardsService.addTagsToCards(groupedCardIds, tags);
+    }
+  }
+
+  removeTagsFromGroupedCards(tags: string[]): void {
+    const groupedCardIds = this.dragStateService.getGroupedCardIds();
+    if (groupedCardIds.length > 0) {
+      this.CardsService.removeTagsFromCards(groupedCardIds, tags);
     }
   }
 

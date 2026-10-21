@@ -488,6 +488,7 @@
       "pin": "Épingler",
       "assignCollection": "Associer à une collection",
       "assignStoryline": "Associer à une storyline",
+      "assignTags": "Associer des tags",
       "deleteCard": "Supprimer la carte",
       "noCollection": "Aucune collection",
       "noCollectionAvailable": "Aucune collection disponible",

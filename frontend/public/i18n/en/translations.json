@@ -488,6 +488,7 @@
       "pin": "Pin",
       "assignCollection": "Assign to a collection",
       "assignStoryline": "Assign to a storyline",
+      "assignTags": "Assign tags",
       "deleteCard": "Delete card",
       "noCollection": "No collection",
       "noCollectionAvailable": "No collection available",

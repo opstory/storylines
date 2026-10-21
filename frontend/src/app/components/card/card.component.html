@@ -168,9 +168,11 @@
   [collections$]="collections$"
   [storylines$]="allStorylines$"
   [cardStorylines$]="cardStorylines$"
+  [availableTags$]="availableTags$"
   (collectionSelected)="editCardCollection($event)"
   (storylineSelected)="editCardStoryline($event)"
   (unselectAllStorylines)="removeCardFromAllStorylines()"
+  (tagsChanged)="editCardTags($event)"
   (reminderSet)="onReminderSet($event)"
   (reminderCleared)="onReminderCleared()"
 ></app-card-menu>
@@ -183,10 +185,14 @@
   [storylines$]="allStorylines$"
   [groupedCardsStorylines$]="groupedCardsStorylines$"
   [cardCount]="(groupedCardsCount$ | async) || 0"
+  [availableTags$]="availableTags$"
+  [groupedCardsTags$]="groupedCardsTags$"
   (collectionSelected)="setGroupedCardsCollection($event)"
   (storylinesSelected)="addGroupedCardsToStorylines($event)"
   (storylinesRemoved)="removeGroupedCardsFromStorylines($event)"
   (unselectAllStorylines)="removeGroupedCardsFromAllStorylines()"
+  (tagsAdded)="addTagsToGroupedCards($event)"
+  (tagsRemoved)="removeTagsFromGroupedCards($event)"
 ></app-cards-menu>
 
 <!-- Deadline Menu (todo cards only) -->

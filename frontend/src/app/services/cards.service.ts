@@ -1,7 +1,13 @@
 import { Injectable, OnDestroy } from '@angular/core';
 import { BehaviorSubject, Observable, Subject, firstValueFrom } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
-import { Card, CardCreation, CardCreationWithAttachments, CardStatus, CardType } from '../models/card';
+import { map, takeUntil } from 'rxjs/operators';
+import {
+  Card,
+  CardCreation,
+  CardCreationWithAttachments,
+  CardStatus,
+  CardType,
+} from '../models/card';
 import { ApiService } from './api.service';
 import { WebsocketService } from './websocket.service';
 import { OrganizationStoreService } from './organization-store.service';
@@ -37,6 +43,8 @@ export class CardsService implements OnDestroy {
   public deletedCards$ = this.deletedCardsSubject.asObservable();
   public completedPassings$ = this.completedPassingsSubject.asObservable();
   public loading$ = this.loadingSubject.asObservable();
+  // All unique tags used in the workspace, sorted
+  public availableTags$ = this.cards$.pipe(map(cards => CardsService.collectTags(cards)));
 
   constructor(
     private apiService: ApiService,
@@ -336,17 +344,19 @@ export class CardsService implements OnDestroy {
   }
 
   public getAvailableTags(): string[] {
-    // Get all unique tags from all cards in the workspace
-    const allCards = this.cardsSubject.value || [];
+    return CardsService.collectTags(this.cardsSubject.value || []);
+  }
+
+  // Get all unique tags from the given cards, sorted
+  private static collectTags(cards: Card[]): string[] {
     const allTags = new Set<string>();
 
-    allCards.forEach((card: Card) => {
+    cards.forEach((card: Card) => {
       if (card.tags && Array.isArray(card.tags)) {
         card.tags.forEach(tag => allTags.add(tag));
       }
     });
 
-    // Return sorted tags
     return Array.from(allTags).sort();
   }
 
@@ -684,6 +694,34 @@ export class CardsService implements OnDestroy {
     }));
 
     this.updateCardsInBatch(updates);
+  }
+
+  // Add tags to every given card, only touching the cards missing at least one of them
+  public addTagsToCards(cardIds: string[], tags: string[]): void {
+    if (!this.workspaceId) return;
+
+    const updates = this.getCardsByIds(cardIds)
+      .filter(card => tags.some(tag => !card.tags.includes(tag)))
+      .map(card => ({
+        cardId: card._id,
+        update: { tags: Array.from(new Set([...card.tags, ...tags])).sort() },
+      }));
+
+    if (updates.length > 0) this.updateCardsInBatch(updates);
+  }
+
+  // Remove tags from every given card, only touching the cards carrying at least one of them
+  public removeTagsFromCards(cardIds: string[], tags: string[]): void {
+    if (!this.workspaceId) return;
+
+    const updates = this.getCardsByIds(cardIds)
+      .filter(card => card.tags.some(tag => tags.includes(tag)))
+      .map(card => ({
+        cardId: card._id,
+        update: { tags: card.tags.filter(tag => !tags.includes(tag)) },
+      }));
+
+    if (updates.length > 0) this.updateCardsInBatch(updates);
   }
 
   public addCardsToStorylines(
