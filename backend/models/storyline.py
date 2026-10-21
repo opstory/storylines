@@ -1,7 +1,7 @@
 from pydantic import BaseModel, Field
 from beanie import Document
 from pymongo import IndexModel
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 from datetime import datetime
 from utils.datetime_utils import paris_now
 
@@ -10,7 +10,7 @@ class StorylineBase(BaseModel):
     name: str
     card_ids: List[str] = Field(default_factory=list)
     closed: bool = False
-    summary: Optional[str] = None  # Markdown
+    content: Dict[str, Any] = Field(default_factory=dict)  # Free-form, "text" is the Markdown summary
 
 
 class StorylineCreation(BaseModel):
@@ -22,7 +22,7 @@ class StorylineUpdate(BaseModel):
     name: Optional[str] = None
     card_ids: Optional[List[str]] = None
     closed: Optional[bool] = None
-    summary: Optional[str] = None  # Markdown, "" clears it
+    content: Optional[Dict[str, Any]] = None  # Replaces the whole content
 
 
 class Storyline(Document, StorylineBase):
@@ -51,7 +51,7 @@ class StorylineResponse(BaseModel):
     updated_at: datetime
     closed: bool
     color_index: int
-    summary: Optional[str] = None
+    content: Dict[str, Any] = Field(default_factory=dict)
 
     class Config:
         populate_by_name = True

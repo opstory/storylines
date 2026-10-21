@@ -195,7 +195,7 @@
 
             <!-- Summary, shown instead of the cards while toggled on -->
             <div class="storyline-summary fade-in" *ngIf="isShowingSummary(storyline); else cards">
-              <app-storyline-summary [summary]="storyline.summary ?? ''" />
+              <app-storyline-summary [summary]="storyline.summary" />
             </div>
 
             <ng-template #cards>

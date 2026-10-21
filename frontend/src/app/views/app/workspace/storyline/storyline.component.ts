@@ -222,7 +222,7 @@ export class StorylineComponent implements OnInit, OnDestroy {
               filteredCards,
               storyline.closed,
               storyline.colorIndex,
-              storyline.summary
+              storyline.content
             );
             storylineObj.color = storyline.color;
             storylineObj.totalCardsCount = storyline.cards.length;

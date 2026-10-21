@@ -6,7 +6,7 @@
 }
 
 .ner-display {
-    word-break: break-word;
+  word-break: break-word;
 }
 
 .ner-entity {
@@ -74,6 +74,22 @@
   }
   &.ner-entity-software {
     background-color: rgb(0, 0, 0);
+    color: white;
+  }
+  &.ner-entity-network_event {
+    background-color: rgb(0, 128, 128);
+    color: white;
+  }
+  &.ner-entity-action {
+    background-color: rgb(204, 85, 0);
+    color: white;
+  }
+  &.ner-entity-external_event {
+    background-color: rgb(180, 150, 220);
+    color: black;
+  }
+  &.ner-entity-event_impact {
+    background-color: rgb(63, 81, 181);
     color: white;
   }
 }

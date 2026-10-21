@@ -1284,7 +1284,7 @@ class StorylineService:
                     updated_at=storyline.updated_at,
                     closed=storyline.closed,
                     color_index=storyline.color_index,
-                    summary=storyline.summary,
+                    content=storyline.content,
                 )
             )
         return result
@@ -1315,7 +1315,7 @@ class StorylineService:
                 updated_at=storyline.updated_at,
                 closed=storyline.closed,
                 color_index=storyline.color_index,
-                summary=storyline.summary,
+                content=storyline.content,
             )
             await websocket_manager.send_update_storyline_event(storyline_response, organization_id)
 
@@ -1410,7 +1410,7 @@ class StorylineService:
             updated_at=storyline.updated_at,
             closed=storyline.closed,
             color_index=storyline.color_index,
-            summary=storyline.summary,
+            content=storyline.content,
         )
 
         await websocket_manager.send_update_storyline_event(storyline_response, organization_id)
@@ -1493,8 +1493,8 @@ class StorylineService:
             update_data["card_ids"] = storyline_data.card_ids
         if storyline_data.closed is not None:
             update_data["closed"] = storyline_data.closed
-        if storyline_data.summary is not None:
-            update_data["summary"] = storyline_data.summary
+        if storyline_data.content is not None:
+            update_data["content"] = storyline_data.content
 
         if update_data:
             update_data["updated_at"] = paris_now()
@@ -1558,7 +1558,7 @@ class StorylineService:
             updated_at=storyline.updated_at,
             closed=storyline.closed,
             color_index=storyline.color_index,
-            summary=storyline.summary,
+            content=storyline.content,
         )
 
         if update_data:

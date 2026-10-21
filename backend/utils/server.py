@@ -23,7 +23,7 @@ from utils.scheduler import scheduler_service
 
 
 NAME = "Storylines"
-VERSION = "1.44.0"
+VERSION = "1.44.1"
 
 
 def build_server(

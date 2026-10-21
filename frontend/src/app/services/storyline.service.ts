@@ -131,7 +131,7 @@ export class StorylineService implements OnDestroy {
         if (storyline) {
           storyline.name = data.name;
           storyline.cards = cards;
-          storyline.summary = data.summary;
+          storyline.content = data.content ?? {};
           if (data.closed && !storyline.closed) storyline.close();
           else if (!data.closed && storyline.closed) storyline.open();
           this.storylinesSubject.next([...currentStorylines]);
@@ -145,7 +145,7 @@ export class StorylineService implements OnDestroy {
             cards,
             data.closed,
             data.color_index,
-            data.summary
+            data.content ?? {}
           );
           this.storylinesSubject.next([...currentStorylines, newStoryline]);
         }
@@ -189,7 +189,7 @@ export class StorylineService implements OnDestroy {
         cards,
         storylineData.closed,
         storylineData.color_index,
-        storylineData.summary
+        storylineData.content ?? {}
       );
     });
 
