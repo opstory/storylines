@@ -286,6 +286,8 @@
     "createCardAction": "Create a card",
     "renameAction": "Rename",
     "copyContentAction": "Copy content",
+    "showSummary": "Show summary",
+    "showCards": "Show cards",
     "closeAction": "Close",
     "reopenAction": "Reopen",
     "closeButton": "Close storyline",

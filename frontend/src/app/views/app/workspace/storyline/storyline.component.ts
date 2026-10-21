@@ -25,6 +25,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { AddStorylineDialogComponent } from './add-storyline-dialog/add-storyline-dialog.component';
 import { RenameStorylineDialogComponent } from '../../../../components/rename-storyline-dialog/rename-storyline-dialog.component';
 import { NewCardDialogComponent } from '../new-card-dialog/new-card-dialog.component';
+import { StorylineSummaryComponent } from '../../../../components/storyline-summary/storyline-summary.component';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { CollapsiblePanelComponent } from '../../../../components/collapsible-panel/collapsible-panel.component';
 import { WorkspacePanelsService } from '../../../../services/resizable-panels.service';
@@ -65,6 +66,7 @@ const defaultStorylineFilter: StorylineFilter = { searchText: '' };
     DropdownMenuComponent,
     RenameStorylineDialogComponent,
     NewCardDialogComponent,
+    StorylineSummaryComponent,
   ],
   templateUrl: './storyline.component.html',
   styleUrl: './storyline.component.scss',
@@ -113,6 +115,10 @@ export class StorylineComponent implements OnInit, OnDestroy {
 
   // Storyline a new card is being created from, drives the new-card dialog's *ngIf
   creatingCardInStoryline: Storyline | null = null;
+
+  // Ids of the storylines showing their summary instead of their cards. Kept by
+  // id because filteredStorylines$ rebuilds the Storyline objects on every emission.
+  private summaryStorylineIds = new Set<string>();
 
   // Id of the storyline whose kebab menu is currently open. The dropdown is
   // driven in controlled mode (rteDropdownAutoOpen="false") so that clicking
@@ -215,7 +221,8 @@ export class StorylineComponent implements OnInit, OnDestroy {
               storyline.name,
               filteredCards,
               storyline.closed,
-              storyline.colorIndex
+              storyline.colorIndex,
+              storyline.summary
             );
             storylineObj.color = storyline.color;
             storylineObj.totalCardsCount = storyline.cards.length;
@@ -373,14 +380,30 @@ export class StorylineComponent implements OnInit, OnDestroy {
     // (which happens asynchronously, after this getter may already have re-run
     // and re-cached the pre-change items) always resolves to the right items
     // instead of a stale cached entry from before the change.
-    const cacheKey = `${storyline.id}:${storyline.closed}`;
+    const cacheKey = this.menuItemsCacheKey(storyline);
 
     // Return cached items if available
     if (this.menuItemsCache.has(cacheKey)) {
       return this.menuItemsCache.get(cacheKey)!;
     }
 
+    const showingSummary = this.isShowingSummary(storyline);
     const items: DropdownItemConfig[] = [
+      {
+        id: `timeline-${storyline.id}`,
+        label: this.translate.instant('storylinePanel.seeInTimeline'),
+        leftIcon: 'view-timeline',
+        disabled: storyline.cards.length === 0,
+      },
+      {
+        id: `summary-${storyline.id}`,
+        label: this.translate.instant(
+          showingSummary ? 'storylinePanel.showCards' : 'storylinePanel.showSummary'
+        ),
+        leftIcon: 'article',
+        disabled: !storyline.hasSummary(),
+        hasSeparator: true,
+      },
       {
         id: `create-card-${storyline.id}`,
         label: this.translate.instant('storylinePanel.createCardAction'),
@@ -427,6 +450,18 @@ export class StorylineComponent implements OnInit, OnDestroy {
     return items;
   }
 
+  // Includes every state the menu items depend on, so a change to any of them
+  // resolves to freshly built items rather than a stale cached entry
+  private menuItemsCacheKey(storyline: Storyline): string {
+    return [
+      storyline.id,
+      storyline.closed,
+      storyline.cards.length > 0,
+      storyline.hasSummary(),
+      this.isShowingSummary(storyline),
+    ].join(':');
+  }
+
   onStorylineMenuEvent(event: any, storyline: Storyline): void {
     const itemId = event?.id || event?.item?.id;
     if (!itemId) return;
@@ -434,6 +469,8 @@ export class StorylineComponent implements OnInit, OnDestroy {
     if (itemId.startsWith('create-card-')) this.openCreateCardDialog(storyline);
     else if (itemId.startsWith('rename-')) this.renameStoryline(storyline);
     else if (itemId.startsWith('copy-content-')) this.copyStorylineContent(storyline);
+    else if (itemId.startsWith('timeline-')) this.seeStorylineInTimeline(storyline);
+    else if (itemId.startsWith('summary-')) this.toggleSummary(storyline);
     else if (itemId.startsWith('close-')) this.closeStoryline(storyline);
     else if (itemId.startsWith('reopen-')) this.reopenStoryline(storyline);
     else if (itemId.startsWith('delete-')) this.deleteStoryline(storyline);
@@ -587,6 +624,16 @@ export class StorylineComponent implements OnInit, OnDestroy {
     this.creatingCardInStoryline = null;
   }
 
+  // A storyline whose summary was cleared falls back to its cards
+  isShowingSummary(storyline: Storyline): boolean {
+    return this.summaryStorylineIds.has(storyline.id) && storyline.hasSummary();
+  }
+
+  toggleSummary(storyline: Storyline): void {
+    if (this.isShowingSummary(storyline)) this.summaryStorylineIds.delete(storyline.id);
+    else if (storyline.hasSummary()) this.summaryStorylineIds.add(storyline.id);
+  }
+
   closeStoryline(storyline: Storyline): void {
     if (!storyline) return;
 
@@ -690,7 +737,7 @@ export class StorylineComponent implements OnInit, OnDestroy {
 
   deleteStoryline(storyline: Storyline): void {
     if (!storyline) return;
-    this.menuItemsCache.delete(`${storyline.id}:${storyline.closed}`);
+    this.menuItemsCache.delete(this.menuItemsCacheKey(storyline));
 
     let confirmMessage = this.translate.instant('storylinePanel.deleteConfirm', {
       name: storyline.name,

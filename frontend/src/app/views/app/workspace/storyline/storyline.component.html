@@ -133,6 +133,26 @@
                 [customStyle]="{ transform: 'rotate(90deg)' }"
                 (clickEvent)="seeStorylineInTimeline(storyline)"
               ></rte-icon-button>
+              <rte-icon-button
+                name="article"
+                [ariaLabel]="
+                  (isShowingSummary(storyline)
+                    ? 'storylinePanel.showCards'
+                    : 'storylinePanel.showSummary'
+                  ) | translate
+                "
+                [title]="
+                  (isShowingSummary(storyline)
+                    ? 'storylinePanel.showCards'
+                    : 'storylinePanel.showSummary'
+                  ) | translate
+                "
+                [variant]="isShowingSummary(storyline) ? 'primary' : 'neutral'"
+                [appearance]="isShowingSummary(storyline) ? 'filled' : 'outlined'"
+                size="m"
+                [disabled]="!storyline.hasSummary()"
+                (clickEvent)="toggleSummary(storyline)"
+              ></rte-icon-button>
               <div
                 rteDropdown
                 rteDropdownPosition="left"
@@ -173,20 +193,27 @@
               <span>{{ 'storylinePanel.closedSingular' | translate }}</span>
             </div>
 
-            <!-- Empty state -->
-            <div class="empty-storyline" *ngIf="storyline.cards.length === 0">
-              <rte-icon name="timeline" [size]="20"></rte-icon>
-              <span>{{ 'storylinePanel.empty' | translate }}</span>
+            <!-- Summary, shown instead of the cards while toggled on -->
+            <div class="storyline-summary fade-in" *ngIf="isShowingSummary(storyline); else cards">
+              <app-storyline-summary [summary]="storyline.summary ?? ''" />
             </div>
 
-            <!-- Cards list -->
-            <div class="storyline-cards" *ngIf="storyline.cards.length > 0">
-              <app-card
-                *ngFor="let card of storyline.cards"
-                [card]="card"
-                [sourceStorylineId]="storyline.id"
-              />
-            </div>
+            <ng-template #cards>
+              <!-- Empty state -->
+              <div class="empty-storyline fade-in" *ngIf="storyline.cards.length === 0">
+                <rte-icon name="timeline" [size]="20"></rte-icon>
+                <span>{{ 'storylinePanel.empty' | translate }}</span>
+              </div>
+
+              <!-- Cards list -->
+              <div class="storyline-cards fade-in" *ngIf="storyline.cards.length > 0">
+                <app-card
+                  *ngFor="let card of storyline.cards"
+                  [card]="card"
+                  [sourceStorylineId]="storyline.id"
+                />
+              </div>
+            </ng-template>
           </div>
 
           <!-- Close/Reopen button -->

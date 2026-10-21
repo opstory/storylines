@@ -20,6 +20,7 @@ export interface StorylineApi {
   updated_at: string;
   closed: boolean;
   color_index: number;
+  summary?: string | null; // Markdown
 }
 
 export class Storyline {
@@ -32,6 +33,7 @@ export class Storyline {
   colorIndex: number;
   closed: boolean = false;
   totalCardsCount?: number;
+  summary?: string | null; // Markdown
 
   constructor(
     id: string,
@@ -39,7 +41,8 @@ export class Storyline {
     name: string,
     cards: Card[] = [],
     closed: boolean = false,
-    colorIndex: number = index
+    colorIndex: number = index,
+    summary?: string | null
   ) {
     this.id = id;
     this.index = index;
@@ -48,10 +51,15 @@ export class Storyline {
     this.cards = cards;
     this.closed = closed;
     this.colorIndex = colorIndex;
+    this.summary = summary;
 
     // Get a color based on the persisted color index, or neutral if closed
     if (closed) this.color = 'var(--chart-neutral)';
     else this.color = colors[colorIndex % colors.length];
+  }
+
+  hasSummary(): boolean {
+    return !!this.summary?.trim();
   }
 
   addCard(card: Card): void {

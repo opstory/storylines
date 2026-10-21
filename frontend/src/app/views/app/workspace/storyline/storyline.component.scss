@@ -173,10 +173,31 @@
           overflow-y: auto;
         }
 
+        .storyline-summary {
+          margin-top: 16px;
+          flex: 1;
+          overflow-y: auto;
+          font-size: 14px;
+        }
+
+        // Played when the summary/cards toggle swaps one view for the other
+        .fade-in {
+          animation: storyline-fade-in 0.25s ease-out;
+        }
+
         .storyline-footer {
           padding-top: 16px;
         }
       }
     }
+  }
+}
+
+@keyframes storyline-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
