@@ -56,11 +56,12 @@
       >
       </rte-icon-button>
 
-      <!-- Notifications button -->
+      <!-- Reminders button -->
       <rte-icon-button
         name="notification"
         (click)="toggleNotifications()"
-        [matTooltip]="'header.notifications' | translate"
+        [matTooltip]="'header.reminders' | translate"
+        [ariaLabel]="'header.reminders' | translate"
         appearance="outlined"
         variant="secondary"
         icon

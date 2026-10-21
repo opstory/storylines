@@ -71,8 +71,7 @@ export interface CardMenuAction {
           card.hasActiveReminder() ? 'notifications_active' : 'notifications'
         }}</mat-icon>
         <span>{{
-          (card.hasActiveReminder() ? 'cards.menu.editReminder' : 'cards.menu.addReminder')
-            | translate
+          (card.hasActiveReminder() ? 'reminders.editReminder' : 'reminders.add') | translate
         }}</span>
       </button>
 

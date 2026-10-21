@@ -16,21 +16,19 @@
           mat-button="outlined"
           class="snooze-button"
           (click)="onSnoozeReminder(card)"
-          [title]="
-            'notificationContainer.snoozeTitle' | translate: { minutes: getSnoozeDuration() }
-          "
+          [matTooltip]="'reminders.snooze' | translate: { minutes: getSnoozeDuration() }"
         >
           <mat-icon>snooze</mat-icon>
-          +{{ getSnoozeDuration() }}min
+          {{ getSnoozeDuration() }}min
         </button>
         <button
           mat-button="outlined"
           class="read-button"
-          [matTooltip]="'notificationContainer.markRead' | translate"
+          [matTooltip]="'reminders.acknowledge' | translate"
           (click)="onMarkAsRead(card)"
         >
           <mat-icon>task_alt</mat-icon>
-          {{ 'notificationContainer.read' | translate }}
+          {{ 'reminders.acknowledgeShort' | translate }}
         </button>
       </div>
       <button mat-icon-button class="dismiss-button" (click)="onNotificationDismissed(card)">

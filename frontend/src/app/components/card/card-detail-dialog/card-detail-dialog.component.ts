@@ -700,12 +700,13 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
   }
 
   setReminder(reminder_date: Date): void {
+    const hadReminder = this.card.hasActiveReminder();
     this.cardsService.setCardReminder(this.card._id, reminder_date);
     this.card.reminder_date = reminder_date;
     this.card.reminder_acknowledged = false;
 
     this.snackBar.open(
-      this.translate.instant('cards.detail.reminderEnabled'),
+      this.translate.instant(hadReminder ? 'reminders.updated' : 'reminders.added'),
       this.translate.instant('common.close'),
       { duration: 3000 }
     );
@@ -716,7 +717,7 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     this.card.reminder_date = null;
 
     this.snackBar.open(
-      this.translate.instant('cards.detail.reminderDisabled'),
+      this.translate.instant('reminders.removed'),
       this.translate.instant('common.close'),
       { duration: 3000 }
     );

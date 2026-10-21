@@ -14,7 +14,6 @@
   },
   "header": {
     "search": "Rechercher",
-    "notifications": "Notifications",
     "theme": "Thème",
     "admin": "Administrateur",
     "settings": "Paramètres",
@@ -22,7 +21,8 @@
     "latestFeatures": "Dernières fonctionnalités",
     "logout": "Se déconnecter",
     "helpDialogAriaLabel": "Aide sur les raccourcis clavier",
-    "featuresDialogAriaLabel": "Dernières fonctionnalités"
+    "featuresDialogAriaLabel": "Dernières fonctionnalités",
+    "reminders": "Rappels"
   },
   "audit": {
     "addComment": "Ajouter un commentaire",
@@ -36,25 +36,17 @@
     "noResults": "Aucun utilisateur correspondant"
   },
   "notificationPanel": {
-    "title": "Rappels programmés",
+    "title": "Rappels",
     "refresh": "Actualiser",
     "loading": "Chargement...",
     "empty": "Aucun rappel programmé",
-    "toConsider": "À considérer",
+    "toConsider": "À acquitter",
     "upcoming": "Rappels à venir",
-    "past": "Rappels passés",
-    "snoozeTooltip": "Reprogrammer le rappel de {{minutes}} minutes",
-    "addDelay": "Ajouter un délai au rappel",
-    "markConsidered": "Marquer comme considéré",
-    "removeReminder": "Supprimer le rappel",
-    "read": "Lu"
+    "past": "Rappels passés"
   },
   "notificationContainer": {
     "title": "Rappel : {{title}}",
-    "message": "Rappel dans la zone {{workspace}}",
-    "snoozeTitle": "Reporter {{minutes}} min",
-    "markRead": "Marquer comme lu",
-    "read": "Lu"
+    "message": "Rappel dans la zone {{workspace}}"
   },
   "globalSearch": {
     "placeholder": "Rechercher dans le contenu des cartes",
@@ -267,7 +259,6 @@
     "echeancePrecise": "Date et heure précises",
     "deadlineDateLabel": "Date",
     "reminderDateLabel": "Date",
-    "addReminderLabel": "Ajouter un rappel",
     "quickIn10Min": "dans 10 min.",
     "quickIn30Min": "dans 30 min.",
     "quickIn1Hour": "dans 1 heure",
@@ -425,9 +416,6 @@
       "confirmDeleteTitle": "Confirmer la suppression",
       "confirmDeleteMessage": "Êtes-vous sûr de vouloir supprimer cette carte ?",
       "deleteConfirm": "Supprimer",
-      "reminderEnabled": "Rappel activé.",
-      "reminderDisabled": "Rappel désactivé.",
-      "reminderUpdateError": "Échec de la mise à jour du rappel.",
       "priorityEnabled": "Priorité élevée activée.",
       "priorityDisabled": "Priorité élevée désactivée.",
       "priorityUpdateError": "Échec de la mise à jour de la priorité.",
@@ -474,9 +462,6 @@
       "copyContent": "Copier le contenu",
       "copyUrl": "Copier l'URL de la carte",
       "copyToWorkspace": "Copier vers un espace de travail",
-      "removeReminder": "Supprimer le rappel",
-      "addReminder": "Ajouter un rappel",
-      "editReminder": "Modifier le rappel",
       "removePriority": "Supprimer la priorité",
       "addPriority": "Ajouter la priorité",
       "status": "Statut",
@@ -694,14 +679,33 @@
     "noReminder": "Aucun rappel",
     "acknowledge": "Acquitter le rappel",
     "scheduledFor": "Rappel prévu : {{date}}",
-    "remindLater": "Me le rappeler plus tard",
     "editReminder": "Modifier le rappel",
     "customTime": "Temps personnalisé",
     "hours": "Heures",
     "minutes": "Minutes",
     "seconds": "Secondes",
     "remindOn": "Rappel le {{date}}",
-    "set": "Définir"
+    "set": "Définir",
+    "add": "Ajouter un rappel",
+    "remove": "Supprimer le rappel",
+    "removeShort": "Supprimer",
+    "acknowledgeShort": "Acquitter",
+    "snooze": "Reporter le rappel de {{minutes}} min",
+    "atTime": "(à {{time}})",
+    "added": "Rappel ajouté.",
+    "updated": "Rappel modifié.",
+    "removed": "Rappel supprimé.",
+    "relative": {
+      "now": "Maintenant",
+      "secondsAgo": "Il y a {{count}} s",
+      "minutesAgo": "Il y a {{count}} min",
+      "hoursAgo": "Il y a {{count}} h",
+      "daysAgo": "Il y a {{count}} jours",
+      "inSeconds": "Dans {{count}} s",
+      "inMinutes": "Dans {{count}} min",
+      "inHours": "Dans {{count}} h",
+      "inDays": "Dans {{count}} jours"
+    }
   },
   "timelineAdjustment": {
     "titleStart": "Ajuster la date de début",

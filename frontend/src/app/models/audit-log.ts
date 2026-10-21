@@ -71,13 +71,13 @@ export class AuditLog {
         return `removed the attachment "${this.details['attachment_name']}"`;
 
       case AuditActionType.REMINDER_SET:
-        return 'enabled the reminder';
+        return 'added a reminder';
 
       case AuditActionType.REMINDER_UNSET:
-        return 'disabled the reminder';
+        return 'removed the reminder';
 
       case AuditActionType.REMINDER_ACKNOWLEDGED:
-        return 'marked the reminder as read';
+        return 'acknowledged the reminder';
 
       case AuditActionType.MARKED_DONE:
         return 'marked as done';

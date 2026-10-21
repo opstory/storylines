@@ -1,8 +1,8 @@
 <mat-menu #menu="matMenu" xPosition="before" yPosition="below">
   <!-- Clear reminder option if card has active reminder -->
   <button mat-menu-item *ngIf="card.hasActiveReminder()" (click)="onClearReminder()">
-    <mat-icon>task_alt</mat-icon>
-    <span>{{ 'reminders.acknowledge' | translate }}</span>
+    <mat-icon>notifications_off</mat-icon>
+    <span>{{ 'reminders.remove' | translate }}</span>
   </button>
 
   <mat-divider *ngIf="card.hasActiveReminder()"></mat-divider>
@@ -19,7 +19,7 @@
 
   <!-- Set reminder section -->
   <div class="menu-section-header" mat-menu-item disabled *ngIf="!card.hasActiveReminder()">
-    <span>{{ 'reminders.remindLater' | translate }}</span>
+    <span>{{ 'reminders.add' | translate }}</span>
   </div>
 
   <div class="menu-section-header" mat-menu-item disabled *ngIf="card.hasActiveReminder()">
@@ -34,7 +34,9 @@
   >
     <mat-icon>schedule</mat-icon>
     <span class="reminder-label">{{ option.label }}</span>
-    <span class="reminder-time">(à {{ option.time | date: "HH'h'mm" }})</span>
+    <span class="reminder-time">{{
+      'reminders.atTime' | translate: { time: option.time | date: 'HH:mm' }
+    }}</span>
   </button>
 
   <!-- Custom time input form -->

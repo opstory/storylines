@@ -9,6 +9,7 @@ import { takeUntil } from 'rxjs/operators';
 import { Subject } from 'rxjs';
 import { OrganizationStoreService } from './organization-store.service';
 import { CardsService } from './cards.service';
+import { TranslateService } from '@ngx-translate/core';
 
 @Injectable({
   providedIn: 'root',
@@ -45,7 +46,8 @@ export class NotificationService implements OnDestroy {
     private apiService: ApiService,
     private router: Router,
     private organizationStore: OrganizationStoreService,
-    private cardsService: CardsService
+    private cardsService: CardsService,
+    private translate: TranslateService
   ) {
     this.settings = this.loadSettings();
     this.initializeWebSocketHandlers();
@@ -212,13 +214,18 @@ export class NotificationService implements OnDestroy {
   }
 
   private showBrowserNotification(card: Card): void {
-    const pushNotification = new Notification(`Reminder: ${card.title}`, {
-      body: `Reminder in workspace ${card.workspace_name}`,
-      icon: '/assets/logo.png',
-      badge: '/assets/logo.png',
-      tag: card._id,
-      requireInteraction: true,
-    });
+    const pushNotification = new Notification(
+      this.translate.instant('notificationContainer.title', { title: card.title }),
+      {
+        body: this.translate.instant('notificationContainer.message', {
+          workspace: card.workspace_name,
+        }),
+        icon: '/assets/logo.png',
+        badge: '/assets/logo.png',
+        tag: card._id,
+        requireInteraction: true,
+      }
+    );
 
     pushNotification.onclick = () => {
       window.focus();
@@ -401,30 +408,31 @@ export class NotificationService implements OnDestroy {
 
     const isPassed = diffMs < 0;
 
+    const relative = (key: string, count?: number) =>
+      this.translate.instant(`reminders.relative.${key}`, { count });
+
     let displayText: string;
     if (isPassed) {
-      // Past reminders: "Il y a..."
       if (diffSeconds < 20) {
-        displayText = `Now`;
+        displayText = relative('now');
       } else if (diffMinutes < 1) {
-        displayText = `${diffSeconds} sec ago`;
+        displayText = relative('secondsAgo', diffSeconds);
       } else if (diffMinutes < 60) {
-        displayText = `${diffMinutes} min ago`;
+        displayText = relative('minutesAgo', diffMinutes);
       } else if (diffHours < 24) {
-        displayText = `${diffHours}h ago`;
+        displayText = relative('hoursAgo', diffHours);
       } else {
-        displayText = `${diffDays} days ago`;
+        displayText = relative('daysAgo', diffDays);
       }
     } else {
-      // Future reminders
       if (diffMinutes < 1) {
-        displayText = `In ${diffSeconds} sec`;
+        displayText = relative('inSeconds', diffSeconds);
       } else if (diffMinutes < 60) {
-        displayText = `In ${diffMinutes} min`;
+        displayText = relative('inMinutes', diffMinutes);
       } else if (diffHours < 24) {
-        displayText = `In ${diffHours}h`;
+        displayText = relative('inHours', diffHours);
       } else {
-        displayText = `In ${diffDays} days`;
+        displayText = relative('inDays', diffDays);
       }
     }
 

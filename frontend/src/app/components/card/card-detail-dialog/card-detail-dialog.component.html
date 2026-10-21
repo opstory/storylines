@@ -293,8 +293,7 @@
           appearance="filled"
           variant="transparent"
           [matTooltip]="
-            (card.hasActiveReminder() ? 'reminders.editReminder' : 'reminders.remindLater')
-              | translate
+            (card.hasActiveReminder() ? 'reminders.editReminder' : 'reminders.add') | translate
           "
           [matMenuTriggerFor]="reminderMenu.menu"
         ></rte-icon-button>
