@@ -1,3 +1,16 @@
+1.44.0:
+  date: '2026-10-21'
+  features:
+    - title: 'Résumé des storylines'
+      description: "Une storyline peut désormais avoir un résumé qui peut s'afficher à la place des cartes"
+    - title: 'Clés API administrateur'
+      description: "Une clé API de niveau administrateur donne accès aux routes d'administration."
+  improvements:
+    - title: 'Les tags des cartes sont modifiables depuis leur menu, y compris pour plusieurs cartes à la fois'
+    - title: 'Harmonisation de la gestion des rappels'
+    - title: '« Voir dans la timeline » est aussi disponible dans le menu des storylines'
+  bugFixes:
+    - title: "Deux espaces de travail d'une même organisation ne peuvent plus porter le même nom"
 1.43.0:
   date: '2026-10-16'
   features:
