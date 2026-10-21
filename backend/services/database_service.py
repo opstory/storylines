@@ -322,6 +322,17 @@ class OrganizationService:
         if not organization:
             raise HTTPException(status_code=404, detail="Organization not found")
 
+        # Check if workspace name already exists in organization
+        existing_workspace = await Workspace.find_one(
+            Workspace.organization_id == workspace_data.organization_id,
+            Workspace.name == workspace_data.name,
+        )
+        if existing_workspace:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Workspace with name '{workspace_data.name}' already exists in this organization",
+            )
+
         # Create workspace
         new_workspace = Workspace(name=workspace_data.name, organization_id=workspace_data.organization_id)
         await new_workspace.insert()
