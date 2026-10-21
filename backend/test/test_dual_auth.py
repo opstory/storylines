@@ -15,6 +15,8 @@ from models.user import ApiKey, DualAuthUserInfo
 from utils.dual_auth import (
     build_dual_auth_user_info_for_api_key,
     get_organization_id_for_user,
+    verify_admin_access,
+    verify_api_key_management_access,
     verify_workspace_management_access,
     verify_user_organization_access,
     verify_user_workspace_access,
@@ -74,6 +76,34 @@ class TestBuildDualAuthUserInfoForApiKey:
         assert info.active_organization_id == "org1"
         assert info.api_key_level == "workspace"
         assert info.api_key_workspace_id == "ws1"
+
+    def test_admin_level_key_uses_the_passed_in_organizations(self):
+        api_key = make_api_key("admin")
+        info = build_dual_auth_user_info_for_api_key(api_key, ["org1", "org2"], "org1", user_is_admin=True)
+
+        assert info.organization_ids == ["org1", "org2"]
+        assert info.active_organization_id == "org1"
+        assert info.api_key_level == "admin"
+        assert info.is_admin is True
+
+    def test_admin_level_key_loses_admin_when_its_owner_is_no_longer_admin(self):
+        api_key = make_api_key("admin")
+        info = build_dual_auth_user_info_for_api_key(api_key, ["org1"], "org1", user_is_admin=False)
+
+        assert info.is_admin is False
+        assert info.organization_ids == ["org1"]
+
+    @pytest.mark.parametrize(
+        "level,organization_id,workspace_id",
+        [("user", None, None), ("organization", "org1", None), ("workspace", "org1", "ws1")],
+    )
+    def test_other_levels_never_grant_admin_even_for_an_admin_owner(
+        self, level, organization_id, workspace_id
+    ):
+        api_key = make_api_key(level, organization_id=organization_id, workspace_id=workspace_id)
+        info = build_dual_auth_user_info_for_api_key(api_key, ["org1"], "org1", user_is_admin=True)
+
+        assert info.is_admin is False
 
     def test_title_is_carried_over(self):
         api_key = make_api_key("organization", organization_id="org1", title="Prod key")
@@ -215,3 +245,73 @@ class TestVerifyWorkspaceManagementAccess:
         with pytest.raises(HTTPException) as exc_info:
             run(verify_user_organization_access(info, "org2"))
         assert exc_info.value.status_code == 401
+
+    def test_admin_level_api_key_may_manage_any_organization(self):
+        info = DualAuthUserInfo(
+            id="user1",
+            email="",
+            organization_ids=["org1"],
+            auth_method="api_key",
+            api_key_level="admin",
+            is_admin=True,
+        )
+        assert run(verify_workspace_management_access(info)) is info
+
+    def test_demoted_admin_level_api_key_is_rejected(self):
+        info = DualAuthUserInfo(
+            id="user1",
+            email="",
+            organization_ids=["org1"],
+            auth_method="api_key",
+            api_key_level="admin",
+            is_admin=False,
+        )
+        with pytest.raises(HTTPException) as exc_info:
+            run(verify_workspace_management_access(info))
+        assert exc_info.value.status_code == 403
+
+
+class TestVerifyAdminAccess:
+    def test_admin_bearer_token_is_allowed(self):
+        info = DualAuthUserInfo(id="user1", email="a@b.c", auth_method="bearer", is_admin=True)
+        assert run(verify_admin_access(info)) is info
+
+    def test_non_admin_bearer_token_is_rejected(self):
+        info = DualAuthUserInfo(id="user1", email="a@b.c", auth_method="bearer", is_admin=False)
+        with pytest.raises(HTTPException) as exc_info:
+            run(verify_admin_access(info))
+        assert exc_info.value.status_code == 403
+
+    def test_admin_level_api_key_is_allowed(self):
+        info = DualAuthUserInfo(
+            id="user1", email="", auth_method="api_key", api_key_level="admin", is_admin=True
+        )
+        assert run(verify_admin_access(info)) is info
+
+    @pytest.mark.parametrize("level", ["admin", "user", "organization", "workspace"])
+    def test_api_keys_without_admin_rights_are_rejected(self, level):
+        # "admin" here is a key whose owner has since been demoted
+        info = DualAuthUserInfo(id="user1", email="", auth_method="api_key", api_key_level=level)
+        with pytest.raises(HTTPException) as exc_info:
+            run(verify_admin_access(info))
+        assert exc_info.value.status_code == 403
+
+
+class TestVerifyApiKeyManagementAccess:
+    @pytest.mark.parametrize("is_admin", [True, False])
+    def test_any_bearer_token_is_allowed(self, is_admin):
+        info = DualAuthUserInfo(id="user1", email="a@b.c", auth_method="bearer", is_admin=is_admin)
+        assert run(verify_api_key_management_access(info)) is info
+
+    def test_admin_level_api_key_is_allowed(self):
+        info = DualAuthUserInfo(
+            id="user1", email="", auth_method="api_key", api_key_level="admin", is_admin=True
+        )
+        assert run(verify_api_key_management_access(info)) is info
+
+    @pytest.mark.parametrize("level", ["admin", "user", "organization", "workspace"])
+    def test_api_keys_without_admin_rights_are_rejected(self, level):
+        info = DualAuthUserInfo(id="user1", email="", auth_method="api_key", api_key_level=level)
+        with pytest.raises(HTTPException) as exc_info:
+            run(verify_api_key_management_access(info))
+        assert exc_info.value.status_code == 403

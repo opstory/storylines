@@ -31,6 +31,12 @@ def is_auth_enabled() -> bool:
     return _parse_bool(auth_enabled, default=True)
 
 
+def is_default_admin(user_id: str) -> bool:
+    """DEFAULT_ADMIN_USERNAME is always granted admin, whatever the stored is_admin flag says."""
+    default_admin_username = get_config().get("app", "DEFAULT_ADMIN_USERNAME", default=None)
+    return bool(default_admin_username) and user_id == default_admin_username
+
+
 async def get_default_user_info() -> UserInfo:
     from models.user import User
     from services.database_service import OrganizationService
@@ -174,14 +180,7 @@ async def get_user_from_token(token: str | None) -> UserInfo | None:
         user = await User.find_one(User.user_id == user_id)
         is_admin = user.is_admin if user else False
 
-        # Check if user matches the default admin username from config
-        config = get_config()
-        default_admin_username = config.get(
-            "app",
-            "DEFAULT_ADMIN_USERNAME",
-            default=None,
-        )
-        if default_admin_username and user_id == default_admin_username:
+        if is_default_admin(user_id):
             is_admin = True
 
         # Create user if doesn't exist
@@ -217,12 +216,3 @@ async def get_user_from_token(token: str | None) -> UserInfo | None:
     except Exception as e:
         logger.error(f"Error fetching user info: {e}")
         return None
-
-
-async def verify_admin(
-    user_info: UserInfo = Depends(verify_token),
-) -> UserInfo:
-    """Dependency to verify that the user is an admin"""
-    if not user_info.is_admin:
-        raise HTTPException(status_code=403, detail="Admin access required")
-    return user_info

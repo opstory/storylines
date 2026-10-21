@@ -557,10 +557,12 @@
         "scope": "Portée"
       },
       "levels": {
+        "admin": "Administrateur",
         "user": "Utilisateur",
         "organization": "Organisation",
         "workspace": "Espace de travail"
       },
+      "scopeAdministration": "Toutes les organisations + administration",
       "scopeAllOrganizations": "Toutes les organisations",
       "empty": "Aucune clé API trouvée.",
       "create": "Créer une clé",
@@ -572,6 +574,7 @@
         "title": "Créer une nouvelle clé API",
         "name": "Nom de la clé",
         "level": "Niveau",
+        "adminDescription": "Routes d'administration, gestion des clés API",
         "userDescription": "Accès à toutes les organisations et espaces de travail dont vous êtes membre",
         "organizationDescription": "Accès à une seule organisation et tous ses espaces de travail",
         "workspaceDescription": "Accès à un seul espace de travail",

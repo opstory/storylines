@@ -10,7 +10,7 @@ def paris_now():
     return datetime.now(timezone("Europe/Paris"))
 
 
-ApiKeyLevel = Literal["user", "organization", "workspace"]
+ApiKeyLevel = Literal["admin", "user", "organization", "workspace"]
 
 
 class ApiKeyBase(BaseModel):

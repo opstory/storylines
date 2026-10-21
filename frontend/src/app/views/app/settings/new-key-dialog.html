@@ -13,6 +13,14 @@
   <mat-form-field style="width: 100%">
     <mat-label>{{ 'settings.apiKeys.newKeyDialog.level' | translate }}</mat-label>
     <mat-select [(ngModel)]="level" (selectionChange)="onLevelChange()" required>
+      <mat-option *ngIf="isAdmin" value="admin">
+        <div>
+          <div>{{ 'settings.apiKeys.levels.admin' | translate }}</div>
+          <small style="color: var(--mat-sys-on-surface-variant)">
+            {{ 'settings.apiKeys.newKeyDialog.adminDescription' | translate }}
+          </small>
+        </div>
+      </mat-option>
       <mat-option value="user">
         <div>
           <div>{{ 'settings.apiKeys.levels.user' | translate }}</div>

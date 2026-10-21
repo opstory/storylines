@@ -16,7 +16,7 @@ import {
 import { OrganizationStoreService } from '../services/organization-store.service';
 
 // API Keys
-export type ApiKeyLevel = 'user' | 'organization' | 'workspace';
+export type ApiKeyLevel = 'admin' | 'user' | 'organization' | 'workspace';
 
 export interface ApiKeyCreation {
   title: string;

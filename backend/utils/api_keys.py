@@ -19,9 +19,11 @@ def validate_api_key_payload(api_key_data: ApiKeyBase) -> None:
     Raises ValueError (caller maps this to a 400) instead of an HTTPException so
     this stays a pure function, testable without any FastAPI/DB context.
     """
-    if api_key_data.level == "user":
+    if api_key_data.level in ("admin", "user"):
         if api_key_data.organization_id or api_key_data.workspace_id:
-            raise ValueError("A user-level key must not specify an organization or workspace")
+            raise ValueError(
+                f"A {api_key_data.level}-level key must not specify an organization or workspace"
+            )
     elif api_key_data.level == "organization":
         if not api_key_data.organization_id:
             raise ValueError("An organization-level key requires an organization")

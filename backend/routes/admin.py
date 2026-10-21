@@ -6,14 +6,13 @@ from models.user import (
     User,
     UserProfile,
     UpdateUserAdmin,
-    UserInfo,
     DualAuthUserInfo,
     UpdateUserOrganizations,
 )
 from models.workspace import WorkspaceAdmin, WorkspaceCreation, WorkspaceUpdate
 from models.organization import OrganizationDisplay, Organization
-from utils.auth import verify_admin
 from utils.dual_auth import (
+    verify_admin_access,
     verify_workspace_management_access,
     verify_user_organization_access,
 )
@@ -27,8 +26,8 @@ logger = get_logger(__name__)
 router = APIRouter()
 
 
-@router.get("/admin/users", response_model=List[UserProfile], tags=["Admin"])
-async def get_all_users(admin_user: UserInfo = Depends(verify_admin)):
+@router.get("/admin/users", response_model=List[UserProfile], tags=["Admin", "API Key Access"])
+async def get_all_users(admin_user: DualAuthUserInfo = Depends(verify_admin_access)):
     """Get all users - admin only"""
     try:
         users = await User.find_all().to_list()
@@ -56,10 +55,10 @@ async def get_all_users(admin_user: UserInfo = Depends(verify_admin)):
         raise HTTPException(status_code=500, detail="Failed to fetch users")
 
 
-@router.post("/admin/users/{user_id}", tags=["Admin"])
+@router.post("/admin/users/{user_id}", tags=["Admin", "API Key Access"])
 async def create_user(
     user_id: str,
-    admin_user: UserInfo = Depends(verify_admin),
+    admin_user: DualAuthUserInfo = Depends(verify_admin_access),
 ):
     """Create user - admin only"""
     try:
@@ -76,11 +75,11 @@ async def create_user(
         raise HTTPException(status_code=500, detail="Failed to creating user")
 
 
-@router.patch("/admin/users/{user_id}/admin", tags=["Admin"])
+@router.patch("/admin/users/{user_id}/admin", tags=["Admin", "API Key Access"])
 async def update_user_admin_status(
     user_id: str,
     update_data: UpdateUserAdmin,
-    admin_user: UserInfo = Depends(verify_admin),
+    admin_user: DualAuthUserInfo = Depends(verify_admin_access),
 ):
     """Update user admin status - admin only"""
     try:
@@ -110,11 +109,11 @@ async def update_user_admin_status(
         raise HTTPException(status_code=500, detail="Failed to update user")
 
 
-@router.patch("/admin/users/{user_id}/organizations", tags=["Admin"])
+@router.patch("/admin/users/{user_id}/organizations", tags=["Admin", "API Key Access"])
 async def update_user_organizations(
     user_id: str,
     assign_data: UpdateUserOrganizations,
-    admin_user: UserInfo = Depends(verify_admin),
+    admin_user: DualAuthUserInfo = Depends(verify_admin_access),
 ):
     """Set a user's organization memberships (full replace) - admin only"""
     try:
@@ -179,10 +178,10 @@ async def update_user_organizations(
         raise HTTPException(status_code=500, detail="Failed to update user organizations")
 
 
-@router.delete("/admin/users/{user_id}", tags=["Admin"])
+@router.delete("/admin/users/{user_id}", tags=["Admin", "API Key Access"])
 async def delete_user(
     user_id: str,
-    admin_user: UserInfo = Depends(verify_admin),
+    admin_user: DualAuthUserInfo = Depends(verify_admin_access),
 ):
     """Delete a user - admin only"""
     try:
@@ -213,8 +212,10 @@ async def delete_user(
 
 
 # Organization admin routes
-@router.get("/admin/organizations", response_model=List[OrganizationDisplay], tags=["Admin"])
-async def get_all_organizations(admin_user: UserInfo = Depends(verify_admin)):
+@router.get(
+    "/admin/organizations", response_model=List[OrganizationDisplay], tags=["Admin", "API Key Access"]
+)
+async def get_all_organizations(admin_user: DualAuthUserInfo = Depends(verify_admin_access)):
     """Get all organizations - admin only"""
     from services.database_service import OrganizationService
 
@@ -225,10 +226,10 @@ async def get_all_organizations(admin_user: UserInfo = Depends(verify_admin)):
         raise HTTPException(status_code=500, detail="Failed to fetch organizations")
 
 
-@router.post("/admin/organizations", response_model=OrganizationDisplay, tags=["Admin"])
+@router.post("/admin/organizations", response_model=OrganizationDisplay, tags=["Admin", "API Key Access"])
 async def create_organization(
     org_data: dict,
-    admin_user: UserInfo = Depends(verify_admin),
+    admin_user: DualAuthUserInfo = Depends(verify_admin_access),
 ):
     """Create a new organization - admin only"""
     from services.database_service import OrganizationService
@@ -251,11 +252,13 @@ async def create_organization(
         raise HTTPException(status_code=500, detail="Failed to create organization")
 
 
-@router.patch("/admin/organizations/{org_id}", response_model=OrganizationDisplay, tags=["Admin"])
+@router.patch(
+    "/admin/organizations/{org_id}", response_model=OrganizationDisplay, tags=["Admin", "API Key Access"]
+)
 async def update_organization(
     org_id: str,
     org_data: dict,
-    admin_user: UserInfo = Depends(verify_admin),
+    admin_user: DualAuthUserInfo = Depends(verify_admin_access),
 ):
     """Update (rename) an organization - admin only"""
     try:
@@ -286,10 +289,10 @@ async def update_organization(
         raise HTTPException(status_code=500, detail="Failed to update organization")
 
 
-@router.delete("/admin/organizations/{org_id}", tags=["Admin"])
+@router.delete("/admin/organizations/{org_id}", tags=["Admin", "API Key Access"])
 async def delete_organization(
     org_id: str,
-    admin_user: UserInfo = Depends(verify_admin),
+    admin_user: DualAuthUserInfo = Depends(verify_admin_access),
 ):
     """Delete an organization and all its workspaces - admin only"""
     try:
@@ -318,8 +321,8 @@ async def delete_organization(
 
 
 # Workspace admin routes
-@router.get("/admin/workspaces", response_model=List[WorkspaceAdmin], tags=["Admin"])
-async def get_all_workspaces(admin_user: UserInfo = Depends(verify_admin)):
+@router.get("/admin/workspaces", response_model=List[WorkspaceAdmin], tags=["Admin", "API Key Access"])
+async def get_all_workspaces(admin_user: DualAuthUserInfo = Depends(verify_admin_access)):
     """Get all workspaces across all organizations - admin only"""
     from services.database_service import OrganizationService
 
@@ -335,7 +338,7 @@ async def create_workspace(
     workspace_data: WorkspaceCreation,
     caller: DualAuthUserInfo = Depends(verify_workspace_management_access),
 ):
-    """Create a new workspace - admins and organization-level API keys.
+    """Create a new workspace - admins (bearer or admin-level API key) and organization-level API keys.
 
     An organization-level API key may only create workspaces in the organization
     it is pinned to.
@@ -343,7 +346,7 @@ async def create_workspace(
     from services.database_service import OrganizationService
 
     try:
-        if caller.auth_method == "api_key":
+        if not caller.is_admin:
             await verify_user_organization_access(caller, workspace_data.organization_id)
 
         return await OrganizationService.create_workspace_admin(workspace_data)
@@ -354,11 +357,13 @@ async def create_workspace(
         raise HTTPException(status_code=500, detail="Failed to create workspace")
 
 
-@router.patch("/admin/workspaces/{workspace_id}", response_model=WorkspaceAdmin, tags=["Admin"])
+@router.patch(
+    "/admin/workspaces/{workspace_id}", response_model=WorkspaceAdmin, tags=["Admin", "API Key Access"]
+)
 async def update_workspace(
     workspace_id: str,
     workspace_data: WorkspaceUpdate,
-    admin_user: UserInfo = Depends(verify_admin),
+    admin_user: DualAuthUserInfo = Depends(verify_admin_access),
 ):
     """Update a workspace - admin only"""
     from services.database_service import OrganizationService
@@ -379,13 +384,14 @@ async def delete_workspace(
 ):
     """Delete a workspace and all its content.
 
-    An admin may delete any workspace; an organization-level API key may only
-    delete workspaces belonging to the organization it is pinned to.
+    An admin (bearer or admin-level API key) may delete any workspace; an
+    organization-level API key may only delete workspaces belonging to the
+    organization it is pinned to.
     """
     from services.database_service import OrganizationService
 
     try:
-        if caller.auth_method == "api_key":
+        if not caller.is_admin:
             workspace = await OrganizationService.get_workspace_by_id_any_organization(workspace_id)
             await verify_user_organization_access(caller, workspace.organization_id)
 
@@ -402,8 +408,8 @@ async def delete_workspace(
 
 
 # Export/Import admin routes
-@router.get("/admin/export", tags=["Admin"])
-async def export_data(admin_user: UserInfo = Depends(verify_admin)):
+@router.get("/admin/export", tags=["Admin", "API Key Access"])
+async def export_data(admin_user: DualAuthUserInfo = Depends(verify_admin_access)):
     """Export all data as a ZIP file - admin only"""
     try:
         zip_content = await ExportImportService.export_all_data()
@@ -417,10 +423,10 @@ async def export_data(admin_user: UserInfo = Depends(verify_admin)):
         raise HTTPException(status_code=500, detail="Failed to export data")
 
 
-@router.post("/admin/import", tags=["Admin"])
+@router.post("/admin/import", tags=["Admin", "API Key Access"])
 async def import_data(
     file: UploadFile = File(...),
-    admin_user: UserInfo = Depends(verify_admin),
+    admin_user: DualAuthUserInfo = Depends(verify_admin_access),
 ):
     """Import data from a ZIP file - admin only"""
     try:

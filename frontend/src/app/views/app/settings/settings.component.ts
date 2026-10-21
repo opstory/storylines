@@ -176,6 +176,9 @@ export class SettingsComponent implements OnInit, OnDestroy {
   }
 
   getApiKeyScopeLabel(key: ApiKey): string {
+    if (key.level === 'admin') {
+      return this.translate.instant('settings.apiKeys.scopeAdministration');
+    }
     if (key.level === 'user') {
       return this.translate.instant('settings.apiKeys.scopeAllOrganizations');
     }
@@ -467,14 +470,19 @@ export class NewApiKeyDialog {
   organizations: Organization[] = [];
   workspaces: Workspace[] = [];
   isLoadingWorkspaces = false;
+  isAdmin = false;
 
   constructor(
     private organizationStore: OrganizationStoreService,
-    private apiService: ApiService
+    private apiService: ApiService,
+    private authService: AuthService
   ) {}
 
   async ngOnInit() {
     this.organizations = await this.organizationStore.getUserOrganizations();
+    // Only admins may create admin-level keys
+    const userInfo = await this.authService.getUserInfo();
+    this.isAdmin = userInfo?.is_admin || false;
   }
 
   onNoClick(): void {
@@ -508,7 +516,7 @@ export class NewApiKeyDialog {
     return {
       title: this.title.trim(),
       level: this.level as ApiKeyLevel,
-      organization_id: this.level === 'user' ? null : this.organizationId,
+      organization_id: this.level === 'user' || this.level === 'admin' ? null : this.organizationId,
       workspace_id: this.level === 'workspace' ? this.workspaceId : null,
     };
   }

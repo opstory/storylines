@@ -5,6 +5,7 @@ from utils.auth import (
     get_default_user_info,
     get_user_from_token,
     is_auth_enabled,
+    is_default_admin,
 )
 from utils.api_keys import get_user_api_key_async
 from utils.logging_config import get_logger
@@ -17,16 +18,20 @@ def build_dual_auth_user_info_for_api_key(
     user_api_key: ApiKey,
     user_organization_ids: List[str],
     user_active_organization_id: Optional[str],
+    user_is_admin: bool = False,
 ) -> DualAuthUserInfo:
     """Assemble the DualAuthUserInfo granted by an API key.
 
     A "user"-level key inherits whatever organizations the underlying user
     currently belongs to (passed in, since that can change after the key was
     created). "organization" and "workspace"-level keys are pinned to the
-    single organization they were created for. Kept as a pure function (no DB
-    access) so it can be unit tested directly.
+    single organization they were created for. An "admin"-level key is scoped
+    like a "user"-level key and additionally grants admin rights - but only
+    while its owner is still an admin (user_is_admin, re-checked on every
+    request), so demoting the owner downgrades the key to "user" level. Kept as
+    a pure function (no DB access) so it can be unit tested directly.
     """
-    if user_api_key.level == "user":
+    if user_api_key.level in ("admin", "user"):
         organization_ids = user_organization_ids
         active_organization_id = user_active_organization_id
     else:
@@ -38,10 +43,32 @@ def build_dual_auth_user_info_for_api_key(
         email="",  # API keys don't have email info
         organization_ids=organization_ids,
         active_organization_id=active_organization_id,
+        is_admin=user_api_key.level == "admin" and user_is_admin,
         auth_method="api_key",
         api_key_title=user_api_key.title,
         api_key_level=user_api_key.level,
         api_key_workspace_id=user_api_key.workspace_id,
+    )
+
+
+async def build_dual_auth_user_info_for_api_key_async(user_api_key: ApiKey) -> DualAuthUserInfo:
+    """Fetch what build_dual_auth_user_info_for_api_key needs from the key owner, then build it.
+
+    Only "user" and "admin"-level keys need the owner's current org memberships
+    (and, for "admin", their current admin status) - organization/workspace-level
+    keys are already pinned to a fixed org.
+    """
+    user_organization_ids: List[str] = []
+    user_active_organization_id: Optional[str] = None
+    user_is_admin = False
+    if user_api_key.level in ("admin", "user"):
+        user = await User.find_one(User.user_id == user_api_key.user_id)
+        user_organization_ids = user.organization_ids if user else []
+        user_active_organization_id = user.active_organization_id if user else None
+        user_is_admin = bool(user and user.is_admin) or is_default_admin(user_api_key.user_id)
+
+    return build_dual_auth_user_info_for_api_key(
+        user_api_key, user_organization_ids, user_active_organization_id, user_is_admin
     )
 
 
@@ -122,18 +149,7 @@ async def verify_dual_auth(
         if not user_api_key:
             raise HTTPException(status_code=403, detail="Invalid API key")
 
-        user_organization_ids: List[str] = []
-        user_active_organization_id: Optional[str] = None
-        if user_api_key.level == "user":
-            # Only a "user"-level key needs the caller's current org memberships -
-            # organization/workspace-level keys are already pinned to a fixed org.
-            user = await User.find_one(User.user_id == user_api_key.user_id)
-            user_organization_ids = user.organization_ids if user else []
-            user_active_organization_id = user.active_organization_id if user else None
-
-        return build_dual_auth_user_info_for_api_key(
-            user_api_key, user_organization_ids, user_active_organization_id
-        )
+        return await build_dual_auth_user_info_for_api_key_async(user_api_key)
 
     # This should never be reached
     raise HTTPException(
@@ -142,20 +158,59 @@ async def verify_dual_auth(
     )
 
 
+async def verify_admin_access(
+    user_info: DualAuthUserInfo = Depends(verify_dual_auth),
+) -> DualAuthUserInfo:
+    """Authorize the admin routes, for admins and admin-level API keys.
+
+    An API key's is_admin is only ever set for an "admin"-level key whose owner
+    is still an admin (see build_dual_auth_user_info_for_api_key), so a single
+    flag check covers both auth methods.
+    """
+    if not user_info.is_admin:
+        if user_info.auth_method == "api_key":
+            raise HTTPException(
+                status_code=403,
+                detail="An admin-level API key owned by an admin is required",
+            )
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return user_info
+
+
+async def verify_api_key_management_access(
+    user_info: DualAuthUserInfo = Depends(verify_dual_auth),
+) -> DualAuthUserInfo:
+    """Authorize the /api-keys routes, for bearer tokens and admin-level API keys.
+
+    Any logged-in user may manage their own keys. Among API keys, only an
+    "admin"-level key whose owner is still an admin qualifies. The routes
+    themselves stop such a key from minting further admin-level keys.
+    """
+    if user_info.auth_method == "api_key" and not user_info.is_admin:
+        raise HTTPException(
+            status_code=403,
+            detail="An admin-level API key owned by an admin is required to manage API keys",
+        )
+    return user_info
+
+
 async def verify_workspace_management_access(
     user_info: DualAuthUserInfo = Depends(verify_dual_auth),
 ) -> DualAuthUserInfo:
     """Authorize creating/deleting workspaces, for admins and organization-level API keys.
 
-    A bearer caller still needs the admin flag, exactly like verify_admin. An
-    API key only qualifies at "organization" level: a "workspace" key is pinned
-    to a single workspace and a "user" key carries no organization scope of its
-    own, so neither may create or delete workspaces.
+    Admins qualify whether they come in with a bearer token or an admin-level
+    API key. Otherwise an API key only qualifies at "organization" level: a
+    "workspace" key is pinned to a single workspace and a "user" key carries no
+    organization scope of its own, so neither may create or delete workspaces.
 
     This only decides *who* may manage workspaces - which organization a caller
     may act in is a separate check (verify_user_organization_access), so an
     organization-level key stays confined to the organization it is pinned to.
     """
+    if user_info.is_admin:
+        return user_info
+
     if user_info.auth_method == "api_key":
         if user_info.api_key_level != "organization":
             raise HTTPException(
@@ -164,10 +219,7 @@ async def verify_workspace_management_access(
             )
         return user_info
 
-    if not user_info.is_admin:
-        raise HTTPException(status_code=403, detail="Admin access required")
-
-    return user_info
+    raise HTTPException(status_code=403, detail="Admin access required")
 
 
 async def get_organization_id_for_user(user_info: DualAuthUserInfo, organization_id: str) -> str:
@@ -234,7 +286,7 @@ async def verify_user_workspace_access(
 
     Checks organization access first, then - for a "workspace"-level API key
     only - that the requested workspace matches the one the key is pinned to.
-    Bearer tokens and "user"/"organization"-level API keys have no additional
+    Bearer tokens and "admin"/"user"/"organization"-level API keys have no additional
     workspace restriction beyond their organization access.
     """
     await verify_user_organization_access(user_info, organization_id)
