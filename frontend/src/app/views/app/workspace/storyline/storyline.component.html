@@ -133,26 +133,42 @@
                 [customStyle]="{ transform: 'rotate(90deg)' }"
                 (clickEvent)="seeStorylineInTimeline(storyline)"
               ></rte-icon-button>
-              <rte-icon-button
-                name="article"
-                [ariaLabel]="
-                  (isShowingSummary(storyline)
-                    ? 'storylinePanel.showCards'
-                    : 'storylinePanel.showSummary'
-                  ) | translate
+              <!-- Spinner while the summary is being regenerated after a card change -->
+              <span
+                *ngIf="
+                  (storylineService.summaryPendingIds$ | async)?.has(storyline.id);
+                  else summaryToggle
                 "
-                [title]="
-                  (isShowingSummary(storyline)
-                    ? 'storylinePanel.showCards'
-                    : 'storylinePanel.showSummary'
-                  ) | translate
-                "
-                [variant]="isShowingSummary(storyline) ? 'primary' : 'neutral'"
-                [appearance]="isShowingSummary(storyline) ? 'filled' : 'outlined'"
-                size="m"
-                [disabled]="!storyline.hasSummary()"
-                (clickEvent)="toggleSummary(storyline)"
-              ></rte-icon-button>
+                class="summary-loader"
+                role="status"
+                [attr.aria-label]="'storylinePanel.summaryUpdating' | translate"
+                [title]="'storylinePanel.summaryUpdating' | translate"
+              >
+                <!-- Not rte-loader: Firefox doesn't draw its gradient (an HTML foreignObject in an SVG clip) -->
+                <span class="summary-spinner"></span>
+              </span>
+              <ng-template #summaryToggle>
+                <rte-icon-button
+                  name="article"
+                  [ariaLabel]="
+                    (isShowingSummary(storyline)
+                      ? 'storylinePanel.showCards'
+                      : 'storylinePanel.showSummary'
+                    ) | translate
+                  "
+                  [title]="
+                    (isShowingSummary(storyline)
+                      ? 'storylinePanel.showCards'
+                      : 'storylinePanel.showSummary'
+                    ) | translate
+                  "
+                  [variant]="isShowingSummary(storyline) ? 'primary' : 'neutral'"
+                  [appearance]="isShowingSummary(storyline) ? 'filled' : 'outlined'"
+                  size="m"
+                  [disabled]="!storyline.hasSummary()"
+                  (clickEvent)="toggleSummary(storyline)"
+                ></rte-icon-button>
+              </ng-template>
               <div
                 rteDropdown
                 rteDropdownPosition="left"
@@ -195,7 +211,7 @@
 
             <!-- Summary, shown instead of the cards while toggled on -->
             <div class="storyline-summary fade-in" *ngIf="isShowingSummary(storyline); else cards">
-              <app-storyline-summary [summary]="storyline.summary ?? ''" />
+              <app-storyline-summary [summary]="storyline.summary" />
             </div>
 
             <ng-template #cards>

@@ -21,6 +21,18 @@ export class StorylineService implements OnDestroy {
   public storylines$ = this.storylinesSubject.asObservable();
   private destroy$ = new Subject<void>();
 
+  // Ids of the storylines whose summary is expected to be regenerated after a card
+  // was added or removed; cleared when the new summary arrives, or after a timeout
+  private summaryPendingIdsSubject = new BehaviorSubject<Set<string>>(new Set());
+  public summaryPendingIds$ = this.summaryPendingIdsSubject.asObservable();
+  private summaryPendingTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly summaryPendingTimeoutMs = 5000;
+
+  // Card ids last received from the server for each storyline. Local changes update
+  // storyline.cards before the server confirms them, so those can't tell whether
+  // a storylineUpdated event added or removed a card.
+  private serverCardIds = new Map<string, string>();
+
   public workspaceId: string | null = null;
 
   private maxStorylinesSubject = new BehaviorSubject<number>(5);
@@ -124,6 +136,11 @@ export class StorylineService implements OnDestroy {
         const currentStorylines = this.storylinesSubject.value;
         const storyline = currentStorylines.find(s => s.id === data._id);
 
+        const cardIdsKey = this.cardIdsKey(data.card_ids);
+        const cardsChanged =
+          this.serverCardIds.has(data._id) && this.serverCardIds.get(data._id) !== cardIdsKey;
+        this.serverCardIds.set(data._id, cardIdsKey);
+
         const cards = data.card_ids
           .map(cardId => this.cardsService.getCardById(cardId))
           .filter((card): card is Card => card !== null);
@@ -131,7 +148,10 @@ export class StorylineService implements OnDestroy {
         if (storyline) {
           storyline.name = data.name;
           storyline.cards = cards;
-          storyline.summary = data.summary;
+          const previousSummary = storyline.summary;
+          storyline.content = data.content ?? {};
+          if (storyline.summary !== previousSummary) this.setSummaryPending(data._id, false);
+          else if (cardsChanged) this.setSummaryPending(data._id, true);
           if (data.closed && !storyline.closed) storyline.close();
           else if (!data.closed && storyline.closed) storyline.open();
           this.storylinesSubject.next([...currentStorylines]);
@@ -145,7 +165,7 @@ export class StorylineService implements OnDestroy {
             cards,
             data.closed,
             data.color_index,
-            data.summary
+            data.content ?? {}
           );
           this.storylinesSubject.next([...currentStorylines, newStoryline]);
         }
@@ -161,6 +181,9 @@ export class StorylineService implements OnDestroy {
         const currentStorylines = this.storylinesSubject.value;
         const updatedStorylines = currentStorylines.filter(s => s.id !== data.storyline_id);
 
+        this.serverCardIds.delete(data.storyline_id);
+        this.setSummaryPending(data.storyline_id, false);
+
         if (updatedStorylines.length !== currentStorylines.length) {
           this.storylinesSubject.next(updatedStorylines);
         }
@@ -174,6 +197,10 @@ export class StorylineService implements OnDestroy {
   public initializeFromWorkspace(workspace: Workspace, cardsService: CardsService): void {
     this.workspaceId = workspace._id;
     this.maxStorylinesSubject.next(workspace.max_storylines);
+    this.resetSummaryTracking();
+    workspace.storylines.forEach(storyline =>
+      this.serverCardIds.set(storyline._id, this.cardIdsKey(storyline.card_ids))
+    );
 
     // Transform the pre-loaded storylines
     const storylines = workspace.storylines.map((storylineData: StorylineApi, index: number) => {
@@ -189,7 +216,7 @@ export class StorylineService implements OnDestroy {
         cards,
         storylineData.closed,
         storylineData.color_index,
-        storylineData.summary
+        storylineData.content ?? {}
       );
     });
 
@@ -200,6 +227,35 @@ export class StorylineService implements OnDestroy {
    */
   public clear(): void {
     this.storylinesSubject.next([]);
+    this.resetSummaryTracking();
+  }
+
+  // Order-independent, so reordering cards isn't mistaken for adding or removing one
+  private cardIdsKey(cardIds: string[]): string {
+    return [...cardIds].sort().join(',');
+  }
+
+  private setSummaryPending(storylineId: string, pending: boolean): void {
+    clearTimeout(this.summaryPendingTimeouts.get(storylineId));
+    this.summaryPendingTimeouts.delete(storylineId);
+
+    const pendingIds = new Set(this.summaryPendingIdsSubject.value);
+    if (pending) {
+      pendingIds.add(storylineId);
+      // Give up waiting if no new summary arrives
+      this.summaryPendingTimeouts.set(
+        storylineId,
+        setTimeout(() => this.setSummaryPending(storylineId, false), this.summaryPendingTimeoutMs)
+      );
+    } else if (!pendingIds.delete(storylineId)) return;
+    this.summaryPendingIdsSubject.next(pendingIds);
+  }
+
+  private resetSummaryTracking(): void {
+    this.summaryPendingTimeouts.forEach(timeout => clearTimeout(timeout));
+    this.summaryPendingTimeouts.clear();
+    this.serverCardIds.clear();
+    if (this.summaryPendingIdsSubject.value.size > 0) this.summaryPendingIdsSubject.next(new Set());
   }
 
   private async waitForCards(cardsService: CardsService): Promise<void> {
