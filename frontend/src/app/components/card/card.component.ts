@@ -15,7 +15,7 @@ import { CommonModule } from '@angular/common';
 import { SharedMaterialModule } from '../../shared/shared-material.module';
 import { Input } from '@angular/core';
 import { Subscription, Observable, combineLatest } from 'rxjs';
-import { map, take } from 'rxjs/operators';
+import { map } from 'rxjs/operators';
 import { CardsService } from '../../services/cards.service';
 import { AttachmentService, Attachment } from '../../services/attachment.service';
 import { AttachmentViewerDialogComponent } from '../attachment-viewer-dialog/attachment-viewer-dialog.component';
@@ -29,17 +29,16 @@ import { MatMenuTrigger } from '@angular/material/menu';
 import { ApiService } from '../../services/api.service';
 import { CardHoverService } from '../../services/card-hover.service';
 import { OrganizationStoreService } from '../../services/organization-store.service';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { StorylineService } from '../../services/storyline.service';
 import { CollectionService } from '../../services/collections.service';
-import { CardMenuComponent, CardMenuAction } from './card-menu/card-menu.component';
+import { CardContextMenuComponent } from './card-context-menu/card-context-menu.component';
 import { CardsMenuComponent, CardsMenuAction } from './cards-menu/cards-menu.component';
 import {
   CopyToWorkspaceDialogComponent,
   CopyToWorkspaceDialogResult,
 } from '../copy-to-workspace-dialog/copy-to-workspace-dialog.component';
-import { DeadlineMenuComponent } from './deadline-menu/deadline-menu.component';
 import { Router } from '@angular/router';
+import { moveTriggerToCursor } from '../../utils/menu-trigger';
 import { StorylineBadgeComponent } from './storyline-badge/storyline-badge.component';
 import { TagBadgeComponent } from './tag-badge/tag-badge.component';
 // import { OngoingBadgeComponent } from './ongoing-badge/ongoing-badge.component';
@@ -52,7 +51,7 @@ import { CardComponent as RteCardComponent } from '@design-system-rte/angular';
 import { IconComponent as RteIconComponent } from '@design-system-rte/angular';
 import { IconButtonComponent as RteIconButtonComponent } from '@design-system-rte/angular';
 import { BadgeDirective as RteBadgeDirective } from '@design-system-rte/angular';
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { TranslateModule } from '@ngx-translate/core';
 import { MentionHighlightPipe } from '../../shared/mention/mention-highlight.pipe';
 
 @Component({
@@ -60,9 +59,8 @@ import { MentionHighlightPipe } from '../../shared/mention/mention-highlight.pip
   imports: [
     SharedMaterialModule,
     CommonModule,
-    CardMenuComponent,
+    CardContextMenuComponent,
     CardsMenuComponent,
-    DeadlineMenuComponent,
     StorylineBadgeComponent,
     TagBadgeComponent,
     // OngoingBadgeComponent,
@@ -102,49 +100,13 @@ export class CardComponent implements OnInit, OnDestroy, OnChanges {
   public isNewCard: boolean = true;
 
   // Context menu properties
-  @ViewChild('cardMenu') cardMenuComponent!: CardMenuComponent;
+  @ViewChild('cardContextMenu') cardContextMenu!: CardContextMenuComponent;
   @ViewChild('cardsMenu') groupedCardsMenuComponent!: CardsMenuComponent;
-  @ViewChild('deadlineMenu') deadlineMenu!: DeadlineMenuComponent;
-  @ViewChild('menuTrigger', { read: MatMenuTrigger })
-  menuTrigger!: MatMenuTrigger;
   @ViewChild('groupedMenuTrigger', { read: MatMenuTrigger })
   groupedMenuTrigger!: MatMenuTrigger;
-  @ViewChild('deadlineMenuTrigger', { read: MatMenuTrigger })
-  deadlineMenuTrigger!: MatMenuTrigger;
-  @ViewChild('menuTrigger', { read: ElementRef })
-  menuTriggerElement!: ElementRef<HTMLElement>;
-  @ViewChild('deadlineMenuTrigger', { read: ElementRef })
-  deadlineMenuTriggerElement!: ElementRef<HTMLElement>;
-  public contextMenuPosition = { x: 0, y: 0 };
-  public deadlineMenuPosition = { x: 0, y: 0 };
-
-  // Card menu actions
-  public cardMenuActions: CardMenuAction = {
-    copyContent: () => this.copyCardContent(),
-    // Just gates the menu entry; the reminder submenu's own outputs (wired on
-    // <app-card-menu>) handle the actual edit/remove
-    editReminder: () => {},
-    setStatus: (status: CardStatus) => this.setStatus(status),
-    setType: (type: CardType) => this.setType(type),
-    editDeadline: (event: MouseEvent) => this.openDeadlineMenu(event),
-    toggleHighPriority: () => this.toggleHighPriority(),
-    toggleUnread: () => this.toggleUnread(),
-    toggleSticky: () => this.toggleSticky(),
-    copyUrl: async () => {
-      const success = await this.card.copyUrl();
-      this.snackBar.open(
-        this.translate.instant(success ? 'cards.urlCopied' : 'common.copyError'),
-        this.translate.instant('common.close'),
-        { duration: success ? 2000 : 3000 }
-      );
-    },
-    deleteCard: () => this.deleteCard(),
-    editCollection: () => {},
-    editCard: () => this.openCardDetails(),
-    editStorylines: () => {},
-    editTags: () => {},
-    copyToWorkspace: () => this.openCopyToWorkspaceDialog([this.card._id]),
-  };
+  @ViewChild('groupedMenuTrigger', { read: ElementRef })
+  groupedMenuTriggerElement!: ElementRef<HTMLElement>;
+  public groupedMenuPosition = { x: 0, y: 0 };
 
   // Grouped cards menu actions
   public groupedCardsMenuActions: CardsMenuAction = {
@@ -174,7 +136,6 @@ export class CardComponent implements OnInit, OnDestroy, OnChanges {
   private dialog = inject(MatDialog);
   private apiService = inject(ApiService);
   private organizationStore = inject(OrganizationStoreService);
-  private snackBar = inject(MatSnackBar);
   private cardHoverService = inject(CardHoverService);
   private cdr = inject(ChangeDetectorRef);
   private storylineService = inject(StorylineService);
@@ -183,7 +144,6 @@ export class CardComponent implements OnInit, OnDestroy, OnChanges {
   private cardDetailDialogService = inject(CardDetailDialogService);
   private keyboardNavigationService = inject(KeyboardNavigationService);
   private cardContentFormatterService = inject(CardContentFormatterService);
-  private translate = inject(TranslateService);
 
   constructor() {
     this.cardStorylines$ = new Observable<Storyline[]>();
@@ -480,16 +440,16 @@ export class CardComponent implements OnInit, OnDestroy, OnChanges {
     event.preventDefault();
     event.stopPropagation();
 
-    this.moveTriggerToCursor(this.menuTriggerElement, this.contextMenuPosition, event);
-
     // Check if there are grouped cards
     let groupedCardIds = this.dragStateService.getGroupedCardIds();
     // Add this card to the group if not already present
     if (groupedCardIds.length > 0)
       this.dragStateService.addToGroup(this.card._id, this.getOwnSource());
     groupedCardIds = this.dragStateService.getGroupedCardIds();
-    if (groupedCardIds.length > 1) this.groupedMenuTrigger.openMenu();
-    else this.menuTrigger.openMenu();
+    if (groupedCardIds.length > 1) {
+      moveTriggerToCursor(this.groupedMenuTriggerElement, this.groupedMenuPosition, event);
+      this.groupedMenuTrigger.openMenu();
+    } else this.cardContextMenu.open(event);
   }
 
   removeCollectionFromCard(): void {
@@ -502,102 +462,8 @@ export class CardComponent implements OnInit, OnDestroy, OnChanges {
     this.CardsService.removeCardCollection(this.card._id);
   }
 
-  editCardCollection(collectionId: string | null): void {
-    this.CardsService.updateCard(this.card._id, { collection_id: collectionId });
-  }
-  editCardTags(tags: string[]): void {
-    this.CardsService.updateCard(this.card._id, { tags });
-  }
-  editCardStoryline(storylineId: string): void {
-    // Use take(1) to get only the current value and unsubscribe immediately
-    this.cardStorylines$.pipe(take(1)).subscribe(storylines => {
-      const isInStoryline = storylines.some(s => s.id === storylineId);
-      if (isInStoryline) this.storylineService.removeCardFromStoryline(storylineId, this.card._id);
-      else this.storylineService.addCardToStoryline(storylineId, this.card, this.CardsService);
-    });
-  }
-
-  removeCardFromAllStorylines(): void {
-    // Use take(1) to get only the current value and unsubscribe immediately
-    this.cardStorylines$.pipe(take(1)).subscribe(storylines => {
-      storylines.forEach(storyline => {
-        this.storylineService.removeCardFromStoryline(storyline.id, this.card._id);
-      });
-    });
-  }
-
-  async deleteCard(): Promise<void> {
-    await this.CardsService.deleteCard(this.card._id);
-  }
-
-  onReminderSet(reminder_date: Date): void {
-    this.CardsService.setCardReminder(this.card._id, reminder_date);
-  }
-
-  onReminderCleared(): void {
-    this.CardsService.setCardReminder(this.card._id, null);
-  }
-
-  toggleHighPriority(): void {
-    this.CardsService.setCardsHighPriority([this.card._id], !this.card.high_priority);
-  }
-
   setStatus(status: CardStatus): void {
     this.CardsService.setCardStatus(this.card._id, status);
-  }
-
-  setType(type: CardType): void {
-    this.CardsService.setCardType(this.card._id, type);
-  }
-
-  openDeadlineMenu(event: MouseEvent): void {
-    event.stopPropagation();
-
-    // Capture cursor position so the menu opens where the click happened
-    this.moveTriggerToCursor(this.deadlineMenuTriggerElement, this.deadlineMenuPosition, event);
-
-    setTimeout(() => {
-      this.deadlineMenuTrigger.openMenu();
-    });
-  }
-
-  // The hidden menu triggers are position: fixed, but a transformed ancestor (the storylines
-  // panel flips its scroll container with rotateX to put the scrollbar on top) turns fixed into
-  // relative-to-that-ancestor. Offset the cursor by where the trigger's origin really renders.
-  private moveTriggerToCursor(
-    trigger: ElementRef<HTMLElement>,
-    position: { x: number; y: number },
-    event: MouseEvent
-  ): void {
-    const rect = trigger.nativeElement.getBoundingClientRect();
-    position.x = event.clientX - (rect.left - position.x);
-    position.y = event.clientY - (rect.top - position.y);
-  }
-
-  onDeadlineSet(deadline: Date): void {
-    this.deadlineMenuTrigger.closeMenu();
-    this.CardsService.setCardDeadline(this.card._id, deadline);
-  }
-
-  onDeadlineCleared(): void {
-    this.deadlineMenuTrigger.closeMenu();
-    this.CardsService.setCardDeadline(this.card._id, null);
-  }
-
-  toggleUnread(): void {
-    // Call the service method to toggle unread state
-    this.CardsService.toggleCardUnread(this.card._id);
-  }
-
-  toggleSticky(): void {
-    // Call the service method to toggle sticky state
-    this.CardsService.toggleCardSticky(this.card._id);
-  }
-
-  copyCardContent(): void {
-    if (!this.card) return;
-
-    this.cardContentFormatterService.copySingleCard(this.card);
   }
 
   openCopyToWorkspaceDialog(cardIds: string[]): void {

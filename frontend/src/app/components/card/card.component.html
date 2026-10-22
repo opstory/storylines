@@ -51,7 +51,7 @@
     <rte-icon-button
       name="more-vert"
       class="card-menu-btn"
-      [matMenuTriggerFor]="cardMenu.menu"
+      [matMenuTriggerFor]="cardContextMenu.menu"
       (click)="$event.stopPropagation()"
       appearance="filled"
       variant="neutral"
@@ -160,22 +160,7 @@
 </rte-card>
 
 <!-- Right click contextual Menu for single card -->
-<app-card-menu
-  #cardMenu
-  [card]="card"
-  [actions]="cardMenuActions"
-  [showKeyboardShortcuts]="false"
-  [collections$]="collections$"
-  [storylines$]="allStorylines$"
-  [cardStorylines$]="cardStorylines$"
-  [availableTags$]="availableTags$"
-  (collectionSelected)="editCardCollection($event)"
-  (storylineSelected)="editCardStoryline($event)"
-  (unselectAllStorylines)="removeCardFromAllStorylines()"
-  (tagsChanged)="editCardTags($event)"
-  (reminderSet)="onReminderSet($event)"
-  (reminderCleared)="onReminderCleared()"
-></app-card-menu>
+<app-card-context-menu #cardContextMenu [card]="card"></app-card-context-menu>
 
 <!-- Grouped cards contextual Menu -->
 <app-cards-menu
@@ -195,51 +180,14 @@
   (tagsRemoved)="removeTagsFromGroupedCards($event)"
 ></app-cards-menu>
 
-<!-- Deadline Menu (todo cards only) -->
-<ng-container *ngIf="card.isTodo()">
-  <app-deadline-menu
-    #deadlineMenu
-    [card]="card"
-    (deadlineSet)="onDeadlineSet($event)"
-    (deadlineCleared)="onDeadlineCleared()"
-  >
-  </app-deadline-menu>
-
-  <!-- Hidden trigger for deadline menu positioned at cursor -->
-  <div
-    #deadlineMenuTrigger="matMenuTrigger"
-    [matMenuTriggerFor]="deadlineMenu.menu"
-    class="deadline-menu-trigger"
-    [style.position]="'fixed'"
-    [style.left.px]="deadlineMenuPosition.x"
-    [style.top.px]="deadlineMenuPosition.y"
-    [style.width]="'1px'"
-    [style.height]="'1px'"
-    [style.visibility]="'hidden'"
-  ></div>
-</ng-container>
-
-<!-- Hidden trigger for context menu positioned at cursor -->
-<div
-  #menuTrigger="matMenuTrigger"
-  [matMenuTriggerFor]="cardMenu.menu"
-  class="context-menu-trigger"
-  [style.position]="'fixed'"
-  [style.left.px]="contextMenuPosition.x"
-  [style.top.px]="contextMenuPosition.y"
-  [style.width]="'1px'"
-  [style.height]="'1px'"
-  [style.visibility]="'hidden'"
-></div>
-
 <!-- Hidden trigger for grouped cards context menu positioned at cursor -->
 <div
   #groupedMenuTrigger="matMenuTrigger"
   [matMenuTriggerFor]="cardsMenu.menu"
   class="grouped-context-menu-trigger"
   [style.position]="'fixed'"
-  [style.left.px]="contextMenuPosition.x"
-  [style.top.px]="contextMenuPosition.y"
+  [style.left.px]="groupedMenuPosition.x"
+  [style.top.px]="groupedMenuPosition.y"
   [style.width]="'1px'"
   [style.height]="'1px'"
   [style.visibility]="'hidden'"

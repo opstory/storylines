@@ -95,6 +95,7 @@
       matTooltipPosition="right"
       matTooltipShowDelay="100"
       (click)="openCardDetails(cardData.card)"
+      (contextmenu)="openCardContextMenu($event, cardData.card)"
       (mouseenter)="onCardMouseEnter(cardData.card)"
       (mouseleave)="onCardMouseLeave()"
     >
@@ -130,6 +131,7 @@
         matTooltipPosition="right"
         matTooltipShowDelay="100"
         (click)="openCardDetails(marker.card)"
+        (contextmenu)="openCardContextMenu($event, marker.card)"
         (mouseenter)="onCardMouseEnter(marker.card)"
         (mouseleave)="onCardMouseLeave()"
       >
@@ -185,3 +187,10 @@
     </div>
   </div>
 </div>
+
+<!-- Right click menu of the card behind a bubble or marker -->
+<app-card-context-menu
+  *ngIf="contextMenuCard"
+  #cardContextMenu
+  [card]="contextMenuCard"
+></app-card-context-menu>

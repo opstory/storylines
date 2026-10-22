@@ -8,6 +8,8 @@ import {
   Output,
   EventEmitter,
   inject,
+  ViewChild,
+  ChangeDetectorRef,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Subscription } from 'rxjs';
@@ -20,6 +22,7 @@ import { CardDetailDialogService } from '../../../../../services/card-detail-dia
 import { CardsService } from '../../../../../services/cards.service';
 import { CardHoverService } from '../../../../../services/card-hover.service';
 import { StorylineService } from '../../../../../services/storyline.service';
+import { CardContextMenuComponent } from '../../../../../components/card/card-context-menu/card-context-menu.component';
 import { ShiftTimesService } from '../../../../../services/shift-times.service';
 import { TimelineAdjustmentDialogComponent } from './timeline-adjustment-dialog/timeline-adjustment-dialog.component';
 import {
@@ -55,6 +58,7 @@ export interface TimelineMarker {
     ButtonComponent,
     IconButtonComponent,
     RteIconComponent,
+    CardContextMenuComponent,
   ],
   templateUrl: './timeline.component.html',
   styleUrl: './timeline.component.scss',
@@ -78,6 +82,9 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
   // Hover inside the timeline always links a card to its markers,
   // even when the cross-view "highlight linked cards" preference is off
   localHoveredCardId: string | null = null;
+  // One shared context menu, bound to whichever card was right-clicked
+  contextMenuCard: Card | null = null;
+  @ViewChild('cardContextMenu') cardContextMenu?: CardContextMenuComponent;
   graduations: {
     position: number;
     size: 'nano' | 'small' | 'medium' | 'large';
@@ -91,6 +98,7 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
   private dialog = inject(MatDialog);
   private cardsService = inject(CardsService);
   private storylineService = inject(StorylineService);
+  private cdr = inject(ChangeDetectorRef);
   private cardHoverService = inject(CardHoverService);
   private cardDetailDialogService = inject(CardDetailDialogService);
   private shiftTimesService = inject(ShiftTimesService);
@@ -307,6 +315,16 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
       this.cardsService,
       this.storylineService
     );
+  }
+
+  openCardContextMenu(event: MouseEvent, card: Card): void {
+    event.preventDefault();
+    event.stopPropagation();
+
+    // Render the menu for this card before opening it
+    this.contextMenuCard = card;
+    this.cdr.detectChanges();
+    this.cardContextMenu?.open(event);
   }
 
   // Mouse hover event handlers
