@@ -622,7 +622,8 @@
   "timeline": {
     "shiftHandover": "Relève",
     "reminder": "Rappel",
-    "deadline": "Échéance"
+    "deadline": "Échéance",
+    "closed": "Clôturée"
   },
   "attachments": {
     "title": "Pièces jointes",

@@ -28,6 +28,7 @@ class MigrationService:
         await MigrationService._migrate_organization_id_to_membership()
         await MigrationService._migrate_api_key_type_to_level()
         await MigrationService._remove_deleted_cards_from_storylines()
+        await MigrationService._backfill_storyline_closed_at()
         logger.info("Data migrations complete.")
 
     @staticmethod
@@ -35,12 +36,8 @@ class MigrationService:
         """Card type "note" was renamed to "info" when todo cards were introduced."""
         # Cards created before the "type" field existed have no type at all.
         # A `None` match covers both a null value and a missing field.
-        renamed = await MigrationService._set_card_field(
-            match={"type": "note"}, field="type", value="info"
-        )
-        renamed += await MigrationService._set_card_field(
-            match={"type": None}, field="type", value="info"
-        )
+        renamed = await MigrationService._set_card_field(match={"type": "note"}, field="type", value="info")
+        renamed += await MigrationService._set_card_field(match={"type": None}, field="type", value="info")
 
         if renamed:
             logger.info(f" - Migrated {renamed} card(s) of type 'note' to 'info'.")
@@ -144,9 +141,7 @@ class MigrationService:
         )
 
         if result.modified_count:
-            logger.info(
-                f" - Migrated {result.modified_count} user(s) API keys from 'type' to 'level'."
-            )
+            logger.info(f" - Migrated {result.modified_count} user(s) API keys from 'type' to 'level'.")
 
     @staticmethod
     async def _remove_deleted_cards_from_storylines() -> None:
@@ -174,6 +169,21 @@ class MigrationService:
 
         if cleaned:
             logger.info(f" - Removed deleted card ids from {cleaned} storyline(s).")
+
+    @staticmethod
+    async def _backfill_storyline_closed_at() -> None:
+        """
+        Storylines closed before closed_at existed have no closing date. Their last
+        update is the best estimate left: usually the closing itself, unless the
+        storyline was edited after being closed.
+        """
+        result = await Storyline.get_motor_collection().update_many(
+            {"closed": True, "closed_at": None},
+            [{"$set": {"closed_at": "$updated_at"}}],
+        )
+
+        if result.modified_count:
+            logger.info(f" - Backfilled closed_at on {result.modified_count} closed storyline(s).")
 
     @staticmethod
     async def _set_card_field(match: Dict[str, Optional[str]], field: str, value: Any) -> int:

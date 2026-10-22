@@ -77,11 +77,23 @@
           class="storyline-line"
           [style.left.px]="73 + getStorylineLinePosition(storyline) * 28"
           [style.top.%]="getAdjustedStorylineStartHeightPercentage(storyline)"
-          [style.bottom.%]="getStorylineEndHeightPercentage(storyline)"
+          [style.bottom]="getStorylineLineBottom(storyline)"
           [style.backgroundColor]="storyline.color"
         ></div>
       </ng-container>
     </div>
+
+    <!-- Closing date of closed storylines, where their line ends -->
+    <div
+      *ngFor="let closing of getVisibleClosings(); trackBy: trackByStoryline"
+      class="storyline-closing"
+      [style.top.%]="closing.timePosition"
+      [style.left.px]="closing.left"
+      [style.borderColor]="closing.storyline.color"
+      [matTooltip]="getClosingTooltip(closing.storyline)"
+      matTooltipPosition="right"
+      matTooltipShowDelay="100"
+    ></div>
 
     <!-- Card icon on timeline -->
     <div

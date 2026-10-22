@@ -366,18 +366,53 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
 
   getStorylineEndHeightPercentage(storyline: Storyline): number {
     // Return a percentage height based on the main timeline start and end dates
-    // and the storyline's latest card timestamp
+    // and the storyline's latest card timestamp, or its closing date once closed
     const storylineCards = storyline.cards;
     if (storylineCards.length === 0) return 100;
 
-    const latestCardTime = Math.max(
-      ...storylineCards.map(card => new Date(card.timestamp).getTime())
+    const latestTime = Math.max(
+      ...storylineCards.map(card => new Date(card.timestamp).getTime()),
+      this.getClosedAt(storyline)?.getTime() ?? -Infinity
     );
 
-    if (latestCardTime < this.fromDate.getTime()) return 100;
-    if (latestCardTime > this.toDate.getTime()) return 0;
+    if (latestTime < this.fromDate.getTime()) return 100;
+    if (latestTime > this.toDate.getTime()) return 0;
 
-    return 100 - ((latestCardTime - this.fromDate.getTime()) / this.range) * 100;
+    return 100 - ((latestTime - this.fromDate.getTime()) / this.range) * 100;
+  }
+
+  // Stops the line half a closing square early, so its end doesn't stick out of the square
+  getStorylineLineBottom(storyline: Storyline): string {
+    const bottom = this.getStorylineEndHeightPercentage(storyline);
+    const closedAt = this.getClosedAt(storyline);
+    const endsAtClosing =
+      !!closedAt &&
+      this.getTimePosition(closedAt) >= 0 &&
+      storyline.cards.every(card => new Date(card.timestamp) <= closedAt);
+    return endsAtClosing ? `calc(${bottom}% + var(--closing-size) / 2)` : `${bottom}%`;
+  }
+
+  private getClosedAt(storyline: Storyline): Date | null {
+    return storyline.closed ? storyline.closedAt : null;
+  }
+
+  getVisibleClosings(): { storyline: Storyline; timePosition: number; left: number }[] {
+    return this.storylines
+      .map(storyline => {
+        const closedAt = this.getClosedAt(storyline);
+        const timePosition = closedAt ? this.getTimePosition(closedAt) : -1;
+        return { storyline, timePosition, left: this.getStorylineCenter(storyline) };
+      })
+      .filter(closing => closing.timePosition >= 0);
+  }
+
+  trackByStoryline(_index: number, item: { storyline: Storyline }): string {
+    return item.storyline.id;
+  }
+
+  getClosingTooltip(storyline: Storyline): string {
+    const label = this.translate.instant('timeline.closed');
+    return `${label} - ${storyline.name} - ${this.formatDateTimeLabel(storyline.closedAt!)}`;
   }
 
   getCardPosition(card: Card): number {
@@ -519,12 +554,14 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   getMarkerTooltip(marker: TimelineMarker): string {
-    const isToday = marker.date.toDateString() === new Date().toDateString();
-    const time = isToday
-      ? this.formatTimeLabel(marker.date)
-      : `${this.formatShortDateLabel(marker.date)} ${this.formatTimeLabel(marker.date)}`;
     const label = this.translate.instant(`timeline.${marker.type}`);
-    return `${label} - ${marker.card.title} - ${time}`;
+    return `${label} - ${marker.card.title} - ${this.formatDateTimeLabel(marker.date)}`;
+  }
+
+  // Time only for today, date and time otherwise
+  private formatDateTimeLabel(date: Date): string {
+    if (date.toDateString() === new Date().toDateString()) return this.formatTimeLabel(date);
+    return `${this.formatShortDateLabel(date)} ${this.formatTimeLabel(date)}`;
   }
 
   hasStorylineVisibleCards(storyline: Storyline): boolean {

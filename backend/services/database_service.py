@@ -4,7 +4,7 @@ import yaml
 from datetime import datetime
 from typing import List, Optional
 from pathlib import Path
-from utils.datetime_utils import paris_now
+from utils.datetime_utils import convert_utc_to_paris, paris_now
 from bson import ObjectId
 from fastapi import HTTPException
 from pydantic import ValidationError
@@ -1071,9 +1071,7 @@ class CardService:
         await new_card.insert()
 
         # Duplicate attachment records (metadata only, same underlying storage object)
-        attachment_id_map = await AttachmentService.copy_attachments_for_card(
-            str(card.id), str(new_card.id)
-        )
+        attachment_id_map = await AttachmentService.copy_attachments_for_card(str(card.id), str(new_card.id))
         if card.featured_attachment_id and card.featured_attachment_id in attachment_id_map:
             new_card.featured_attachment_id = attachment_id_map[card.featured_attachment_id]
             await new_card.save()
@@ -1283,6 +1281,7 @@ class StorylineService:
                     created_at=storyline.created_at,
                     updated_at=storyline.updated_at,
                     closed=storyline.closed,
+                    closed_at=convert_utc_to_paris(storyline.closed_at),
                     color_index=storyline.color_index,
                     content=storyline.content,
                 )
@@ -1314,6 +1313,7 @@ class StorylineService:
                 created_at=storyline.created_at,
                 updated_at=storyline.updated_at,
                 closed=storyline.closed,
+                closed_at=convert_utc_to_paris(storyline.closed_at),
                 color_index=storyline.color_index,
                 content=storyline.content,
             )
@@ -1409,6 +1409,7 @@ class StorylineService:
             created_at=storyline.created_at,
             updated_at=storyline.updated_at,
             closed=storyline.closed,
+            closed_at=convert_utc_to_paris(storyline.closed_at),
             color_index=storyline.color_index,
             content=storyline.content,
         )
@@ -1493,6 +1494,9 @@ class StorylineService:
             update_data["card_ids"] = storyline_data.card_ids
         if storyline_data.closed is not None:
             update_data["closed"] = storyline_data.closed
+            # Only a change of state moves the closing date, so re-saving a closed storyline keeps it
+            if storyline_data.closed != storyline.closed:
+                update_data["closed_at"] = paris_now() if storyline_data.closed else None
         if storyline_data.content is not None:
             update_data["content"] = storyline_data.content
 
@@ -1557,6 +1561,7 @@ class StorylineService:
             created_at=storyline.created_at,
             updated_at=storyline.updated_at,
             closed=storyline.closed,
+            closed_at=convert_utc_to_paris(storyline.closed_at),
             color_index=storyline.color_index,
             content=storyline.content,
         )

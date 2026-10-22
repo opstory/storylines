@@ -154,6 +154,7 @@ export class StorylineService implements OnDestroy {
           else if (cardsChanged) this.setSummaryPending(data._id, true);
           if (data.closed && !storyline.closed) storyline.close();
           else if (!data.closed && storyline.closed) storyline.open();
+          storyline.closedAt = data.closed_at ? new Date(data.closed_at) : null;
           this.storylinesSubject.next([...currentStorylines]);
         } else {
           // Storyline was created in another session after this one loaded
@@ -165,7 +166,8 @@ export class StorylineService implements OnDestroy {
             cards,
             data.closed,
             data.color_index,
-            data.content ?? {}
+            data.content ?? {},
+            data.closed_at
           );
           this.storylinesSubject.next([...currentStorylines, newStoryline]);
         }
@@ -216,7 +218,8 @@ export class StorylineService implements OnDestroy {
         cards,
         storylineData.closed,
         storylineData.color_index,
-        storylineData.content ?? {}
+        storylineData.content ?? {},
+        storylineData.closed_at
       );
     });
 

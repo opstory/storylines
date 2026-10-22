@@ -19,6 +19,7 @@ export interface StorylineApi {
   created_at: string;
   updated_at: string;
   closed: boolean;
+  closed_at?: string | null;
   color_index: number;
   content?: { [key: string]: any }; // Free-form, `text` is the Markdown summary
 }
@@ -32,6 +33,7 @@ export class Storyline {
   color?: string;
   colorIndex: number;
   closed: boolean = false;
+  closedAt: Date | null = null;
   totalCardsCount?: number;
   content: { [key: string]: any } = {}; // Free-form, `text` is the Markdown summary
 
@@ -42,7 +44,8 @@ export class Storyline {
     cards: Card[] = [],
     closed: boolean = false,
     colorIndex: number = index,
-    content: { [key: string]: any } = {}
+    content: { [key: string]: any } = {},
+    closedAt: Date | string | null = null
   ) {
     this.id = id;
     this.index = index;
@@ -52,6 +55,7 @@ export class Storyline {
     this.closed = closed;
     this.colorIndex = colorIndex;
     this.content = content;
+    this.closedAt = closedAt ? new Date(closedAt) : null;
 
     // Get a color based on the persisted color index, or neutral if closed
     if (closed) this.color = 'var(--chart-neutral)';
@@ -80,13 +84,16 @@ export class Storyline {
     else this.color = colors[this.colorIndex % colors.length];
   }
 
-  close(): void {
+  // Local estimate until the server's closing date comes back over the websocket
+  close(closedAt: Date = new Date()): void {
     this.closed = true;
+    this.closedAt = closedAt;
     this.updateColor();
   }
 
   open(): void {
     this.closed = false;
+    this.closedAt = null;
     this.updateColor();
   }
 }

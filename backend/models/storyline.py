@@ -29,6 +29,7 @@ class Storyline(Document, StorylineBase):
     workspace_id: str
     organization_id: str
     color_index: Optional[int] = None
+    closed_at: Optional[datetime] = None  # Set when closed, cleared when reopened
     created_at: datetime = Field(default_factory=paris_now)
     updated_at: datetime = Field(default_factory=paris_now)
 
@@ -50,6 +51,7 @@ class StorylineResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     closed: bool
+    closed_at: Optional[datetime] = None
     color_index: int
     content: Dict[str, Any] = Field(default_factory=dict)
 
