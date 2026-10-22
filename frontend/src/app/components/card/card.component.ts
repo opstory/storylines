@@ -9,6 +9,7 @@ import {
   Output,
   EventEmitter,
   ViewChild,
+  ElementRef,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { SharedMaterialModule } from '../../shared/shared-material.module';
@@ -110,6 +111,10 @@ export class CardComponent implements OnInit, OnDestroy, OnChanges {
   groupedMenuTrigger!: MatMenuTrigger;
   @ViewChild('deadlineMenuTrigger', { read: MatMenuTrigger })
   deadlineMenuTrigger!: MatMenuTrigger;
+  @ViewChild('menuTrigger', { read: ElementRef })
+  menuTriggerElement!: ElementRef<HTMLElement>;
+  @ViewChild('deadlineMenuTrigger', { read: ElementRef })
+  deadlineMenuTriggerElement!: ElementRef<HTMLElement>;
   public contextMenuPosition = { x: 0, y: 0 };
   public deadlineMenuPosition = { x: 0, y: 0 };
 
@@ -475,8 +480,7 @@ export class CardComponent implements OnInit, OnDestroy, OnChanges {
     event.preventDefault();
     event.stopPropagation();
 
-    this.contextMenuPosition.x = event.clientX;
-    this.contextMenuPosition.y = event.clientY;
+    this.moveTriggerToCursor(this.menuTriggerElement, this.contextMenuPosition, event);
 
     // Check if there are grouped cards
     let groupedCardIds = this.dragStateService.getGroupedCardIds();
@@ -550,12 +554,24 @@ export class CardComponent implements OnInit, OnDestroy, OnChanges {
     event.stopPropagation();
 
     // Capture cursor position so the menu opens where the click happened
-    this.deadlineMenuPosition.x = event.clientX;
-    this.deadlineMenuPosition.y = event.clientY;
+    this.moveTriggerToCursor(this.deadlineMenuTriggerElement, this.deadlineMenuPosition, event);
 
     setTimeout(() => {
       this.deadlineMenuTrigger.openMenu();
     });
+  }
+
+  // The hidden menu triggers are position: fixed, but a transformed ancestor (the storylines
+  // panel flips its scroll container with rotateX to put the scrollbar on top) turns fixed into
+  // relative-to-that-ancestor. Offset the cursor by where the trigger's origin really renders.
+  private moveTriggerToCursor(
+    trigger: ElementRef<HTMLElement>,
+    position: { x: number; y: number },
+    event: MouseEvent
+  ): void {
+    const rect = trigger.nativeElement.getBoundingClientRect();
+    position.x = event.clientX - (rect.left - position.x);
+    position.y = event.clientY - (rect.top - position.y);
   }
 
   onDeadlineSet(deadline: Date): void {

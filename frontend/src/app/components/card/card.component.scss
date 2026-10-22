@@ -88,15 +88,6 @@
     .reminder {
       color: #ff9900;
     }
-
-    // Overdue reminder still waiting to be acknowledged: pulse to catch the eye
-    &.overdue {
-      .reminder,
-      .reminder-text {
-        color: #ff9900;
-        animation: pulse 1.5s ease-in-out infinite;
-      }
-    }
   }
 
   .card-body {
