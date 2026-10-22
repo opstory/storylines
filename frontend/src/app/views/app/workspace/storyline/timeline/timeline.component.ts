@@ -19,15 +19,43 @@ import { MatDialog } from '@angular/material/dialog';
 import { CardDetailDialogService } from '../../../../../services/card-detail-dialog.service';
 import { CardsService } from '../../../../../services/cards.service';
 import { CardHoverService } from '../../../../../services/card-hover.service';
+import { StorylineService } from '../../../../../services/storyline.service';
 import { ShiftTimesService } from '../../../../../services/shift-times.service';
 import { TimelineAdjustmentDialogComponent } from './timeline-adjustment-dialog/timeline-adjustment-dialog.component';
-import { TagComponent, ButtonComponent, IconButtonComponent } from '@design-system-rte/angular';
+import {
+  TagComponent,
+  ButtonComponent,
+  IconButtonComponent,
+  IconComponent as RteIconComponent,
+} from '@design-system-rte/angular';
 import { LanguageService } from '../../../../../services/language.service';
 import { TranslateService } from '@ngx-translate/core';
 
+export type TimelineMarkerType = 'reminder' | 'deadline';
+
+// An upcoming reminder or deadline of a card, drawn on its storyline's column
+export interface TimelineMarker {
+  card: Card;
+  storylineId: string;
+  type: TimelineMarkerType;
+  date: Date;
+  timePosition: number;
+  // Where the card itself sits on the timeline, clamped to the visible range
+  cardTimePosition: number;
+  left: number;
+  color: string;
+}
+
 @Component({
   selector: 'app-timeline',
-  imports: [CommonModule, SharedMaterialModule, TagComponent, ButtonComponent, IconButtonComponent],
+  imports: [
+    CommonModule,
+    SharedMaterialModule,
+    TagComponent,
+    ButtonComponent,
+    IconButtonComponent,
+    RteIconComponent,
+  ],
   templateUrl: './timeline.component.html',
   styleUrl: './timeline.component.scss',
 })
@@ -47,6 +75,9 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
   currentTimePosition: number | null = null;
   currentTimeVisible = false;
   hoveredCardId: string | null = null;
+  // Hover inside the timeline always links a card to its markers,
+  // even when the cross-view "highlight linked cards" preference is off
+  localHoveredCardId: string | null = null;
   graduations: {
     position: number;
     size: 'nano' | 'small' | 'medium' | 'large';
@@ -59,6 +90,7 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
   private hoverSubscription?: Subscription;
   private dialog = inject(MatDialog);
   private cardsService = inject(CardsService);
+  private storylineService = inject(StorylineService);
   private cardHoverService = inject(CardHoverService);
   private cardDetailDialogService = inject(CardDetailDialogService);
   private shiftTimesService = inject(ShiftTimesService);
@@ -260,26 +292,36 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
     return this.formatTimeLabel(new Date());
   }
 
+  getCardTypeIcon(card: Card): string {
+    return CardsService.getTypeIcon(card);
+  }
+
   getCardTooltip(card: Card): string {
     const time = this.formatTimeLabel(new Date(card.timestamp));
     return `${card.title} - ${time}`;
   }
 
   openCardDetails(card: Card): void {
-    this.cardDetailDialogService.openCardDetailDialog(card, this.cardsService);
+    this.cardDetailDialogService.openCardDetailDialog(
+      card,
+      this.cardsService,
+      this.storylineService
+    );
   }
 
   // Mouse hover event handlers
   onCardMouseEnter(card: Card): void {
+    this.localHoveredCardId = card._id;
     this.cardHoverService.setHoveredCard(card._id);
   }
 
   onCardMouseLeave(): void {
+    this.localHoveredCardId = null;
     this.cardHoverService.clearHover();
   }
 
   isCardHovered(card: Card): boolean {
-    return this.hoveredCardId === card._id;
+    return this.hoveredCardId === card._id || this.localHoveredCardId === card._id;
   }
 
   // Timeline positioning methods
@@ -321,11 +363,19 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   getCardPosition(card: Card): number {
-    const cardTime = new Date(card.timestamp).getTime();
-    if (cardTime < this.fromDate.getTime() || cardTime > this.toDate.getTime()) {
-      return -1; // Card is outside the visible timeline
-    }
-    return ((cardTime - this.fromDate.getTime()) / this.range) * 100;
+    return this.getTimePosition(new Date(card.timestamp));
+  }
+
+  // Percentage from the top of the timeline, or -1 when outside the visible range
+  private getTimePosition(date: Date): number {
+    const time = date.getTime();
+    if (time < this.fromDate.getTime() || time > this.toDate.getTime()) return -1;
+    return ((time - this.fromDate.getTime()) / this.range) * 100;
+  }
+
+  // Horizontal center of a storyline's line, in px
+  private getStorylineCenter(storyline: Storyline): number {
+    return 79 + this.getStorylineLinePosition(storyline) * 28;
   }
 
   getCardStorylinePosition(card: Card): number {
@@ -337,14 +387,16 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
 
   getVisibleCards(): {
     card: Card;
+    storylineId: string;
     timePosition: number;
-    storylineHorizontalPosition: number;
+    left: number;
     color: string;
   }[] {
     const visibleCards: {
       card: Card;
+      storylineId: string;
       timePosition: number;
-      storylineHorizontalPosition: number;
+      left: number;
       color: string;
     }[] = [];
 
@@ -368,9 +420,9 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
           const horizontalOffset = index > 0 ? index * 2 : 0; // 2px offset for overlapping cards
           visibleCards.push({
             card,
+            storylineId: storyline.id,
             timePosition,
-            storylineHorizontalPosition:
-              13 + this.getStorylineLinePosition(storyline) * 28 + horizontalOffset,
+            left: this.getStorylineCenter(storyline) + horizontalOffset,
             color: storyline.color || '#CCCCCC',
           });
         });
@@ -378,6 +430,83 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
     });
 
     return visibleCards;
+  }
+
+  getVisibleMarkers(): TimelineMarker[] {
+    const now = Date.now();
+    const markers: TimelineMarker[] = [];
+
+    this.storylines.forEach(storyline => {
+      const markersByTime = new Map<number, TimelineMarker[]>();
+      const addMarker = (card: Card, type: TimelineMarkerType, value: Date | string | null) => {
+        if (!value) return;
+        const date = new Date(value);
+        if (date.getTime() <= now) return; // Only upcoming ones
+
+        const timePosition = this.getTimePosition(date);
+        if (timePosition < 0) return;
+
+        const cardTime = new Date(card.timestamp).getTime();
+        const cardTimePosition =
+          cardTime < this.fromDate.getTime()
+            ? 0
+            : cardTime > this.toDate.getTime()
+              ? 100
+              : this.getCardPosition(card);
+
+        const marker: TimelineMarker = {
+          card,
+          storylineId: storyline.id,
+          type,
+          date,
+          timePosition,
+          cardTimePosition,
+          left: this.getStorylineCenter(storyline),
+          color: storyline.color || '#CCCCCC',
+        };
+        if (!markersByTime.has(timePosition)) markersByTime.set(timePosition, []);
+        markersByTime.get(timePosition)!.push(marker);
+      };
+
+      storyline.cards.forEach(card => {
+        if (!card.reminder_acknowledged) addMarker(card, 'reminder', card.reminder_date);
+        if (card.status !== 'done') addMarker(card, 'deadline', card.deadline);
+      });
+
+      // Same slight horizontal offset as overlapping cards
+      markersByTime.forEach(sameTimeMarkers => {
+        sameTimeMarkers.forEach((marker, index) => {
+          marker.left += index * 2;
+          markers.push(marker);
+        });
+      });
+    });
+
+    return markers;
+  }
+
+  // The visible cards and markers are rebuilt on every change detection: without stable
+  // keys, ngFor recreates their elements under the cursor, which swallows clicks and
+  // mouseleave events
+  trackByCard(_index: number, cardData: { card: Card; storylineId: string }): string {
+    return `${cardData.storylineId}-${cardData.card._id}`;
+  }
+
+  trackByMarker(_index: number, marker: TimelineMarker): string {
+    return `${marker.storylineId}-${marker.card._id}-${marker.type}`;
+  }
+
+  getMarkerIcon(marker: TimelineMarker): string {
+    return marker.type === 'reminder' ? 'notification' : 'calendar-today';
+  }
+
+  getMarkerTooltip(marker: TimelineMarker): string {
+    const isToday = marker.date.toDateString() === new Date().toDateString();
+    const time = isToday
+      ? this.formatTimeLabel(marker.date)
+      : `${this.formatShortDateLabel(marker.date)} ${this.formatTimeLabel(marker.date)}`;
+    const label = this.translate.instant(`timeline.${marker.type}`);
+    return `${label} - ${marker.card.title} - ${time}`;
   }
 
   hasStorylineVisibleCards(storyline: Storyline): boolean {

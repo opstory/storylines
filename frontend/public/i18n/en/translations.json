@@ -620,7 +620,9 @@
     "adminTitle": "Administration"
   },
   "timeline": {
-    "shiftHandover": "Shift handover"
+    "shiftHandover": "Shift handover",
+    "reminder": "Reminder",
+    "deadline": "Deadline"
   },
   "attachments": {
     "title": "Attachments",

@@ -620,7 +620,9 @@
     "adminTitle": "Administration"
   },
   "timeline": {
-    "shiftHandover": "Relève"
+    "shiftHandover": "Relève",
+    "reminder": "Rappel",
+    "deadline": "Échéance"
   },
   "attachments": {
     "title": "Pièces jointes",

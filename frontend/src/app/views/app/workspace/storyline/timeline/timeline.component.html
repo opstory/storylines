@@ -85,11 +85,11 @@
 
     <!-- Card icon on timeline -->
     <div
-      *ngFor="let cardData of getVisibleCards()"
+      *ngFor="let cardData of getVisibleCards(); trackBy: trackByCard"
       class="card-icon"
       [class.hovered]="isCardHovered(cardData.card)"
       [style.top.%]="cardData.timePosition"
-      [style.left.px]="60 + cardData.storylineHorizontalPosition"
+      [style.left.px]="cardData.left"
       [style.borderColor]="cardData.color"
       [matTooltip]="getCardTooltip(cardData.card)"
       matTooltipPosition="right"
@@ -98,8 +98,44 @@
       (mouseenter)="onCardMouseEnter(cardData.card)"
       (mouseleave)="onCardMouseLeave()"
     >
-      <div class="card-indicator"></div>
+      <rte-icon [name]="getCardTypeIcon(cardData.card)" [size]="12"></rte-icon>
     </div>
+
+    <!-- Upcoming reminders and deadlines, on their card's storyline -->
+    <ng-container *ngFor="let marker of getVisibleMarkers(); trackBy: trackByMarker">
+      <!-- Link to the card, shown while either end is hovered -->
+      <div
+        *ngIf="isCardHovered(marker.card)"
+        class="marker-link"
+        [style.left.px]="marker.left"
+        [style.top.%]="
+          marker.cardTimePosition < marker.timePosition
+            ? marker.cardTimePosition
+            : marker.timePosition
+        "
+        [style.height.%]="
+          marker.cardTimePosition < marker.timePosition
+            ? marker.timePosition - marker.cardTimePosition
+            : marker.cardTimePosition - marker.timePosition
+        "
+        [style.borderColor]="marker.color"
+      ></div>
+      <div
+        class="card-marker"
+        [ngClass]="marker.type"
+        [class.hovered]="isCardHovered(marker.card)"
+        [style.top.%]="marker.timePosition"
+        [style.left.px]="marker.left"
+        [matTooltip]="getMarkerTooltip(marker)"
+        matTooltipPosition="right"
+        matTooltipShowDelay="100"
+        (click)="openCardDetails(marker.card)"
+        (mouseenter)="onCardMouseEnter(marker.card)"
+        (mouseleave)="onCardMouseLeave()"
+      >
+        <rte-icon [name]="getMarkerIcon(marker)" appearance="filled" [size]="12"></rte-icon>
+      </div>
+    </ng-container>
 
     <!-- Storyline badges at the bottom of its timeline -->
     <div class="storyline-badges">

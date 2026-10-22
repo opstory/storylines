@@ -23,7 +23,7 @@ export class CardDetailDialogService {
   openCardDetailDialog(
     card: Card,
     cardsService: CardsService,
-    storylineService?: StorylineService
+    storylineService: StorylineService
   ): MatDialogRef<CardDetailDialogComponent> {
     // Clear grouped card selection
     this.dragStateService.clearGroup();
