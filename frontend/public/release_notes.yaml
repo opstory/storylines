@@ -1,6 +1,8 @@
-1.44.0:
-  date: '2026-10-21'
+1.44.1:
+  date: '2026-10-23'
   features:
+    - title: 'La timeline dispose de plus de fonctionnalités'
+      description: "Les cartes de la timeline affichent l'icône de leur type, un clic droit sur une carte ouvre le menu contextuelle de lacarte, un clic gauche ouvre le détail de la carte. Les rappels et échéances sont affichés dans la timeline et la date de clocture des storylines est indiquée."
     - title: 'Résumé des storylines'
       description: "Une storyline peut désormais avoir un résumé qui peut s'afficher à la place des cartes"
     - title: 'Clés API administrateur'
@@ -10,6 +12,7 @@
     - title: 'Harmonisation de la gestion des rappels'
     - title: '« Voir dans la timeline » est aussi disponible dans le menu des storylines'
   bugFixes:
+    - title: 'La position du menu contextuel des cartes dans les storylines est maintenant correcte'
     - title: "Deux espaces de travail d'une même organisation ne peuvent plus porter le même nom"
 1.43.0:
   date: '2026-10-16'
