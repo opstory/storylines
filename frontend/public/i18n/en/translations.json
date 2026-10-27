@@ -30,7 +30,9 @@
     "send": "Send",
     "loading": "Loading activity...",
     "commentAdded": "Comment added.",
-    "commentError": "Failed to add the comment."
+    "commentError": "Failed to add the comment.",
+    "noComments": "No comments yet.",
+    "noHistory": "No history yet."
   },
   "mentions": {
     "noResults": "No matching users"
@@ -408,7 +410,6 @@
       "cancelTooltip": "Cancel changes",
       "saved": "Changes saved successfully",
       "createdAt": "Created on:",
-      "type": "Type:",
       "source": "Source:",
       "collection": "Collection:",
       "editCollection": "Edit collection",
@@ -444,10 +445,12 @@
       "collectionUpdated": "Collection updated successfully.",
       "collectionCreatedAssigned": "Collection \"{{name}}\" created and assigned successfully.",
       "storylinesUpdated": "Storylines updated successfully.",
-      "tabTitle": "Edition",
       "tabPreview": "Preview",
-      "tabAttachment": "Attachment",
-      "tabNer": "Keywords",
+      "tabComments": "Comments",
+      "tabHistory": "History",
+      "edit": "Edit",
+      "nerToggle": "Highlight keywords",
+      "highPriorityTag": "High priority",
       "ner": {
         "labels": {
           "datetime": "Date",

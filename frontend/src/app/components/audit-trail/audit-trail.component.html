@@ -1,5 +1,5 @@
 <!-- Comment input section -->
-<div class="comment-input-section">
+<div class="comment-input-section" *ngIf="mode !== 'history'">
   <div class="comment-header">
     <rte-icon class="comment-icon" name="comment"></rte-icon>
     <label class="comment-label">{{ 'audit.addComment' | translate }}</label>
@@ -29,6 +29,10 @@
     <rte-loader appearance="brand"></rte-loader>
   </div>
 
+  <div class="empty-message" *ngIf="!isLoading && auditLogs.length === 0 && mode !== 'all'">
+    {{ (mode === 'comments' ? 'audit.noComments' : 'audit.noHistory') | translate }}
+  </div>
+
   <div
     *ngFor="let log of auditLogs"
     class="audit-entry"
@@ -45,7 +49,7 @@
       <div class="audit-main">
         <div class="user-section">
           <svg width="24" height="24" [data-jdenticon-value]="log.userId" class="user-avatar"></svg>
-          <span class="user">{{ log.userId }} {{ log.getActionDescription() }}</span>
+          <span class="user">{{ log.userId | userName }} {{ log.getActionDescription() }}</span>
         </div>
         <span class="time">{{ log.timestamp | date: "HH'h'mm - dd/MM/YYYY" }} </span>
       </div>

@@ -30,7 +30,9 @@
     "send": "Envoyer",
     "loading": "Chargement des activités...",
     "commentAdded": "Commentaire ajouté.",
-    "commentError": "Erreur lors de l'ajout du commentaire."
+    "commentError": "Erreur lors de l'ajout du commentaire.",
+    "noComments": "Aucun commentaire pour le moment.",
+    "noHistory": "Aucun historique pour le moment."
   },
   "mentions": {
     "noResults": "Aucun utilisateur correspondant"
@@ -408,7 +410,6 @@
       "cancelTooltip": "Annuler les modifications",
       "saved": "Modifications sauvegardées avec succès",
       "createdAt": "Créée le :",
-      "type": "Type :",
       "source": "Source :",
       "collection": "Collection :",
       "editCollection": "Modifier la collection",
@@ -444,10 +445,12 @@
       "collectionUpdated": "Collection mise à jour avec succès.",
       "collectionCreatedAssigned": "Collection \"{{name}}\" créée et assignée avec succès.",
       "storylinesUpdated": "Storylines mises à jour avec succès.",
-      "tabTitle": "Édition",
       "tabPreview": "Aperçu",
-      "tabAttachment": "Pièce jointe",
-      "tabNer": "Mots clés",
+      "tabComments": "Commentaires",
+      "tabHistory": "Historique",
+      "edit": "Editer",
+      "nerToggle": "Activer l'identification des mots clefs",
+      "highPriorityTag": "Prioritaire",
       "ner": {
         "labels": {
           "datetime": "Date",

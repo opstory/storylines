@@ -75,138 +75,140 @@
     [compactSpacing]="true"
   ></rte-tab>
 
-  <!-- Title & description edition -->
-  <div class="edit-title" *ngIf="selectedTabId === 'title'">
-    <label class="field-label">{{ 'cards.detail.titleLabel' | translate }}</label>
-    <mat-form-field appearance="outline" class="full-width">
-      <textarea
-        matInput
-        class="title-textarea"
-        cdkTextareaAutosize
-        cdkAutosizeMinRows="1"
-        [(ngModel)]="editedTitle"
-        (ngModelChange)="onTitleInput()"
-        (input)="onTitleRawInput($event)"
-        (keydown)="onTitleKeydown($event)"
-        (blur)="onTitleBlur()"
-        autofocus
-        [placeholder]="'cards.detail.placeholder' | translate"
-      ></textarea>
-    </mat-form-field>
-
-    <label class="field-label">{{ 'cards.detail.descriptionLabel' | translate }}</label>
-    <mat-form-field appearance="outline" class="full-width">
-      <textarea
-        matInput
-        [(ngModel)]="editedDescription"
-        (ngModelChange)="onDescriptionInput()"
-        (input)="onDescriptionRawInput($event)"
-        (keydown)="onDescriptionKeydown($event)"
-        (blur)="onDescriptionBlur()"
-        rows="8"
-        [placeholder]="'cards.detail.descriptionPlaceholder' | translate"
-      ></textarea>
-    </mat-form-field>
-
-    <!-- Save button and success message -->
-    <div class="save-controls" *ngIf="hasUnsavedChanges() || showSaveSuccess">
+  <!-- Preview: title & description, or their edition -->
+  <div class="preview-tab" *ngIf="selectedTabId === 'preview'">
+    <div class="preview-toolbar" *ngIf="!isEditing">
       <button
-        *ngIf="hasUnsavedChanges()"
         rteButton
         rteButtonVariant="secondary"
-        (click)="saveChanges()"
+        rteButtonSize="s"
+        rteButtonIcon="edit"
+        (click)="startEditing()"
       >
-        <!-- <rte-loader *ngIf="isSubmittingComment" size="small"></rte-loader> -->
-        <!-- *ngIf="!isSubmittingComment" -->
-        <rte-icon
-          name="save"
-          appearance="filled"
+        {{ 'cards.detail.edit' | translate }}
+      </button>
+      <rte-switch
+        *ngIf="hasNerContent()"
+        [label]="'cards.detail.nerToggle' | translate"
+        [checked]="showNer"
+        (stateChange)="onNerToggle($event)"
+      />
+    </div>
+
+    <!-- Featured attachment -->
+    <div
+      class="attachment-content"
+      *ngIf="featuredAttachment as attachment"
+      (click)="openFeaturedAttachmentDetails()"
+    >
+      <ng-container *ngIf="attachment.is_image; else attachmentDocument">
+        <div class="attachment-image-container">
+          <mat-spinner *ngIf="isFeaturedAttachmentImageLoading" diameter="40"></mat-spinner>
+          <img
+            *ngIf="featuredAttachmentImageUrl"
+            [src]="featuredAttachmentImageUrl"
+            [alt]="attachment.original_filename"
+          />
+        </div>
+      </ng-container>
+      <ng-template #attachmentDocument>
+        <rte-icon [name]="getFeaturedAttachmentIcon()" [size]="48"></rte-icon>
+        <span class="attachment-document-name">{{ attachment.original_filename }}</span>
+      </ng-template>
+    </div>
+
+    <!-- Title & description edition -->
+    <div class="edit-title" *ngIf="isEditing">
+      <label class="field-label">{{ 'cards.detail.titleLabel' | translate }}</label>
+      <mat-form-field appearance="outline" class="full-width">
+        <textarea
+          matInput
+          class="title-textarea"
+          cdkTextareaAutosize
+          cdkAutosizeMinRows="1"
+          [(ngModel)]="editedTitle"
+          (ngModelChange)="onTitleInput()"
+          (input)="onTitleRawInput($event)"
+          (keydown)="onTitleKeydown($event)"
+          (blur)="onTitleBlur()"
+          autofocus
+          [placeholder]="'cards.detail.placeholder' | translate"
+        ></textarea>
+      </mat-form-field>
+
+      <label class="field-label">{{ 'cards.detail.descriptionLabel' | translate }}</label>
+      <mat-form-field appearance="outline" class="full-width">
+        <textarea
+          matInput
+          [(ngModel)]="editedDescription"
+          (ngModelChange)="onDescriptionInput()"
+          (input)="onDescriptionRawInput($event)"
+          (keydown)="onDescriptionKeydown($event)"
+          (blur)="onDescriptionBlur()"
+          rows="8"
+          [placeholder]="'cards.detail.descriptionPlaceholder' | translate"
+        ></textarea>
+      </mat-form-field>
+
+      <div class="save-controls">
+        <button rteButton rteButtonVariant="text" (click)="cancelChanges()">
+          {{ 'common.cancel' | translate }}
+        </button>
+        <button
+          rteButton
+          rteButtonVariant="primary"
+          rteButtonIcon="save"
+          [disabled]="!hasUnsavedChanges()"
           [matTooltip]="'cards.detail.saveTooltip' | translate"
-        ></rte-icon>
-        <span>{{ 'cards.detail.save' | translate }}</span>
-      </button>
-
-      <button
-        *ngIf="hasUnsavedChanges()"
-        rteButton
-        rteButtonVariant="text"
-        (click)="cancelChanges()"
-      >
-        <rte-icon
-          name="undo"
-          appearance="filled"
-          [matTooltip]="'cards.detail.cancelTooltip' | translate"
-        ></rte-icon>
-        <span>{{ 'common.cancel' | translate }}</span>
-      </button>
-
-      <div
-        *ngIf="showSaveSuccess"
-        style="
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          color: var(--background-success-default);
-        "
-      >
-        <rte-icon name="check-circle" [size]="20"></rte-icon>
-        <span>{{ 'cards.detail.saved' | translate }}</span>
+          (click)="saveChanges()"
+        >
+          {{ 'cards.detail.save' | translate }}
+        </button>
       </div>
+    </div>
+
+    <!-- Title & description, with their NER keywords highlighted when enabled -->
+    <div class="markdown-preview" *ngIf="!isEditing">
+      <div class="title-row" [class.with-ner]="showNer && nerEntities('title').length">
+        <app-todo-status-toggle
+          *ngIf="card.isTodo()"
+          [status]="card.status"
+          (statusChange)="setStatus($event)"
+        />
+        <app-ner-display
+          *ngIf="showNer && nerEntities('title').length; else plainTitle"
+          class="title"
+          [text]="card.title"
+          [entities]="nerEntities('title')"
+        ></app-ner-display>
+        <ng-template #plainTitle>
+          <div class="title" [innerHTML]="card.title | mentionHighlight"></div>
+        </ng-template>
+      </div>
+
+      <ng-container *ngIf="card.description">
+        <app-ner-display
+          *ngIf="showNer && hasDescriptionNer(); else plainDescription"
+          [text]="card.description"
+          [entities]="nerEntities('description')"
+        ></app-ner-display>
+        <ng-template #plainDescription>
+          <div class="description-preview" [innerHTML]="renderedDescription"></div>
+        </ng-template>
+      </ng-container>
     </div>
   </div>
 
-  <!-- Title & Markdown preview of the description -->
-  <div class="markdown-preview" *ngIf="selectedTabId === 'preview'">
-    <div class="title" [innerHTML]="card.title | mentionHighlight"></div>
-    <div
-      class="description-preview"
-      *ngIf="renderedDescription"
-      [innerHTML]="renderedDescription"
-    ></div>
-  </div>
-
-  <!-- Featured attachment full-size preview -->
-  <div
-    class="attachment-content"
-    *ngIf="selectedTabId === 'attachment' && featuredAttachment as attachment"
-    (click)="openFeaturedAttachmentDetails()"
-  >
-    <ng-container *ngIf="attachment.is_image; else attachmentDocument">
-      <div class="attachment-image-container">
-        <mat-spinner *ngIf="isFeaturedAttachmentImageLoading" diameter="40"></mat-spinner>
-        <img
-          *ngIf="featuredAttachmentImageUrl"
-          [src]="featuredAttachmentImageUrl"
-          [alt]="attachment.original_filename"
-        />
-      </div>
-    </ng-container>
-    <ng-template #attachmentDocument>
-      <mat-icon class="attachment-document-icon">{{ getFeaturedAttachmentIcon() }}</mat-icon>
-      <span class="attachment-document-name">{{ attachment.original_filename }}</span>
-    </ng-template>
-  </div>
-
-  <!-- NER content panel -->
-  <div class="ner-content" *ngIf="selectedTabId === 'ner' && hasNerContent()">
-    <ng-container *ngIf="hasDescriptionNer(); else titleNerOnly">
-      <label class="ner-section-label">{{ 'cards.detail.titleLabel' | translate }}</label>
-      <app-ner-display [text]="card.title" [entities]="nerEntities('title')"></app-ner-display>
-      <label class="ner-section-label">{{ 'cards.detail.descriptionLabel' | translate }}</label>
-      <app-ner-display
-        [text]="card.description ?? ''"
-        [entities]="nerEntities('description')"
-      ></app-ner-display>
-    </ng-container>
-    <ng-template #titleNerOnly>
-      <app-ner-display [text]="card.title" [entities]="nerEntities('title')"></app-ner-display>
-    </ng-template>
-  </div>
-
-  <!-- Content, comments & audit -->
-  <div class="comments">
-    <app-audit-trail [cardId]="card._id" [workspaceId]="card.workspace_id"> </app-audit-trail>
-  </div>
+  <!-- Comments & history: one audit trail filtered by tab, kept alive (only hidden on the
+       preview tab) so the comment count shown on the tab stays current -->
+  <app-audit-trail
+    class="audit-trail"
+    [style.display]="selectedTabId === 'preview' ? 'none' : null"
+    [cardId]="card._id"
+    [workspaceId]="card.workspace_id"
+    [mode]="selectedTabId === 'history' ? 'history' : 'comments'"
+    (commentCountChange)="onCommentCountChange($event)"
+  ></app-audit-trail>
 </div>
 
 <!-- Details & attachments -->
@@ -250,21 +252,23 @@
   </div>
 
   <div class="card-details">
+    <!-- Status tags -->
+    <div class="status-tags" *ngIf="card.high_priority">
+      <rte-tag
+        tagType="decorative"
+        color="jaune-ocre"
+        iconName="priority-high"
+        [compactSpacing]="true"
+        [label]="'cards.detail.highPriorityTag' | translate"
+      ></rte-tag>
+    </div>
+
     <!-- Creation dates -->
     <div class="detail-row">
       <div style="display: flex; gap: 8px; align-items: center">
         <rte-icon name="clock" [size]="16"></rte-icon> {{ 'cards.detail.createdAt' | translate }}
       </div>
       <span class="detail-value">{{ card.timestamp | date: 'dd/MM/yy, HH:mm' }}</span>
-    </div>
-
-    <!-- Type -->
-    <div class="detail-row" *ngIf="card.type">
-      <div style="display: flex; gap: 8px; align-items: center">
-        <rte-icon [name]="card.isTodo() ? 'checkbox-empty' : 'info'" [size]="16"></rte-icon>
-        {{ 'cards.detail.type' | translate }}
-      </div>
-      <span class="detail-value">{{ getCardTypeLabel(card.type) }}</span>
     </div>
 
     <!-- Reminder -->
@@ -411,7 +415,7 @@
         <rte-icon name="user" [size]="16"></rte-icon> {{ 'cards.detail.author' | translate }}
       </div>
       <svg width="20" height="20" [data-jdenticon-value]="card.user_id" class="user-avatar"></svg>
-      <span class="detail-value">{{ card.user_id }} </span>
+      <span class="detail-value">{{ card.user_id | userName }}</span>
     </div>
 
     <!-- Storylines -->

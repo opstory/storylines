@@ -54,16 +54,21 @@ import {
 } from '../../item-selector/item-selector.component';
 import { AddStorylineDialogComponent } from '../../../views/app/workspace/storyline/add-storyline-dialog/add-storyline-dialog.component';
 import {
+  ButtonComponent as RteButtonComponent,
   IconComponent as RteIconComponent,
   LinkComponent as RteLinkComponent,
   IconButtonComponent as RteIconButtonComponent,
+  SwitchComponent as RteSwitchComponent,
   TabComponent as RteTabComponent,
+  TagComponent as RteTagComponent,
 } from '@design-system-rte/angular';
 import { TabItemProps } from '@design-system-rte/core/components/tab/tab.interface';
 import { NerDisplayComponent, NerEntity } from '../ner-display/ner-display.component';
 import { MentionController } from '../../../shared/mention/mention.controller';
 import { highlightMentions } from '../../../shared/mention/mention.util';
 import { MentionHighlightPipe } from '../../../shared/mention/mention-highlight.pipe';
+import { TodoStatusToggleComponent } from '../todo-status-toggle/todo-status-toggle.component';
+import { UserNamePipe } from '../../../shared/user-name.pipe';
 
 interface CardDetailDialogData {
   card: Card;
@@ -90,12 +95,17 @@ interface CardDetailDialogData {
     TagBadgeComponent,
     NgxJdenticonModule,
     ItemSelectorComponent,
+    RteButtonComponent,
     RteIconComponent,
     RteLinkComponent,
     RteIconButtonComponent,
+    RteSwitchComponent,
     RteTabComponent,
+    RteTagComponent,
     NerDisplayComponent,
     MentionHighlightPipe,
+    TodoStatusToggleComponent,
+    UserNamePipe,
   ],
 })
 export class CardDetailDialogComponent implements OnInit, OnDestroy {
@@ -129,12 +139,13 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
   isDeleting = false;
   isConfirmDialogOpen = false;
 
-  // Title & description editing properties
+  // Title & description editing properties: the card opens in preview, "Edit" switches
+  // the title & description to text fields until saved or cancelled
+  isEditing = false;
   editedTitle = '';
   titleChanged = false;
   editedDescription = '';
   descriptionChanged = false;
-  showSaveSuccess = false;
   editedTags: string[] = [];
   editedCollection: string | null = null;
   availableCollections: Collection[] = [];
@@ -199,8 +210,12 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
   storylineSelectedIds: Set<string> = new Set();
 
   // Tab navigation
-  selectedTabId = 'title';
+  selectedTabId = 'preview';
   tabOptions: TabItemProps[] = [];
+  commentCount = 0;
+
+  // Highlight the NER keywords in the preview, when the card has any
+  showNer = true;
 
   // Featured attachment full-size preview
   featuredAttachment: Attachment | null = null;
@@ -236,8 +251,7 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     // Get available collections
     this.availableCollections = this.collectionService.getManualCollections();
 
-    // Initialize tab options if card has NER content
-    this.initTabOptions();
+    this.tabOptions = this.buildTabOptions();
   }
 
   async ngOnInit(): Promise<void> {
@@ -248,7 +262,7 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     this.renderTitle();
     this.renderDescription();
 
-    // Load the featured attachment, if any, for the full-size preview tab
+    // Load the featured attachment, if any, for its preview at the top of the preview tab
     this.loadFeaturedAttachment();
 
     // Candidate list for "@" mentions in the title and description
@@ -332,7 +346,6 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
           this.card.description = savedDescription;
         }
         this.loadFeaturedAttachment();
-        this.refreshTabOptions();
       });
   }
 
@@ -368,62 +381,45 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     return Array.isArray(entities) ? entities : NO_NER_ENTITIES;
   }
 
-  initTabOptions(): void {
-    this.tabOptions = this.buildTabOptions();
-
-    // Cards with no title of their own open straight on their featured attachment
-    if (this.hasFeaturedAttachment() && !this.card.title.trim()) {
-      this.selectedTabId = 'attachment';
-    }
-  }
-
   private buildTabOptions(): TabItemProps[] {
-    const options: TabItemProps[] = [
-      {
-        id: 'title',
-        panelId: 'panel-title',
-        label: this.translate.instant('cards.detail.tabTitle'),
-      },
+    return [
       {
         id: 'preview',
         panelId: 'panel-preview',
         label: this.translate.instant('cards.detail.tabPreview'),
       },
+      {
+        id: 'comments',
+        panelId: 'panel-comments',
+        label: this.translate.instant('cards.detail.tabComments'),
+        // The DS tab renders its badge (merely transparent, still taking room) as soon as
+        // any badge field is set, ignoring showBadge: only set them when there's a count
+        ...(this.commentCount > 0 && {
+          badgeCount: this.commentCount,
+          badgeContent: 'number' as const,
+          badgeType: 'neutral' as const,
+        }),
+      },
+      {
+        id: 'history',
+        panelId: 'panel-history',
+        label: this.translate.instant('cards.detail.tabHistory'),
+      },
     ];
-
-    if (this.hasFeaturedAttachment()) {
-      options.push({
-        id: 'attachment',
-        panelId: 'panel-attachment',
-        label: this.translate.instant('cards.detail.tabAttachment'),
-      });
-    }
-
-    if (this.hasNerContent()) {
-      options.push({
-        id: 'ner',
-        panelId: 'panel-ner',
-        label: this.translate.instant('cards.detail.tabNer'),
-      });
-    }
-
-    return options;
   }
 
-  // Keep the tab list in sync with card changes without stealing focus from the user
-  private refreshTabOptions(): void {
+  onCommentCountChange(count: number): void {
+    if (count === this.commentCount) return;
+    this.commentCount = count;
     this.tabOptions = this.buildTabOptions();
-    if (!this.tabOptions.some(tab => tab.id === this.selectedTabId)) {
-      this.selectedTabId = 'title';
-    }
+  }
+
+  onNerToggle(event: Event): void {
+    this.showNer = (event.target as HTMLInputElement).checked;
   }
 
   onTabChange(tabId: string): void {
     this.selectedTabId = tabId;
-  }
-
-  hasFeaturedAttachment(): boolean {
-    return !!this.card.featured_attachment_id;
   }
 
   private loadFeaturedAttachment(): void {
@@ -460,7 +456,7 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
 
   getFeaturedAttachmentIcon(): string {
     return this.featuredAttachment
-      ? this.attachmentService.getFileIcon(this.featuredAttachment.content_type)
+      ? this.attachmentService.getFileRteIcon(this.featuredAttachment.content_type)
       : '';
   }
 
@@ -483,19 +479,19 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     this.menuOpen = !this.menuOpen;
   }
 
+  startEditing(): void {
+    this.editedTitle = this.card.title;
+    this.editedDescription = this.card.description ?? '';
+    this.isEditing = true;
+  }
+
   onTitleInput(): void {
     this.titleChanged = this.editedTitle.trim() !== this.card.title.trim();
-    if (this.titleChanged) {
-      this.showSaveSuccess = false;
-    }
   }
 
   onDescriptionInput(): void {
     this.descriptionChanged =
       this.editedDescription.trim() !== (this.card.description ?? '').trim();
-    if (this.descriptionChanged) {
-      this.showSaveSuccess = false;
-    }
   }
 
   // Title and description share one save button, so they are saved together
@@ -533,10 +529,14 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
       this.renderTitle();
       this.renderDescription();
 
-      // Show success message
       this.titleChanged = false;
       this.descriptionChanged = false;
-      this.showSaveSuccess = true;
+      this.stopEditing();
+      this.snackBar.open(
+        this.translate.instant('cards.detail.saved'),
+        this.translate.instant('common.close'),
+        { duration: 3000 }
+      );
     } catch (error) {
       console.error('Error updating card:', error);
       this.snackBar.open(
@@ -554,7 +554,13 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     this.editedDescription = this.card.description ?? '';
     this.titleChanged = false;
     this.descriptionChanged = false;
-    this.showSaveSuccess = false;
+    this.stopEditing();
+  }
+
+  private stopEditing(): void {
+    this.isEditing = false;
+    this.titleMention.close();
+    this.descriptionMention.close();
   }
 
   // Tag editing methods
@@ -678,10 +684,6 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
 
   getSourceLabel(type: string): string {
     return CardsService.getTypeLabel(type);
-  }
-
-  getCardTypeLabel(type: string): string {
-    return CardsService.getCardTypeLabel(type);
   }
 
   hasSourceMetadata(): boolean {

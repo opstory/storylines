@@ -1,10 +1,19 @@
-import { Component, Input, OnInit, OnDestroy, inject, Injector } from '@angular/core';
+import {
+  Component,
+  EventEmitter,
+  Input,
+  OnInit,
+  OnDestroy,
+  Output,
+  inject,
+  Injector,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Overlay } from '@angular/cdk/overlay';
 import { SharedMaterialModule } from '../../shared/shared-material.module';
-import { BehaviorSubject, Subject } from 'rxjs';
-import { filter, takeUntil } from 'rxjs/operators';
+import { BehaviorSubject, Observable, Subject, combineLatest } from 'rxjs';
+import { filter, map, takeUntil } from 'rxjs/operators';
 import { AuditService } from '../../services/audit.service';
 import { AuditLog, AuditActionType } from '../../models/audit-log';
 import { WebsocketService } from '../../services/websocket.service';
@@ -14,17 +23,35 @@ import { NgxJdenticonModule } from 'ngx-jdenticon';
 import { TranslateService } from '@ngx-translate/core';
 import { MentionController } from '../../shared/mention/mention.controller';
 import { MentionHighlightPipe } from '../../shared/mention/mention-highlight.pipe';
+import { UserNamePipe } from '../../shared/user-name.pipe';
+
+export type AuditTrailMode = 'all' | 'comments' | 'history';
 
 @Component({
   selector: 'app-audit-trail',
   standalone: true,
-  imports: [CommonModule, FormsModule, SharedMaterialModule, NgxJdenticonModule, MentionHighlightPipe],
+  imports: [
+    CommonModule,
+    FormsModule,
+    SharedMaterialModule,
+    NgxJdenticonModule,
+    MentionHighlightPipe,
+    UserNamePipe,
+  ],
   templateUrl: './audit-trail.component.html',
   styleUrl: './audit-trail.component.scss',
 })
 export class AuditTrailComponent implements OnInit, OnDestroy {
   @Input() cardId!: string;
   @Input() workspaceId!: string;
+  // 'comments': the comment input and the comments only; 'history': every other entry
+  @Input() set mode(mode: AuditTrailMode) {
+    this.modeSubject.next(mode);
+  }
+  get mode(): AuditTrailMode {
+    return this.modeSubject.value;
+  }
+  @Output() commentCountChange = new EventEmitter<number>();
 
   private auditService = inject(AuditService);
   private websocketService = inject(WebsocketService);
@@ -36,7 +63,18 @@ export class AuditTrailComponent implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();
 
   private auditLogsSubject = new BehaviorSubject<AuditLog[]>([]);
-  auditLogs$ = this.auditLogsSubject.asObservable();
+  private modeSubject = new BehaviorSubject<AuditTrailMode>('all');
+  auditLogs$: Observable<AuditLog[]> = combineLatest([
+    this.auditLogsSubject,
+    this.modeSubject,
+  ]).pipe(
+    map(([logs, mode]) => {
+      if (mode === 'all') return logs;
+      return logs.filter(
+        log => (log.actionType === AuditActionType.COMMENT_ADDED) === (mode === 'comments')
+      );
+    })
+  );
 
   // Loading state
   isLoading = false;
@@ -56,6 +94,12 @@ export class AuditTrailComponent implements OnInit, OnDestroy {
   async ngOnInit() {
     this.organizationStore.getOrganizationUsers().then(userIds => {
       this.organizationUserIds = userIds;
+    });
+
+    this.auditLogsSubject.pipe(takeUntil(this.destroy$)).subscribe(logs => {
+      this.commentCountChange.emit(
+        logs.filter(log => log.actionType === AuditActionType.COMMENT_ADDED).length
+      );
     });
 
     if (this.cardId && this.workspaceId) {
