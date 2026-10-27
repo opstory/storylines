@@ -23,6 +23,11 @@
         cursor: pointer;
         transition: opacity 0.2s ease;
 
+        h2 {
+          margin: 0px;
+          font-size: 1.3em;
+        }
+
         &:hover {
           opacity: 0.8;
         }

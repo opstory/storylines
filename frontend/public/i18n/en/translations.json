@@ -101,6 +101,7 @@
     "title": "Cards",
     "createCard": "Create a new card",
     "selectAllAction": "Select all cards",
+    "unselectAllAction": "Unselect all cards",
     "empty": "No cards found for the current filters.",
     "removeFromStoryline": "Remove from storyline",
     "removeFromCollection": "Remove from collection"

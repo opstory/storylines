@@ -42,10 +42,16 @@
       <mat-spinner diameter="20"></mat-spinner>
     </div>
     <rte-icon-button
-      name="checkbox"
-      [matTooltip]="'backlog.selectAllAction' | translate"
-      (click)="$event.stopPropagation(); selectAllCards()"
       *ngIf="(filteredCards$ | async)?.length"
+      name="checkbox"
+      [appearance]="(allDisplayedCardsSelected$ | async) ? 'filled' : 'outlined'"
+      [matTooltip]="
+        ((allDisplayedCardsSelected$ | async)
+          ? 'backlog.unselectAllAction'
+          : 'backlog.selectAllAction'
+        ) | translate
+      "
+      (click)="$event.stopPropagation(); toggleSelectAllCards()"
       variant="text"
       icon
       size="l"

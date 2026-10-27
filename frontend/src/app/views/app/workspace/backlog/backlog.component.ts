@@ -57,6 +57,7 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
 
   allCards$: Observable<Card[]>;
   filteredCards$: Observable<Card[]>;
+  allDisplayedCardsSelected$: Observable<boolean>;
   loading = true;
   panelCollapsed = false;
   // Emits the source ID while dragging a card out of a storyline/collection so it can be dropped back to remove it
@@ -124,6 +125,17 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
     // Combine cards with current filter to get filtered results
     this.filteredCards$ = combineLatest([this.allCards$, this.currentFilter$]).pipe(
       map(([cards, filter]) => this.filterService.filterCards(cards, filter))
+    );
+
+    // True when every displayed card is in the selection group, so the "select all"
+    // button can switch to "unselect all"
+    this.allDisplayedCardsSelected$ = combineLatest([
+      this.filteredCards$,
+      this.dragStateService.groupedCards$,
+    ]).pipe(
+      map(
+        ([cards, groupedIds]) => cards.length > 0 && cards.every(card => groupedIds.has(card._id))
+      )
     );
 
     // Update keyboard navigation service with current cards
@@ -321,11 +333,18 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
     this.panelCollapsed = event;
   }
 
-  selectAllCards(): void {
-    this.dragStateService.clearGroup();
-    this.filteredCards$.pipe(take(1)).subscribe(cards => {
-      cards.forEach(card => this.dragStateService.addToGroup(card._id, null));
-    });
+  // Selects every displayed card, or unselects them if they are all already selected
+  toggleSelectAllCards(): void {
+    combineLatest([this.filteredCards$, this.allDisplayedCardsSelected$])
+      .pipe(take(1))
+      .subscribe(([cards, allSelected]) => {
+        if (allSelected) {
+          cards.forEach(card => this.dragStateService.removeFromGroup(card._id));
+          return;
+        }
+        this.dragStateService.clearGroup();
+        cards.forEach(card => this.dragStateService.addToGroup(card._id, null));
+      });
   }
 
   // Remove dragged cards from their originating storyline/collection when they are

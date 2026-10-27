@@ -101,6 +101,7 @@
     "title": "Cartes",
     "createCard": "Créer une nouvelle carte",
     "selectAllAction": "Tout sélectionner",
+    "unselectAllAction": "Tout désélectionner",
     "empty": "Aucune carte trouvée pour les filtres appliqués.",
     "removeFromStoryline": "Retirer de la storyline",
     "removeFromCollection": "Retirer de la collection"
