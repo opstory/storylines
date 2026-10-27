@@ -192,3 +192,9 @@
   [style.height]="'1px'"
   [style.visibility]="'hidden'"
 ></div>
+
+<app-attachment-viewer-dialog
+  *ngIf="viewedAttachment"
+  [attachment]="viewedAttachment"
+  (closed)="viewedAttachment = null"
+></app-attachment-viewer-dialog>

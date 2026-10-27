@@ -676,10 +676,7 @@
       "loadingFile": "Chargement du fichier...",
       "pdfUnsupported": "Votre navigateur ne supporte pas l'affichage de PDF. Veuillez télécharger le fichier pour le visualiser.",
       "previewUnavailable": "Aperçu non disponible pour ce type de fichier.",
-      "size": "Taille",
-      "type": "Type",
-      "author": "Auteur",
-      "uploadedAt": "Date d'ajout",
+      "size": "Poids : {{size}}",
       "imageLoadError": "Impossible de charger l'image.",
       "pdfLoadError": "Impossible d'afficher l'aperçu PDF.",
       "textReadError": "Impossible de lire le fichier texte.",
@@ -687,7 +684,11 @@
       "downloadStarted": "Téléchargement démarré.",
       "downloadError": "Impossible de télécharger le fichier.",
       "deleteSuccess": "Pièce jointe supprimée.",
-      "deleteError": "Impossible de supprimer la pièce jointe."
+      "deleteError": "Impossible de supprimer la pièce jointe.",
+      "addedOn": "Ajouté le : {{date}} à {{time}}",
+      "format": "Format : {{format}}",
+      "uploadedBy": "Par : {{user}}",
+      "moreActions": "Plus d'actions"
     }
   },
   "reminders": {

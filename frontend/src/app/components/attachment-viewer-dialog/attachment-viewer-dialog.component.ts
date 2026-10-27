@@ -1,28 +1,63 @@
-import { Component, Inject, OnInit, OnDestroy } from '@angular/core';
+import {
+  AfterViewInit,
+  Component,
+  EventEmitter,
+  Input,
+  OnDestroy,
+  OnInit,
+  Output,
+  ViewChild,
+  inject,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { SharedMaterialModule } from '../../shared/shared-material.module';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import {
+  ButtonComponent,
+  DropdownDirective,
+  DropdownMenuBodyDirective,
+  DropdownMenuComponent,
+  DropdownTriggerDirective,
+  IconButtonComponent,
+  IconComponent,
+  ModalDirective,
+} from '@design-system-rte/angular';
 import { AttachmentService, Attachment } from '../../services/attachment.service';
+import { ModalStackService } from '../../services/modal-stack.service';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { DomSanitizer, SafeResourceUrl, SafeHtml } from '@angular/platform-browser';
 import { Subscription } from 'rxjs';
 import MarkdownIt from 'markdown-it';
 import markdownItTaskLists from 'markdown-it-task-lists';
-import { TranslateService } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
-interface AttachmentViewerDialogData {
-  attachment: Attachment;
-}
+// Matches the DS modal's own delay between close() and tearing the modal down,
+// so the host only destroys this component once the fade-out has played
+const MODAL_CLOSE_ANIMATION_MS = 200;
 
 @Component({
   selector: 'app-attachment-viewer-dialog',
   templateUrl: './attachment-viewer-dialog.component.html',
   styleUrls: ['./attachment-viewer-dialog.component.scss'],
   standalone: true,
-  imports: [CommonModule, SharedMaterialModule],
+  imports: [
+    CommonModule,
+    TranslateModule,
+    ModalDirective,
+    ButtonComponent,
+    IconButtonComponent,
+    IconComponent,
+    DropdownDirective,
+    DropdownTriggerDirective,
+    DropdownMenuComponent,
+    DropdownMenuBodyDirective,
+  ],
 })
-export class AttachmentViewerDialogComponent implements OnInit, OnDestroy {
-  attachment: Attachment;
+export class AttachmentViewerDialogComponent implements OnInit, AfterViewInit, OnDestroy {
+  @Input({ required: true }) attachment!: Attachment;
+  @Output() closed = new EventEmitter<void>();
+  @Output() deleted = new EventEmitter<void>();
+
+  @ViewChild('modalHost') modalHost!: ModalDirective;
+
   imageUrl: string | null = null;
   pdfUrl: string | null = null;
   textContent: string | null = null;
@@ -30,20 +65,19 @@ export class AttachmentViewerDialogComponent implements OnInit, OnDestroy {
   isLoading = false;
   isPdfLoading = false;
   isTextLoading = false;
+  isActionsMenuOpen = false;
   private subscriptions: Subscription[] = [];
   private sanitizedUrl: SafeResourceUrl | null = null;
   private md = new MarkdownIt().use(markdownItTaskLists);
+  private readonly modalStackService = inject(ModalStackService);
+  private unregisterModal?: () => void;
 
   constructor(
-    private dialogRef: MatDialogRef<AttachmentViewerDialogComponent>,
-    @Inject(MAT_DIALOG_DATA) private data: AttachmentViewerDialogData,
     private attachmentService: AttachmentService,
     private snackBar: MatSnackBar,
     private sanitizer: DomSanitizer,
     private translate: TranslateService
-  ) {
-    this.attachment = data.attachment;
-  }
+  ) {}
 
   ngOnInit() {
     if (this.attachment.is_image) this.loadFullImage();
@@ -51,7 +85,23 @@ export class AttachmentViewerDialogComponent implements OnInit, OnDestroy {
     if (this.isTextFile()) this.loadTextContent();
   }
 
+  ngAfterViewInit() {
+    // The DS modal has no output for the closes it triggers itself (close icon, backdrop,
+    // Escape), so its close() is wrapped to learn about every close, whatever the trigger
+    const closeModal = this.modalHost.close.bind(this.modalHost);
+    this.modalHost.close = () => {
+      closeModal();
+      this.onModalClosed();
+    };
+
+    this.modalHost.showModal();
+    this.unregisterModal = this.modalStackService.registerCustomModal();
+    window.addEventListener('keydown', this.onEscapeKey, true);
+  }
+
   ngOnDestroy() {
+    this.unregisterModal?.();
+    window.removeEventListener('keydown', this.onEscapeKey, true);
     this.subscriptions.forEach(sub => sub.unsubscribe());
     if (this.imageUrl) URL.revokeObjectURL(this.imageUrl);
     if (this.pdfUrl) URL.revokeObjectURL(this.pdfUrl);
@@ -181,6 +231,28 @@ export class AttachmentViewerDialogComponent implements OnInit, OnDestroy {
     this.subscriptions.push(sub);
   }
 
+  // Caught in the capture phase and stopped there: this viewer can be opened from the card
+  // detail dialog, a MatDialog that would otherwise close on the same Escape press
+  private readonly onEscapeKey = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape') return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    if (this.isActionsMenuOpen) this.isActionsMenuOpen = false;
+    else this.modalHost.close();
+  };
+
+  private onModalClosed() {
+    this.unregisterModal?.();
+    window.removeEventListener('keydown', this.onEscapeKey, true);
+    setTimeout(() => this.closed.emit(), MODAL_CLOSE_ANIMATION_MS);
+  }
+
+  onDeleteClick() {
+    this.isActionsMenuOpen = false;
+    this.deleteAttachment();
+  }
+
   deleteAttachment() {
     const sub = this.attachmentService.deleteAttachment(this.attachment.id).subscribe({
       next: () => {
@@ -191,7 +263,8 @@ export class AttachmentViewerDialogComponent implements OnInit, OnDestroy {
             duration: 3000,
           }
         );
-        this.dialogRef.close({ deleted: true });
+        this.deleted.emit();
+        this.modalHost.close();
       },
       error: error => {
         console.error('Delete failed:', error);
@@ -208,21 +281,15 @@ export class AttachmentViewerDialogComponent implements OnInit, OnDestroy {
     this.subscriptions.push(sub);
   }
 
-  closeDialog() {
-    this.dialogRef.close();
-  }
-
   formatFileSize(bytes: number): string {
     return this.attachmentService.formatFileSize(bytes);
   }
 
   getFileIcon(contentType: string): string {
-    return this.attachmentService.getFileIcon(contentType);
+    return this.attachmentService.getFileRteIcon(contentType);
   }
 
   getSafePdfUrl(): SafeResourceUrl | null {
-    console.log('Get safe pdf');
-
     if (!this.pdfUrl) return null;
     if (!this.sanitizedUrl)
       this.sanitizedUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.pdfUrl);

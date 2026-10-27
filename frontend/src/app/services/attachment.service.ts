@@ -126,4 +126,19 @@ export class AttachmentService {
     if (contentType.includes('zip') || contentType.includes('rar')) return 'archive';
     return 'insert_drive_file';
   }
+
+  // Same mapping as getFileIcon, with RTE design system icon names
+  getFileRteIcon(contentType: string): string {
+    if (contentType.startsWith('image/')) return 'image';
+    if (contentType.includes('pdf')) return 'article';
+    if (contentType.includes('powerpoint') || contentType.includes('presentation'))
+      return 'view-agenda';
+    if (contentType.includes('word') || contentType.includes('document')) return 'article';
+    if (contentType.includes('excel') || contentType.includes('spreadsheet')) return 'chart-table';
+    if (contentType.includes('video')) return 'video-camera';
+    if (contentType.includes('audio')) return 'headphones';
+    if (contentType.includes('zip') || contentType.includes('rar')) return 'archive';
+    if (contentType.startsWith('text/')) return 'text-snippet';
+    return 'draft';
+  }
 }

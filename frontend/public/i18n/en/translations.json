@@ -676,10 +676,7 @@
       "loadingFile": "Loading file...",
       "pdfUnsupported": "Your browser does not support PDF preview. Please download the file to view it.",
       "previewUnavailable": "Preview is not available for this file type.",
-      "size": "Size",
-      "type": "Type",
-      "author": "Author",
-      "uploadedAt": "Upload date",
+      "size": "Size: {{size}}",
       "imageLoadError": "Unable to load the image.",
       "pdfLoadError": "Unable to display the PDF preview.",
       "textReadError": "Unable to read the text file.",
@@ -687,7 +684,11 @@
       "downloadStarted": "Download started.",
       "downloadError": "Unable to download the file.",
       "deleteSuccess": "Attachment deleted.",
-      "deleteError": "Unable to delete the attachment."
+      "deleteError": "Unable to delete the attachment.",
+      "addedOn": "Added on: {{date}} at {{time}}",
+      "format": "Format: {{format}}",
+      "uploadedBy": "By: {{user}}",
+      "moreActions": "More actions"
     }
   },
   "reminders": {

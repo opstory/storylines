@@ -84,6 +84,7 @@ interface CardDetailDialogData {
     DeadlineMenuComponent,
     ReminderMenuComponent,
     AttachmentManagerComponent,
+    AttachmentViewerDialogComponent,
     AuditTrailComponent,
     StorylineBadgeComponent,
     TagBadgeComponent,
@@ -203,6 +204,7 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
 
   // Featured attachment full-size preview
   featuredAttachment: Attachment | null = null;
+  viewedAttachment: Attachment | null = null;
   featuredAttachmentImageUrl: string | null = null;
   isFeaturedAttachmentImageLoading = false;
   private loadedFeaturedAttachmentId: string | null = null;
@@ -465,12 +467,7 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
   openFeaturedAttachmentDetails(): void {
     if (!this.featuredAttachment) return;
 
-    this.dialog.open(AttachmentViewerDialogComponent, {
-      data: { attachment: this.featuredAttachment },
-      maxWidth: '90vw',
-      maxHeight: '90vh',
-      panelClass: 'attachment-viewer-dialog-container',
-    });
+    this.viewedAttachment = this.featuredAttachment;
   }
 
   closeDialog(): void {

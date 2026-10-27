@@ -150,3 +150,10 @@
   [style.height]="'1px'"
   [style.visibility]="'hidden'"
 ></div>
+
+<app-attachment-viewer-dialog
+  *ngIf="viewedAttachment"
+  [attachment]="viewedAttachment"
+  (closed)="viewedAttachment = null"
+  (deleted)="loadAttachments()"
+></app-attachment-viewer-dialog>

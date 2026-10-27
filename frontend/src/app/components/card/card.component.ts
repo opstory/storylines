@@ -70,6 +70,7 @@ import { MentionHighlightPipe } from '../../shared/mention/mention-highlight.pip
     RteCardComponent,
     RteIconComponent,
     RteIconButtonComponent,
+    AttachmentViewerDialogComponent,
     TranslateModule,
     MentionHighlightPipe,
   ],
@@ -87,6 +88,7 @@ export class CardComponent implements OnInit, OnDestroy, OnChanges {
   public isHovered: boolean = false;
   public featuredAttachment: Attachment | null = null;
   public featuredThumbnailUrl: string | null = null;
+  public viewedAttachment: Attachment | null = null;
   private loadedFeaturedAttachmentId: string | null = null;
   public cardStorylines$: Observable<Storyline[]>;
   public collections$: Observable<Collection[]>;
@@ -269,12 +271,7 @@ export class CardComponent implements OnInit, OnDestroy, OnChanges {
 
     if (!this.featuredAttachment) return;
 
-    this.dialog.open(AttachmentViewerDialogComponent, {
-      data: { attachment: this.featuredAttachment },
-      maxWidth: '90vw',
-      maxHeight: '90vh',
-      panelClass: 'attachment-viewer-dialog-container',
-    });
+    this.viewedAttachment = this.featuredAttachment;
   }
 
   getFeaturedFileIcon(): string {

@@ -13,7 +13,6 @@ import { FormsModule } from '@angular/forms';
 import { AttachmentService, Attachment, UploadProgress } from '../../services/attachment.service';
 import { CardsService } from '../../services/cards.service';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { MatDialog } from '@angular/material/dialog';
 import { MatMenuTrigger } from '@angular/material/menu';
 import { Subscription } from 'rxjs';
 import { CounterComponent } from '../counter/counter.component';
@@ -25,7 +24,13 @@ import { TranslateService } from '@ngx-translate/core';
   templateUrl: './attachment-manager.component.html',
   styleUrls: ['./attachment-manager.component.scss'],
   standalone: true,
-  imports: [CommonModule, SharedMaterialModule, FormsModule, CounterComponent],
+  imports: [
+    CommonModule,
+    SharedMaterialModule,
+    FormsModule,
+    CounterComponent,
+    AttachmentViewerDialogComponent,
+  ],
 })
 export class AttachmentManagerComponent implements OnInit, OnDestroy {
   @Input() cardId!: string;
@@ -36,11 +41,11 @@ export class AttachmentManagerComponent implements OnInit, OnDestroy {
   menuTrigger!: MatMenuTrigger;
   public contextMenuPosition = { x: 0, y: 0 };
   selectedAttachment: Attachment | null = null;
+  viewedAttachment: Attachment | null = null;
 
   private attachmentService = inject(AttachmentService);
   private cardsService = inject(CardsService);
   private snackBar = inject(MatSnackBar);
-  private dialog = inject(MatDialog);
   private translate = inject(TranslateService);
 
   attachments: Attachment[] = [];
@@ -255,19 +260,7 @@ export class AttachmentManagerComponent implements OnInit, OnDestroy {
   }
 
   openAttachment(attachment: Attachment) {
-    const dialogRef = this.dialog.open(AttachmentViewerDialogComponent, {
-      data: { attachment },
-      maxWidth: '90vw',
-      maxHeight: '90vh',
-      panelClass: 'attachment-viewer-dialog-container',
-    });
-
-    dialogRef.afterClosed().subscribe(result => {
-      if (result?.deleted) {
-        // Reload attachments if the attachment was deleted
-        this.loadAttachments();
-      }
-    });
+    this.viewedAttachment = attachment;
   }
 
   formatFileSize(bytes: number): string {
