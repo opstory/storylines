@@ -243,7 +243,6 @@
     "titleLabel": "Card title",
     "descriptionLabel": "Description (optional, markdown)",
     "requiredFieldsHint": "Fields marked with * are required.",
-    "addTag": "Add a tag...",
     "createWithAttachments": "Create with {{count}} attachment(s)",
     "pasteLabel": "Paste your text here",
     "pastePlaceholder": "Paste the content to turn into cards...",
@@ -252,7 +251,6 @@
     "deadlineLabel": "Deadline date (optional)",
     "otherElementsTitle": "Other elements",
     "tagsTitle": "Linked tags",
-    "addTagAction": "Add",
     "attachmentsTitle": "Attachments",
     "planificationTitle": "Planning",
     "echeanceLabel": "Deadline",
@@ -688,7 +686,10 @@
       "addedOn": "Added on: {{date}} at {{time}}",
       "format": "Format: {{format}}",
       "uploadedBy": "By: {{user}}",
-      "moreActions": "More actions"
+      "moreActions": "More actions",
+      "confirmDeleteTitle": "Delete the attachment?",
+      "confirmDeleteMessage": "Do you want to delete this attachment?",
+      "confirmDeleteWarning": "Warning, this action cannot be undone."
     }
   },
   "reminders": {

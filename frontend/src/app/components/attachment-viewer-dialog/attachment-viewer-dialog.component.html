@@ -144,3 +144,33 @@
     </button>
   </ng-template>
 </div>
+
+<!-- Delete confirmation, opened on top of the viewer -->
+<div
+  rteModal
+  #confirmDeleteModal="rteModal"
+  rteModalId="attachment-delete-confirm"
+  [rteModalTitle]="'attachments.viewer.confirmDeleteTitle' | translate"
+  rteModalSize="xs"
+>
+  <ng-template #customContent>
+    <div class="confirm-delete-content">
+      <p>{{ 'attachments.viewer.confirmDeleteMessage' | translate }}</p>
+      <p class="confirm-delete-warning">
+        {{ 'attachments.viewer.confirmDeleteWarning' | translate }}
+      </p>
+    </div>
+  </ng-template>
+
+  <ng-template #primaryButton>
+    <button rteButton rteButtonVariant="danger" (click)="confirmDelete()">
+      {{ 'attachments.delete' | translate }}
+    </button>
+  </ng-template>
+
+  <ng-template #secondaryButton>
+    <button rteButton rteButtonVariant="text" (click)="confirmDeleteModal.close()">
+      {{ 'common.cancel' | translate }}
+    </button>
+  </ng-template>
+</div>

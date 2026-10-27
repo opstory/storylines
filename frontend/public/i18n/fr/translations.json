@@ -243,7 +243,6 @@
     "titleLabel": "Titre de la carte",
     "descriptionLabel": "Description (optionnelle, markdown)",
     "requiredFieldsHint": "Les champs marqués d'un * sont obligatoires.",
-    "addTag": "Ajouter un tag...",
     "createWithAttachments": "Créer avec {{count}} pièce(s) jointe(s)",
     "pasteLabel": "Collez votre texte ici",
     "pastePlaceholder": "Collez le contenu à créer en cartes...",
@@ -252,7 +251,6 @@
     "deadlineLabel": "Date d'échéance (optionnelle)",
     "otherElementsTitle": "Autres éléments",
     "tagsTitle": "Tags liés",
-    "addTagAction": "Ajouter",
     "attachmentsTitle": "Pièces jointes",
     "planificationTitle": "Planification",
     "echeanceLabel": "Echéance",
@@ -688,7 +686,10 @@
       "addedOn": "Ajouté le : {{date}} à {{time}}",
       "format": "Format : {{format}}",
       "uploadedBy": "Par : {{user}}",
-      "moreActions": "Plus d'actions"
+      "moreActions": "Plus d'actions",
+      "confirmDeleteTitle": "Supprimer la pièce jointe ?",
+      "confirmDeleteMessage": "Souhaitez-vous supprimer cette pièce jointe ?",
+      "confirmDeleteWarning": "Attention, cette action est irréversible."
     }
   },
   "reminders": {

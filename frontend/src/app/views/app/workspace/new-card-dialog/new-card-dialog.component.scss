@@ -81,6 +81,13 @@
   gap: 8px;
 }
 
+.field-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .add-link {
   align-self: flex-start;
   background: none;

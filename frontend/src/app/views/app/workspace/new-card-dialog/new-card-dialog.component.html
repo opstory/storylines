@@ -201,24 +201,43 @@
           <span class="section-title">{{ 'newCardDialog.otherElementsTitle' | translate }}</span>
 
           <div class="field-block">
-            <span class="field-label">{{ 'newCardDialog.tagsTitle' | translate }}</span>
+            <!-- Same tag menu as the card detail dialog -->
+            <div class="field-header">
+              <span class="field-label">{{ 'newCardDialog.tagsTitle' | translate }}</span>
+              <rte-icon-button
+                name="edit"
+                appearance="filled"
+                variant="transparent"
+                [matTooltip]="'cards.detail.editTags' | translate"
+                [matMenuTriggerFor]="tagMenu"
+                #tagMenuTrigger="matMenuTrigger"
+                (click)="openTagMenu()"
+                (menuOpened)="setOverlaysAboveModal(true)"
+                (menuClosed)="setOverlaysAboveModal(false)"
+              ></rte-icon-button>
+            </div>
+
+            <mat-menu #tagMenu="matMenu">
+              <div (click)="$event.stopPropagation()" (keydown)="onTagMenuKeydown($event)">
+                <app-item-selector
+                  [items]="tagItems()"
+                  [selectedIds]="tagSelectedIds()"
+                  [itemType]="'tag'"
+                  [allowMultiple]="true"
+                  [allowCreate]="true"
+                  [createItemLabel]="'cards.detail.createTag' | translate"
+                  [selectorTitle]="'cards.detail.selectTags' | translate"
+                  (selectionChanged)="onTagsSelected($event)"
+                  (itemCreated)="onTagCreated($event)"
+                ></app-item-selector>
+              </div>
+            </mat-menu>
+
             <div class="tags-list">
               @for (tag of tags(); track tag) {
                 <rte-chip [type]="'input'" [label]="tag" (close)="removeTag(tag)" />
               }
             </div>
-            @if (showTagInput()) {
-              <rte-text-input
-                [value]="newTagValue()"
-                [placeholder]="'newCardDialog.addTag' | translate"
-                (valueChange)="newTagValue.set($event)"
-                (keydown.enter)="commitTag()"
-              />
-            } @else {
-              <button type="button" class="add-link" (click)="openTagInput()">
-                + {{ 'newCardDialog.addTagAction' | translate }}
-              </button>
-            }
           </div>
 
           <div class="field-block">

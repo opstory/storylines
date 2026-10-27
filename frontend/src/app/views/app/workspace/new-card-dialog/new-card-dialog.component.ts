@@ -9,22 +9,26 @@ import {
   OnDestroy,
   Output,
   ViewChild,
+  computed,
   signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { OverlayContainer } from '@angular/cdk/overlay';
+import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { CardCreation, CardCreationWithAttachments, CardType } from '../../../../models/card';
 import {
   ButtonComponent,
   ChipComponent,
   DatepickerComponent,
+  IconButtonComponent,
   ModalDirective,
   RadioButtonGroupComponent,
   SegmentedControlComponent as RteSegmentedControlComponent,
   SwitchComponent,
   TabComponent,
   TextareaComponent,
-  TextInputComponent,
   TimePickerComponent,
 } from '@design-system-rte/angular';
 import { SegmentOptions } from '@design-system-rte/core/components/segmented-control/segmented-control.interface';
@@ -34,6 +38,10 @@ import {
   PendingAttachment,
 } from '../../../../components/attachment-manager/pending-attachment-manager.component';
 import { CardParserService, ParsedCardData } from '../../../../services/card-parser.service';
+import {
+  ItemSelectorComponent,
+  ItemSelectorItem,
+} from '../../../../components/item-selector/item-selector.component';
 import { PastePreviewDialogComponent } from '../../../../components/paste-preview-dialog/paste-preview-dialog.component';
 import { combineDateAndTime } from '../../../../utils/deadline';
 import { StorylineImportService } from '../../../../services/storyline-import.service';
@@ -69,14 +77,17 @@ function toTimeOfDay(date: Date): TimeOfDay {
     ButtonComponent,
     ChipComponent,
     DatepickerComponent,
+    IconButtonComponent,
     ModalDirective,
     RadioButtonGroupComponent,
     RteSegmentedControlComponent,
     SwitchComponent,
     TabComponent,
     TextareaComponent,
-    TextInputComponent,
     TimePickerComponent,
+    ItemSelectorComponent,
+    MatMenuModule,
+    MatTooltipModule,
     PendingAttachmentManagerComponent,
     PastePreviewDialogComponent,
   ],
@@ -95,6 +106,7 @@ export class NewCardDialogComponent implements AfterViewInit, OnDestroy {
   readonly storylineImportService = inject(StorylineImportService);
   readonly cardsService = inject(CardsService);
   private readonly modalStackService = inject(ModalStackService);
+  private readonly overlayContainer = inject(OverlayContainer);
   private unregisterModal?: () => void;
 
   readonly selectedTabId = signal<'create' | 'paste'>('create');
@@ -112,8 +124,16 @@ export class NewCardDialogComponent implements AfterViewInit, OnDestroy {
   readonly reminderDate = signal<Date | null>(null);
   readonly reminderTime = signal<TimeOfDay>(toTimeOfDay(new Date()));
 
-  readonly showTagInput = signal(false);
-  readonly newTagValue = signal('');
+  readonly availableTags = signal<string[]>([]);
+  // Tags on the card but not yet used in the workspace (prefilled or just created) are listed too
+  readonly tagItems = computed<ItemSelectorItem[]>(() =>
+    [...new Set([...this.availableTags(), ...this.tags()])].map(tag => ({
+      id: tag,
+      name: tag,
+      displayValue: tag,
+    }))
+  );
+  readonly tagSelectedIds = computed(() => new Set(this.tags()));
 
   pendingAttachments: PendingAttachment[] = [];
   pastedText: string = '';
@@ -168,10 +188,13 @@ export class NewCardDialogComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.unregisterModal?.();
+    this.setOverlaysAboveModal(false);
   }
 
   @ViewChild(PendingAttachmentManagerComponent)
   attachmentManager?: PendingAttachmentManagerComponent;
+
+  @ViewChild('tagMenuTrigger') tagMenuTrigger?: MatMenuTrigger;
 
   @ViewChild('contentTextarea', { read: ElementRef })
   contentTextareaRef?: ElementRef<HTMLElement>;
@@ -262,26 +285,34 @@ export class NewCardDialogComponent implements AfterViewInit, OnDestroy {
     return combineDateAndTime(date, `${this.reminderTime().hh}:${this.reminderTime().mm}`);
   }
 
-  openTagInput(): void {
-    this.showTagInput.set(true);
+  openTagMenu(): void {
+    this.availableTags.set(this.cardsService.getAvailableTags());
   }
 
-  commitTag(): void {
-    const value = this.newTagValue().trim();
-    if (value && !this.tags().includes(value)) this.tags.update(tags => [...tags, value]);
-    this.newTagValue.set('');
-    this.showTagInput.set(false);
+  // The RTE modal and the Material overlay container share z-index 1000, so which one
+  // shows on top depends on which was added to the DOM first: lift the container while
+  // the tag menu is open, or it can end up hidden behind this dialog
+  setOverlaysAboveModal(above: boolean): void {
+    this.overlayContainer.getContainerElement().style.zIndex = above ? '1001' : '';
+  }
+
+  // Keys typed in the menu must not reach the document, where Escape closes this whole
+  // dialog, nor the mat-menu, whose type-ahead would steal keys typed in the search field
+  onTagMenuKeydown(event: KeyboardEvent): void {
+    event.stopPropagation();
+    if (event.key === 'Escape') this.tagMenuTrigger?.closeMenu();
+  }
+
+  onTagsSelected(selectedIds: Set<string>): void {
+    this.tags.set(Array.from(selectedIds));
+  }
+
+  onTagCreated(tagName: string): void {
+    if (!this.tags().includes(tagName)) this.tags.update(tags => [...tags, tagName]);
   }
 
   removeTag(tag: string): void {
     this.tags.update(tags => tags.filter(t => t !== tag));
-  }
-
-  getFinalTags(): string[] {
-    const currentTags = [...this.tags()];
-    const trimmedTag = this.newTagValue().trim();
-    if (trimmedTag && !currentTags.includes(trimmedTag)) currentTags.push(trimmedTag);
-    return currentTags;
   }
 
   onAttachmentsChange(attachments: PendingAttachment[]): void {
@@ -300,7 +331,7 @@ export class NewCardDialogComponent implements AfterViewInit, OnDestroy {
     return {
       title: this.title(),
       description: this.description().trim() || undefined,
-      tags: this.getFinalTags(),
+      tags: this.tags(),
       type: this.type(),
       deadline: this.isTodo() && this.echeance() === 'precise' ? this.deadline() : null,
       reminder_date: this.isTodo() && this.addReminder() ? this.reminderDateTime() : undefined,

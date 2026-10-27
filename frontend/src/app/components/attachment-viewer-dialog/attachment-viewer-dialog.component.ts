@@ -13,7 +13,7 @@ import { CommonModule } from '@angular/common';
 import {
   ButtonComponent,
   DropdownDirective,
-  DropdownMenuBodyDirective,
+  DropdownItemConfig,
   DropdownMenuComponent,
   DropdownTriggerDirective,
   IconButtonComponent,
@@ -48,7 +48,6 @@ const MODAL_CLOSE_ANIMATION_MS = 200;
     DropdownDirective,
     DropdownTriggerDirective,
     DropdownMenuComponent,
-    DropdownMenuBodyDirective,
   ],
 })
 export class AttachmentViewerDialogComponent implements OnInit, AfterViewInit, OnDestroy {
@@ -57,6 +56,7 @@ export class AttachmentViewerDialogComponent implements OnInit, AfterViewInit, O
   @Output() deleted = new EventEmitter<void>();
 
   @ViewChild('modalHost') modalHost!: ModalDirective;
+  @ViewChild('confirmDeleteModal') confirmDeleteModal!: ModalDirective;
 
   imageUrl: string | null = null;
   pdfUrl: string | null = null;
@@ -66,6 +66,7 @@ export class AttachmentViewerDialogComponent implements OnInit, AfterViewInit, O
   isPdfLoading = false;
   isTextLoading = false;
   isActionsMenuOpen = false;
+  isConfirmDeleteOpen = false;
   private subscriptions: Subscription[] = [];
   private sanitizedUrl: SafeResourceUrl | null = null;
   private md = new MarkdownIt().use(markdownItTaskLists);
@@ -79,7 +80,18 @@ export class AttachmentViewerDialogComponent implements OnInit, AfterViewInit, O
     private translate: TranslateService
   ) {}
 
+  // Secondary actions, in the dropdown next to the main "Download" button
+  actionsMenuItems: DropdownItemConfig[] = [];
+
   ngOnInit() {
+    this.actionsMenuItems = [
+      {
+        id: 'delete',
+        label: this.translate.instant('attachments.delete'),
+        leftIcon: 'delete',
+      },
+    ];
+
     if (this.attachment.is_image) this.loadFullImage();
     if (this.isDisplayablePdf()) this.loadPdfUrl();
     if (this.isTextFile()) this.loadTextContent();
@@ -92,6 +104,12 @@ export class AttachmentViewerDialogComponent implements OnInit, AfterViewInit, O
     this.modalHost.close = () => {
       closeModal();
       this.onModalClosed();
+    };
+    // Same for the delete confirmation (close icon, backdrop, "Cancel")
+    const closeConfirm = this.confirmDeleteModal.close.bind(this.confirmDeleteModal);
+    this.confirmDeleteModal.close = () => {
+      closeConfirm();
+      this.isConfirmDeleteOpen = false;
     };
 
     this.modalHost.showModal();
@@ -239,6 +257,7 @@ export class AttachmentViewerDialogComponent implements OnInit, AfterViewInit, O
     event.preventDefault();
     event.stopPropagation();
     if (this.isActionsMenuOpen) this.isActionsMenuOpen = false;
+    else if (this.isConfirmDeleteOpen) this.confirmDeleteModal.close();
     else this.modalHost.close();
   };
 
@@ -248,8 +267,19 @@ export class AttachmentViewerDialogComponent implements OnInit, AfterViewInit, O
     setTimeout(() => this.closed.emit(), MODAL_CLOSE_ANIMATION_MS);
   }
 
+  onActionsMenuEvent(event: any): void {
+    const itemId = event?.id || event?.item?.id;
+    if (itemId === 'delete') this.onDeleteClick();
+  }
+
   onDeleteClick() {
     this.isActionsMenuOpen = false;
+    this.confirmDeleteModal.showModal();
+    this.isConfirmDeleteOpen = true;
+  }
+
+  confirmDelete() {
+    this.confirmDeleteModal.close();
     this.deleteAttachment();
   }
 

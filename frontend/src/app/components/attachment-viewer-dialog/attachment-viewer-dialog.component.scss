@@ -121,3 +121,15 @@
     border-bottom-left-radius: 0;
   }
 }
+
+.confirm-delete-content {
+  color: var(--content-primary);
+
+  p {
+    margin: 0;
+  }
+
+  .confirm-delete-warning {
+    font-weight: 700;
+  }
+}
