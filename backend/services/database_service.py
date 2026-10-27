@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 from models.card import Card, CardCreation, CardSource, CardUpdate
 from models.attachment import Attachment
+from models.page import Page
 from models.organization import Organization, OrganizationDisplay
 from models.collection import Collection, CollectionUpdate
 from models.workspace import (
@@ -354,17 +355,44 @@ class OrganizationService:
         if not workspace:
             raise HTTPException(status_code=404, detail="Workspace not found")
 
+        # Check the name is still unique in the target organization (renaming and/or moving)
+        target_name = workspace_data.name if workspace_data.name is not None else workspace.name
+        target_org_id = (
+            workspace_data.organization_id
+            if workspace_data.organization_id is not None
+            else workspace.organization_id
+        )
+        existing_workspace = await Workspace.find_one(
+            Workspace.organization_id == target_org_id,
+            Workspace.name == target_name,
+            Workspace.id != workspace.id,
+        )
+        if existing_workspace:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Workspace with name '{target_name}' already exists in this organization",
+            )
+
         # Update fields
         if workspace_data.name is not None:
             workspace.name = workspace_data.name
-        if workspace_data.organization_id is not None:
+        is_moving = (
+            workspace_data.organization_id is not None
+            and workspace_data.organization_id != workspace.organization_id
+        )
+        if is_moving:
             # Verify new organization exists
             new_org = await Organization.get(workspace_data.organization_id)
             if not new_org:
                 raise HTTPException(status_code=404, detail="New organization not found")
             workspace.organization_id = workspace_data.organization_id
+            for deleted_card in workspace.deleted_cards:
+                deleted_card.organization_id = workspace.organization_id
 
         await workspace.save()
+
+        if is_moving:
+            await OrganizationService._move_workspace_content(str(workspace.id), workspace.organization_id)
 
         # Get updated organization name
         organization = await Organization.get(workspace.organization_id)
@@ -381,6 +409,26 @@ class OrganizationService:
             organization_name=org_name,
             nb_cards=card_count,
             nb_storylines=storyline_count,
+        )
+
+    @staticmethod
+    async def _move_workspace_content(workspace_id: str, organization_id: str) -> None:
+        """Re-point everything that copies the workspace's organization_id to its new organization
+
+        Audit logs are left untouched: they record where things happened at the time.
+        """
+        match = {"workspace_id": workspace_id}
+        update = {"$set": {"organization_id": organization_id}}
+        await Card.get_motor_collection().update_many(match, update)
+        await Storyline.get_motor_collection().update_many(match, update)
+        await CompletedPassing.get_motor_collection().update_many(match, update)
+        await Page.get_motor_collection().update_many(match, update)
+
+        # Workspace-level API keys carry the organization too, or they would lose access to the workspace
+        await User.get_motor_collection().update_many(
+            {"api_keys.workspace_id": workspace_id},
+            {"$set": {"api_keys.$[key].organization_id": organization_id}},
+            array_filters=[{"key.workspace_id": workspace_id}],
         )
 
     @staticmethod

@@ -323,8 +323,11 @@
     "newStoryline": "Nouvelle storyline"
   },
   "adminOrganizations": {
-    "deleteConfirm": "Êtes-vous sûr de vouloir supprimer cette organisation ?",
-    "deleteWorkspaceConfirm": "Êtes-vous sûr de vouloir supprimer cet espace de travail ?",
+    "deleteOrganizationTitle": "Supprimer l'organisation",
+    "deleteOrganizationMessage": "L'organisation « {{name}} » sera définitivement supprimée.",
+    "deleteOrganizationNotEmpty": "« {{name}} » contient encore {{count}} espace(s) de travail. Déplacez-les ou supprimez-les avant de supprimer l'organisation.",
+    "deleteWorkspaceTitle": "Supprimer l'espace de travail",
+    "deleteWorkspaceMessage": "L'espace de travail « {{name}} » sera définitivement supprimé, ainsi que ses {{cards}} carte(s) et {{storylines}} storyline(s). Cette action est irréversible.",
     "form": {
       "createTitle": "Créer une organisation",
       "editTitle": "Modifier une organisation",
@@ -340,6 +343,16 @@
       "organizationLabel": "Organisation",
       "selectOrganization": "Sélectionnez une organisation",
       "organizationRequired": "L'organisation est requise"
+    },
+    "moveWorkspace": {
+      "tooltip": "Déplacer vers une autre organisation",
+      "title": "Déplacer l'espace de travail « {{name}} »",
+      "currentOrganization": "Organisation actuelle : {{name}}",
+      "targetLabel": "Organisation cible",
+      "hint": "Les cartes, storylines et clés d'API de niveau espace de travail suivent l'espace de travail. Les utilisateurs ne le voient que s'ils appartiennent à l'organisation cible.",
+      "action": "Déplacer",
+      "success": "Espace de travail « {{name}} » déplacé vers {{organization}}",
+      "error": "Erreur lors du déplacement de l'espace de travail"
     }
   },
   "adminUsers": {

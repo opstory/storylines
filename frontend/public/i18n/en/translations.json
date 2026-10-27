@@ -323,8 +323,11 @@
     "newStoryline": "New storyline"
   },
   "adminOrganizations": {
-    "deleteConfirm": "Are you sure you want to delete this organization?",
-    "deleteWorkspaceConfirm": "Are you sure you want to delete this workspace?",
+    "deleteOrganizationTitle": "Delete organization",
+    "deleteOrganizationMessage": "The organization \"{{name}}\" will be permanently deleted.",
+    "deleteOrganizationNotEmpty": "\"{{name}}\" still has {{count}} workspace(s). Move or delete them before deleting the organization.",
+    "deleteWorkspaceTitle": "Delete workspace",
+    "deleteWorkspaceMessage": "The workspace \"{{name}}\" will be permanently deleted, along with its {{cards}} card(s) and {{storylines}} storyline(s). This cannot be undone.",
     "form": {
       "createTitle": "Create an organization",
       "editTitle": "Edit organization",
@@ -340,6 +343,16 @@
       "organizationLabel": "Organization",
       "selectOrganization": "Select an organization",
       "organizationRequired": "The organization is required."
+    },
+    "moveWorkspace": {
+      "tooltip": "Move to another organization",
+      "title": "Move workspace \"{{name}}\"",
+      "currentOrganization": "Current organization: {{name}}",
+      "targetLabel": "Target organization",
+      "hint": "Cards, storylines and workspace-level API keys follow the workspace. Users only see it if they belong to the target organization.",
+      "action": "Move",
+      "success": "Workspace \"{{name}}\" moved to {{organization}}",
+      "error": "Error moving workspace"
     }
   },
   "adminUsers": {
