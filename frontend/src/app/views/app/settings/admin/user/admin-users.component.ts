@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { AfterViewInit, Component, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -13,8 +13,25 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { NgxJdenticonModule } from 'ngx-jdenticon';
-import { TranslateService } from '@ngx-translate/core';
-import { AdminService, Organization } from '../../../../../services/admin.service';
+import { TranslateModule } from '@ngx-translate/core';
+import {
+  Subject,
+  catchError,
+  debounceTime,
+  distinctUntilChanged,
+  of,
+  switchMap,
+  takeUntil,
+  tap,
+} from 'rxjs';
+import {
+  ButtonComponent,
+  ModalDirective,
+  PaginationComponent,
+  SearchbarComponent,
+} from '@design-system-rte/angular';
+import { AdminService, Organization, UserPage } from '../../../../../services/admin.service';
+import { ModalStackService } from '../../../../../services/modal-stack.service';
 import { UserProfile } from '../../../../../models/user';
 import { UserFormDialogComponent } from './user-form-dialog.component';
 
@@ -34,6 +51,11 @@ import { UserFormDialogComponent } from './user-form-dialog.component';
     MatProgressSpinnerModule,
     NgxJdenticonModule,
     MatTooltipModule,
+    TranslateModule,
+    ButtonComponent,
+    ModalDirective,
+    PaginationComponent,
+    SearchbarComponent,
   ],
   template: `
     <div class="admin-users-section">
@@ -47,14 +69,27 @@ import { UserFormDialogComponent } from './user-form-dialog.component';
       </h2>
 
       <!-- Users Table -->
-      <div *ngIf="loadingUsers" class="loading">
-        <mat-spinner diameter="40"></mat-spinner>
-        <p>Loading users...</p>
-      </div>
-
-      <mat-card *ngIf="!loadingUsers" appearance="outlined">
+      <mat-card appearance="outlined">
         <mat-card-content>
-          <div class="table-container">
+          <!-- Toolbar, part of the table: kept rendered while loading so typing isn't interrupted -->
+          <div class="table-toolbar">
+            <rte-searchbar
+              id="admin-users-search"
+              [label]="'adminUsers.searchLabel' | translate"
+              [showResetButton]="true"
+              [value]="searchTerm"
+              (valueChange)="onSearchInput($event)"
+              (clear)="onSearchInput('')"
+            ></rte-searchbar>
+          </div>
+
+          <!-- Only on the first load; later page/search loads keep the current rows meanwhile -->
+          <div *ngIf="loadingUsers && !hasLoaded" class="loading">
+            <mat-spinner diameter="40"></mat-spinner>
+            <p>Loading users...</p>
+          </div>
+
+          <div class="table-container" [class.refreshing]="loadingUsers && hasLoaded">
             <table mat-table [dataSource]="users" class="data-table" *ngIf="users.length > 0">
               <!-- Role-->
               <ng-container matColumnDef="role">
@@ -156,13 +191,70 @@ import { UserFormDialogComponent } from './user-form-dialog.component';
             </table>
           </div>
 
-          <div *ngIf="!loadingUsers && users.length === 0" class="no-data">No user found</div>
+          <ng-container *ngIf="hasLoaded && !loadingUsers && users.length === 0">
+            <div *ngIf="!searchTerm.trim()" class="no-data">No user found</div>
+            <div *ngIf="searchTerm.trim()" class="no-data">
+              {{ 'adminUsers.noMatch' | translate: { term: searchTerm.trim() } }}
+            </div>
+          </ng-container>
+
+          <div class="table-footer" *ngIf="hasLoaded">
+            <span class="displayed-count">
+              {{ 'adminUsers.displayedCount' | translate: { shown: users.length, total: total } }}
+            </span>
+            <rte-pagination
+              [activePage]="currentPage"
+              [totalPages]="totalPages"
+              [ariaLabel]="'adminUsers.paginationLabel' | translate"
+              (pageChange)="onPageChange($event)"
+            ></rte-pagination>
+          </div>
         </mat-card-content>
       </mat-card>
+    </div>
+
+    <!-- Delete confirmation -->
+    <div
+      rteModal
+      #deleteModal="rteModal"
+      rteModalId="admin-user-delete-confirm"
+      [rteModalTitle]="'adminUsers.deleteTitle' | translate"
+      rteModalSize="xs"
+    >
+      <ng-template #customContent>
+        <div class="confirm-delete-content">
+          <p>{{ 'adminUsers.deleteMessage' | translate: { user: userToDelete?.user_id } }}</p>
+          <p class="confirm-delete-warning">{{ 'adminUsers.deleteWarning' | translate }}</p>
+        </div>
+      </ng-template>
+
+      <ng-template #primaryButton>
+        <button rteButton rteButtonVariant="danger" (click)="confirmDeleteUser()">
+          {{ 'common.delete' | translate }}
+        </button>
+      </ng-template>
+
+      <ng-template #secondaryButton>
+        <button rteButton rteButtonVariant="text" (click)="deleteModal.close()">
+          {{ 'common.cancel' | translate }}
+        </button>
+      </ng-template>
     </div>
   `,
   styles: [
     `
+      .confirm-delete-content {
+        color: var(--content-primary);
+
+        p {
+          margin: 0;
+        }
+
+        .confirm-delete-warning {
+          font-weight: 700;
+        }
+      }
+
       .admin-users-section {
         display: flex;
         flex-direction: column;
@@ -226,6 +318,25 @@ import { UserFormDialogComponent } from './user-form-dialog.component';
           }
         }
 
+        .table-toolbar {
+          display: flex;
+          align-items: center;
+          padding-bottom: 16px;
+        }
+
+        .table-footer {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 16px;
+          padding-top: 16px;
+
+          .displayed-count {
+            color: var(--content-secondary);
+            font-size: 0.9em;
+          }
+        }
+
         .no-data {
           text-align: center;
           padding: 40px;
@@ -235,6 +346,11 @@ import { UserFormDialogComponent } from './user-form-dialog.component';
 
         .table-container {
           overflow-x: auto;
+          transition: opacity 0.15s ease;
+
+          &.refreshing {
+            opacity: 0.5;
+          }
 
           .data-table {
             width: 100%;
@@ -293,15 +409,34 @@ import { UserFormDialogComponent } from './user-form-dialog.component';
     `,
   ],
 })
-export class AdminUsersComponent implements OnInit {
+export class AdminUsersComponent implements OnInit, AfterViewInit, OnDestroy {
   private adminService = inject(AdminService);
+  private modalStackService = inject(ModalStackService);
   private snackBar = inject(MatSnackBar);
   private fb = inject(FormBuilder);
-  private translate = inject(TranslateService);
   readonly dialog = inject(MatDialog);
 
+  // The current page of users only: search & pagination are done server-side
   users: UserProfile[] = [];
+  total = 0;
   organizations: Organization[] = [];
+
+  readonly pageSize = 10;
+  searchTerm = '';
+  currentPage = 1;
+  hasLoaded = false;
+
+  get totalPages(): number {
+    return Math.max(1, Math.ceil(this.total / this.pageSize));
+  }
+
+  @ViewChild('deleteModal') deleteModal!: ModalDirective;
+  userToDelete: UserProfile | null = null;
+  private unregisterDeleteModal?: () => void;
+
+  private readonly reload$ = new Subject<void>();
+  private readonly searchInput$ = new Subject<string>();
+  private readonly destroy$ = new Subject<void>();
   userColumns: string[] = [
     'role',
     'user_id',
@@ -316,22 +451,68 @@ export class AdminUsersComponent implements OnInit {
   constructor() {}
 
   ngOnInit() {
+    // switchMap drops the response of a request superseded by a newer search or page
+    this.reload$
+      .pipe(
+        tap(() => (this.loadingUsers = true)),
+        switchMap(() =>
+          this.adminService.getUsers(this.searchTerm, this.currentPage, this.pageSize).pipe(
+            catchError(error => {
+              console.error('Error loading users', error);
+              return of(null);
+            })
+          )
+        ),
+        takeUntil(this.destroy$)
+      )
+      .subscribe((page: UserPage | null) => {
+        this.loadingUsers = false;
+        if (!page) return;
+
+        // Past the last page, e.g. after deleting the only user on it: go to the new last page
+        const lastPage = Math.max(1, Math.ceil(page.total / this.pageSize));
+        if (this.currentPage > lastPage) {
+          this.currentPage = lastPage;
+          this.loadUsers();
+          return;
+        }
+
+        this.users = page.users;
+        this.total = page.total;
+        this.hasLoaded = true;
+      });
+
+    this.searchInput$
+      .pipe(debounceTime(300), distinctUntilChanged(), takeUntil(this.destroy$))
+      .subscribe(term => {
+        this.searchTerm = term;
+        this.currentPage = 1;
+        this.loadUsers();
+      });
+
     this.loadUsers();
     this.loadOrganizations();
   }
 
+  ngAfterViewInit() {
+    // The DS modal has no output for the closes it triggers itself (close icon, backdrop,
+    // Escape), so its close() is wrapped to unregister the modal whatever the trigger
+    const closeModal = this.deleteModal.close.bind(this.deleteModal);
+    this.deleteModal.close = () => {
+      closeModal();
+      this.unregisterDeleteModal?.();
+      this.unregisterDeleteModal = undefined;
+    };
+  }
+
+  ngOnDestroy() {
+    this.unregisterDeleteModal?.();
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+
   loadUsers() {
-    this.loadingUsers = true;
-    this.adminService.getAllUsers().subscribe({
-      next: (users: UserProfile[]) => {
-        this.users = users;
-        this.loadingUsers = false;
-      },
-      error: (error: any) => {
-        console.error('Error loading users', error);
-        this.loadingUsers = false;
-      },
-    });
+    this.reload$.next();
   }
 
   loadOrganizations() {
@@ -343,6 +524,15 @@ export class AdminUsersComponent implements OnInit {
         console.error('Error loading organizations', error);
       },
     });
+  }
+
+  onSearchInput(term: string) {
+    this.searchInput$.next(term);
+  }
+
+  onPageChange(page: number) {
+    this.currentPage = page;
+    this.loadUsers();
   }
 
   showCreateUserForm() {
@@ -418,11 +608,8 @@ export class AdminUsersComponent implements OnInit {
           'Close',
           { duration: 3000 }
         );
-        // Update user in list
-        const userIndex = this.users.findIndex(u => u.id === user.id);
-        if (userIndex >= 0) {
-          this.users[userIndex] = updatedUser;
-        }
+        // Update user in list (a new array, so the table re-renders)
+        this.users = this.users.map(u => (u.id === user.id ? updatedUser : u));
       },
       error: error => {
         console.error('Error during assignment', error);
@@ -435,18 +622,26 @@ export class AdminUsersComponent implements OnInit {
   }
 
   deleteUser(user: UserProfile) {
-    if (confirm(this.translate.instant('adminUsers.deleteConfirm'))) {
-      this.adminService.deleteUser(user.id).subscribe({
-        next: () => {
-          this.snackBar.open('User deleted', 'Close', { duration: 3000 });
-          this.loadUsers();
-        },
-        error: error => {
-          console.error('Error during deletion', error);
-          const errorMessage = error.error?.detail || 'Deletion failed';
-          this.snackBar.open(errorMessage, 'Close', { duration: 3000 });
-        },
-      });
-    }
+    this.userToDelete = user;
+    this.deleteModal.showModal();
+    this.unregisterDeleteModal = this.modalStackService.registerCustomModal();
+  }
+
+  confirmDeleteUser() {
+    const user = this.userToDelete;
+    this.deleteModal.close();
+    if (!user) return;
+
+    this.adminService.deleteUser(user.id).subscribe({
+      next: () => {
+        this.snackBar.open('User deleted', 'Close', { duration: 3000 });
+        this.loadUsers();
+      },
+      error: error => {
+        console.error('Error during deletion', error);
+        const errorMessage = error.error?.detail || 'Deletion failed';
+        this.snackBar.open(errorMessage, 'Close', { duration: 3000 });
+      },
+    });
   }
 }

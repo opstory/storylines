@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, UploadFile, File
 from fastapi.responses import StreamingResponse
-from typing import List
+from typing import List, Optional
 import io
+import re
 from models.user import (
     User,
     UserProfile,
@@ -26,11 +27,37 @@ logger = get_logger(__name__)
 router = APIRouter()
 
 
+USERS_DEFAULT_PAGE_SIZE = 50
+USERS_MAX_PAGE_SIZE = 200
+# Response header carrying the number of users matching the search, across all pages
+USERS_TOTAL_COUNT_HEADER = "X-Total-Count"
+
+
+def build_user_search_query(search: Optional[str]) -> dict:
+    """Mongo filter matching users whose user_id contains `search` (case-insensitive, literal)."""
+    if not search or not search.strip():
+        return {}
+    return {"user_id": {"$regex": re.escape(search.strip()), "$options": "i"}}
+
+
 @router.get("/admin/users", response_model=List[UserProfile], tags=["Admin", "API Key Access"])
-async def get_all_users(admin_user: DualAuthUserInfo = Depends(verify_admin_access)):
-    """Get all users - admin only"""
+async def get_all_users(
+    response: Response,
+    search: Optional[str] = Query(None, description="Only users whose identifier contains this text"),
+    page: int = Query(1, ge=1, description="1-based page number"),
+    page_size: int = Query(USERS_DEFAULT_PAGE_SIZE, ge=1, le=USERS_MAX_PAGE_SIZE),
+    admin_user: DualAuthUserInfo = Depends(verify_admin_access),
+):
+    """Get users, sorted by identifier and paginated - admin only.
+
+    Without parameters, returns the first page of 50 users. The total number of
+    matching users is returned in the X-Total-Count header.
+    """
     try:
-        users = await User.find_all().to_list()
+        query = User.find(build_user_search_query(search))
+        total = await query.count()
+        users = await query.sort("+user_id").skip((page - 1) * page_size).limit(page_size).to_list()
+        response.headers[USERS_TOTAL_COUNT_HEADER] = str(total)
 
         # Convert to UserProfile format
         user_profiles = []
@@ -169,7 +196,8 @@ async def update_user_organizations(
             organization_ids=user.organization_ids,
             active_organization_id=user.active_organization_id,
             is_admin=user.is_admin,
-            created_at=user.created_at,
+            created_at=convert_utc_to_paris(user.created_at) or user.created_at,
+            last_connection=convert_utc_to_paris(user.last_connection),
         )
     except HTTPException:
         raise

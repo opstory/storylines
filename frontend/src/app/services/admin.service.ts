@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Observable, map } from 'rxjs';
 import { UserProfile, UpdateUserAdmin } from '../models/user';
 import { environment } from '../../environments/environment';
 
@@ -30,6 +30,12 @@ export interface Organization {
   name: string;
 }
 
+export interface UserPage {
+  users: UserProfile[];
+  // Number of users matching the search, across all pages
+  total: number;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -39,8 +45,19 @@ export class AdminService {
   constructor(private http: HttpClient) {}
 
   // User management methods
-  getAllUsers(): Observable<UserProfile[]> {
-    return this.http.get<UserProfile[]>(`${this.apiUrl}/admin/users`);
+  // One page of users sorted by identifier, optionally filtered on it (1-based page)
+  getUsers(search: string, page: number, pageSize: number): Observable<UserPage> {
+    let params = new HttpParams().set('page', page).set('page_size', pageSize);
+    if (search.trim()) params = params.set('search', search.trim());
+
+    return this.http
+      .get<UserProfile[]>(`${this.apiUrl}/admin/users`, { params, observe: 'response' })
+      .pipe(
+        map(response => ({
+          users: response.body ?? [],
+          total: Number(response.headers.get('X-Total-Count') ?? response.body?.length ?? 0),
+        }))
+      );
   }
 
   createUser(userId: string): Observable<UserProfile> {

@@ -100,6 +100,8 @@ def build_server(
             allow_credentials=True,
             allow_methods=["*"],
             allow_headers=["*"],
+            # Lets the cross-origin dev frontend read the admin users total count
+            expose_headers=["X-Total-Count"],
         )
 
     # Register routes

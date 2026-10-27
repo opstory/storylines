@@ -357,7 +357,13 @@
     }
   },
   "adminUsers": {
-    "deleteConfirm": "Êtes-vous sûr de vouloir supprimer cet utilisateur ?",
+    "searchLabel": "Rechercher un utilisateur",
+    "displayedCount": "{{shown}} / {{total}} utilisateurs affichés",
+    "deleteTitle": "Supprimer l'utilisateur ?",
+    "deleteMessage": "Souhaitez-vous supprimer l'utilisateur « {{user}} » ?",
+    "deleteWarning": "Attention, cette action est irréversible.",
+    "noMatch": "Aucun utilisateur ne correspond à « {{term}} »",
+    "paginationLabel": "Pages des utilisateurs",
     "form": {
       "title": "Créer un nouvel utilisateur",
       "userIdLabel": "Identifiant utilisateur",
