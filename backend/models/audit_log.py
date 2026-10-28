@@ -56,6 +56,7 @@ class AuditLog(Document, AuditLogBase):
             IndexModel([("organization_id", 1)]),
             IndexModel([("workspace_id", 1)]),
             IndexModel([("timestamp", -1)]),
+            IndexModel([("workspace_id", 1), ("timestamp", -1)]),
             IndexModel([("card_id", 1), ("timestamp", -1)]),
         ]
 

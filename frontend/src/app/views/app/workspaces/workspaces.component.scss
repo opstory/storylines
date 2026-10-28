@@ -1,134 +1,214 @@
-:host {
+.workspaces-page {
   display: flex;
   flex-direction: column;
-  align-items: center;
-}
+  gap: 24px;
+  padding: 32px 40px;
+  color: var(--content-primary);
 
-.organization-switcher {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-
-  &.clickable {
-    cursor: pointer;
-    border-radius: 4px;
-
-    &:hover {
-      color: var(--mat-sys-primary);
-    }
+  @media (max-width: 600px) {
+    padding: 24px 16px;
   }
 }
 
-.workspaceContainer {
-  width: 100%;
+.page-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.loading {
+  display: flex;
+  justify-content: center;
+  padding: 40px 20px;
+}
+
+.notice {
+  display: flex;
+  gap: 12px;
   max-width: 800px;
+  padding: 16px;
+  border-left: 4px solid var(--border-brand-default);
+  border-radius: 4px;
+  background-color: var(--background-neutral-subtle-default);
 
-  .organization-admin-actions {
+  &.warning {
+    border-left-color: var(--border-warning);
+
+    .notice-icon {
+      color: var(--content-warning);
+    }
+  }
+
+  .notice-icon {
+    flex-shrink: 0;
+    color: var(--content-brand-default);
+  }
+
+  .notice-body {
     display: flex;
-    justify-content: flex-end;
-    margin-bottom: 4px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
 
-    .edit-organization-button {
-      color: var(--mat-sys-on-surface-variant);
-      opacity: 0.7;
+    p {
+      margin: 0;
+    }
+  }
 
-      mat-icon {
-        height: 16px;
-        width: 16px;
-        font-size: 16px;
-        margin-right: 4px;
-      }
+  .notice-title {
+    font-weight: 600;
+  }
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+
+  // Lines the sort button up with the fields, whose label sits above them
+  .sort-menu {
+    align-self: flex-end;
+  }
+
+  .date-filter {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+  }
+
+  .search {
+    margin-left: 8px;
+  }
+}
+
+.sort-menu-header {
+  padding: 4px 16px 8px;
+  font-size: 14px;
+  color: var(--content-secondary);
+}
+
+.table-container {
+  overflow-x: auto;
+}
+
+.workspaces-table {
+  width: 100%;
+  max-width: 1100px;
+  border-collapse: collapse;
+  font-size: 14px;
+
+  th,
+  td {
+    padding: 6px 12px;
+    text-align: left;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+
+  th {
+    font-weight: 700;
+    border-bottom: 1px solid var(--border-secondary);
+  }
+
+  .count-column {
+    text-align: right;
+  }
+
+  .actions-column {
+    width: 1%;
+    text-align: center;
+  }
+
+  .organization-group {
+    border-bottom: 1px solid var(--border-secondary);
+
+    .organization-row {
+      height: 52px;
+      cursor: pointer;
 
       &:hover {
-        color: var(--mat-sys-primary);
-        opacity: 1;
+        background-color: var(--background-brand-subtle-hover);
       }
     }
+    &.expanded {
+      background-color: var(--background-brand-subtle-default);
+
+      .organization-row {
+        background-color: var(--background-brand-subtle-hover);
+
+        &:hover {
+          background-color: var(--background-brand-subtle-pressed);
+        }
+      }
+    }
+  }
+
+  .organization-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .workspace-row td {
+    &.name-column {
+      // Under the organization name, past its chevron
+      padding-left: 48px;
+    }
+  }
+
+  .workspace-name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
 
   .workspace-link {
-    text-decoration: none;
     color: inherit;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-
-    .workspace-icon {
-      vertical-align: middle;
-      margin-right: 8px;
-      height: 20px;
-      width: 20px;
-      font-size: 20px;
-    }
-
-    .default-workspace-icon {
-      height: 18px;
-      width: 18px;
-      font-size: 18px;
-      color: var(--mat-sys-primary);
-      flex-shrink: 0;
-      padding-left: 4px;
-    }
-
-    &.default-workspace {
-      font-weight: 600;
-      color: var(--mat-sys-primary);
-    }
+    text-decoration: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 280px;
 
     &:hover {
+      color: var(--content-brand-default);
       text-decoration: underline;
     }
   }
 
-  .no-organization-message {
-    mat-card {
-      margin-top: 20px;
-      padding: 20px;
-      background-color: var(--mat-sys-surface-container-low);
-      border-left: 4px solid var(--mat-sys-warning);
-
-      mat-card-content {
-        p {
-          margin: 10px 0;
-          color: var(--mat-sys-on-surface);
-          font-size: 16px;
-
-          &:first-child {
-            margin-top: 0;
-          }
-
-          &:last-child {
-            margin-bottom: 0;
-          }
-        }
-
-        button {
-          margin-top: 16px;
-        }
-      }
-    }
+  .default-icon {
+    flex-shrink: 0;
+    color: var(--content-brand-default);
   }
 
-  .loading {
+  .workspace-tags {
     display: flex;
-    flex-direction: column;
+    justify-content: flex-end;
+    gap: 8px;
+    // Decorative tag backgrounds stay light in both themes, so their text must not follow the
+    // theme: the DS's tag label reads an undefined --content-status and inherits this instead
+    color: var(--content-decorative);
+  }
+
+  .row-actions {
+    display: flex;
     align-items: center;
     justify-content: center;
-    padding: 40px 20px;
+    gap: 4px;
+  }
+
+  .no-activity {
+    color: var(--content-tertiary);
   }
 }
 
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.no-match {
+  margin: 16px 12px;
+  color: var(--content-secondary);
 }
 
-.fadeIn {
-  animation: fadeIn 0.35s ease-out;
+.modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }

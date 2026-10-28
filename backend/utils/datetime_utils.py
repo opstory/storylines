@@ -1,6 +1,8 @@
 from datetime import datetime
-from typing import Optional
+from typing import Iterable, Optional, Tuple, TypeVar
 import pytz
+
+T = TypeVar("T")
 
 
 def convert_utc_to_paris(dt: Optional[datetime]) -> Optional[datetime]:
@@ -35,3 +37,16 @@ def convert_utc_to_paris_iso(dt: Optional[datetime]) -> Optional[str]:
 
 def paris_now() -> datetime:
     return datetime.now(pytz.timezone("Europe/Paris"))
+
+
+def latest_dated(entries: Iterable[Tuple[Optional[datetime], T]]) -> Optional[Tuple[datetime, T]]:
+    """Return the most recent (datetime, value) entry, skipping undated ones.
+    Naive datetimes are taken as UTC (MongoDB returns naive UTC), so they compare with aware ones."""
+    latest: Optional[Tuple[datetime, T]] = None
+    for dt, value in entries:
+        if dt is None:
+            continue
+        aware = pytz.UTC.localize(dt) if dt.tzinfo is None else dt
+        if latest is None or aware > latest[0]:
+            latest = (aware, value)
+    return latest

@@ -289,16 +289,12 @@ class TestValidateApiKeyPayload:
             validate_api_key_payload(payload)
 
     def test_organization_level_with_workspace_id_is_rejected(self):
-        payload = ApiKeyBase(
-            title="k", level="organization", organization_id="org1", workspace_id="ws1"
-        )
+        payload = ApiKeyBase(title="k", level="organization", organization_id="org1", workspace_id="ws1")
         with pytest.raises(ValueError):
             validate_api_key_payload(payload)
 
     def test_workspace_level_with_organization_and_workspace_id_is_valid(self):
-        payload = ApiKeyBase(
-            title="k", level="workspace", organization_id="org1", workspace_id="ws1"
-        )
+        payload = ApiKeyBase(title="k", level="workspace", organization_id="org1", workspace_id="ws1")
         validate_api_key_payload(payload)  # should not raise
 
     def test_workspace_level_without_workspace_id_is_rejected(self):

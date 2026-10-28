@@ -85,9 +85,7 @@ async def api_get_upcoming_reminders(
     for card in db_cards:
         if card.workspace_id not in workspace_names:
             try:
-                workspace = await OrganizationService.get_workspace_by_id(
-                    validated_org_id, card.workspace_id
-                )
+                workspace = await OrganizationService.get_workspace_by_id(validated_org_id, card.workspace_id)
                 workspace_names[card.workspace_id] = workspace.name
             except Exception:
                 workspace_names[card.workspace_id] = "Unknown Workspace"

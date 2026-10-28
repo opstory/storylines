@@ -14,6 +14,12 @@ class WorkspaceDisplay(BaseModel):
     organization_id: str
     nb_cards: int
     nb_storylines: int
+    nb_open_storylines: int = 0
+    # Latest card activity (card creation or audited change), as Paris ISO strings
+    last_modified_at: Optional[str] = None
+    last_modified_by: Optional[str] = None
+    # When the requesting user last opened this workspace
+    last_visited_at: Optional[str] = None
 
     class Config:
         populate_by_name = True

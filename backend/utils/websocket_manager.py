@@ -47,9 +47,7 @@ class WebSocketManager:
             except Exception as exc:
                 user_info = self.active_connections.get(connection)
                 user_id = user_info.id if user_info else "unknown"
-                logger.warning(
-                    f"WebSocket send failed for user {user_id}, disconnecting: {exc}"
-                )
+                logger.warning(f"WebSocket send failed for user {user_id}, disconnecting: {exc}")
                 self.disconnect(connection)
 
     async def broadcast(self, message: dict):

@@ -284,9 +284,7 @@ class AuditService:
         assigned: bool,
     ):
         """Log a card being assigned to or unassigned from a storyline"""
-        action_type = (
-            AuditActionType.STORYLINE_ASSIGNED if assigned else AuditActionType.STORYLINE_UNASSIGNED
-        )
+        action_type = AuditActionType.STORYLINE_ASSIGNED if assigned else AuditActionType.STORYLINE_UNASSIGNED
 
         audit_data = AuditLogCreation(
             action_type=action_type,

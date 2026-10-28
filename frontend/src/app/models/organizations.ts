@@ -28,6 +28,12 @@ export interface Workspace {
   name: string;
   organization_id: string;
   nb_cards: number;
+  // Only in the workspace list (GET /organizations/{id}/workspaces)
+  nb_storylines?: number;
+  nb_open_storylines?: number;
+  last_modified_at?: string | null;
+  last_modified_by?: string | null;
+  last_visited_at?: string | null;
   cards: Card[];
   storylines: any[];
   collections: Collection[];

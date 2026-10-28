@@ -4,12 +4,14 @@ import yaml
 from datetime import datetime
 from typing import List, Optional
 from pathlib import Path
-from utils.datetime_utils import convert_utc_to_paris, paris_now
+import pytz
+from utils.datetime_utils import convert_utc_to_paris, convert_utc_to_paris_iso, latest_dated, paris_now
 from bson import ObjectId
 from fastapi import HTTPException
 from pydantic import ValidationError
 from models.card import Card, CardCreation, CardSource, CardUpdate
 from models.attachment import Attachment
+from models.audit_log import AuditLog
 from models.page import Page
 from models.organization import Organization, OrganizationDisplay
 from models.collection import Collection, CollectionUpdate
@@ -63,33 +65,67 @@ class OrganizationService:
     @staticmethod
     async def get_organization_workspaces(
         organization_id: str,
+        user_id: Optional[str] = None,
     ) -> List[WorkspaceDisplay]:
-        """Get all workspaces for an organization with card counts"""
+        """Get all workspaces for an organization with card and storyline counts, their latest
+        card activity and, when a user is given, when that user last opened each of them"""
         # Verify organization exists
         await OrganizationService.get_organization_by_id(organization_id)
 
         # Get workspaces for this organization
         workspaces = await Workspace.find(Workspace.organization_id == organization_id).to_list()
 
+        user = await User.find_one(User.user_id == user_id) if user_id else None
+        visits = user.workspace_visits if user else {}
+
         workspace_displays = []
         for workspace in workspaces:
-            # Count cards in this workspace
-            card_count = await Card.find(Card.workspace_id == str(workspace.id)).count()
-
-            # Get storylines for this workspace
-            storyline_count = await Storyline.find(Storyline.workspace_id == str(workspace.id)).count()
+            workspace_id = str(workspace.id)
+            card_count = await Card.find(Card.workspace_id == workspace_id).count()
+            storyline_count = await Storyline.find(Storyline.workspace_id == workspace_id).count()
+            open_storyline_count = await Storyline.find(
+                Storyline.workspace_id == workspace_id, Storyline.closed != True  # noqa: E712
+            ).count()
+            last_activity = await OrganizationService.get_workspace_last_activity(workspace_id)
 
             workspace_displays.append(
                 WorkspaceDisplay(
-                    _id=str(workspace.id),
+                    _id=workspace_id,
                     name=workspace.name,
                     organization_id=workspace.organization_id,
                     nb_cards=card_count,
                     nb_storylines=storyline_count,
+                    nb_open_storylines=open_storyline_count,
+                    last_modified_at=convert_utc_to_paris_iso(last_activity[0]) if last_activity else None,
+                    last_modified_by=last_activity[1] if last_activity else None,
+                    last_visited_at=convert_utc_to_paris_iso(visits.get(workspace_id)),
                 )
             )
 
         return workspace_displays
+
+    @staticmethod
+    async def get_workspace_last_activity(workspace_id: str) -> Optional[tuple[datetime, Optional[str]]]:
+        """Latest card activity in a workspace, as (when, by whom): the newest card creation
+        (dated by its ObjectId) or audited card change, whichever is more recent.
+        Storyline and collection edits, and deletions, are not tracked."""
+        latest_card = (
+            await Card.find(Card.workspace_id == workspace_id).sort([("_id", -1)]).limit(1).to_list()
+        )
+        latest_log = (
+            await AuditLog.find({"workspace_id": workspace_id}).sort([("timestamp", -1)]).limit(1).to_list()
+        )
+        return latest_dated(
+            [(card.id.generation_time, card.user_id) for card in latest_card]
+            + [(log.timestamp, log.user_id) for log in latest_log]
+        )
+
+    @staticmethod
+    async def record_workspace_visit(user_id: str, workspace_id: str) -> None:
+        """Remember when the user last opened a workspace (atomic, so it can't clobber other user fields)"""
+        await User.find_one(User.user_id == user_id).update(
+            {"$set": {f"workspace_visits.{workspace_id}": datetime.now(pytz.UTC)}}
+        )
 
     @staticmethod
     async def get_workspace_by_id(organization_id: str, workspace_id: str) -> Workspace:

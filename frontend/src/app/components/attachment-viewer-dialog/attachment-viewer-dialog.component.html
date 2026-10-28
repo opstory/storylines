@@ -105,37 +105,16 @@
   </ng-template>
 
   <ng-template #primaryButton>
-    <!-- Hand-built split button: the DS's rte-split-button doesn't report which menu item was clicked -->
-    <div class="download-split-button">
-      <button
-        rteButton
-        rteButtonVariant="primary"
-        rteButtonIcon="download"
-        class="download-main"
-        (click)="downloadAttachment()"
-      >
-        {{ 'attachments.download' | translate }}
-      </button>
-      <div
-        rteDropdown
-        rteDropdownPosition="top"
-        rteDropdownAlignment="end"
-        [rteDropdownAutoOpen]="false"
-        [rteDropdownIsOpen]="isActionsMenuOpen"
-        (menuEvent)="onActionsMenuEvent($event)"
-        (closedDropdown)="isActionsMenuOpen = false"
-      >
-        <rte-icon-button
-          rteDropdownTrigger
-          class="download-menu-trigger"
-          name="arrow-chevron-down"
-          variant="primary"
-          [ariaLabel]="'attachments.viewer.moreActions' | translate"
-          (dropdownTriggered)="isActionsMenuOpen = !isActionsMenuOpen"
-        ></rte-icon-button>
-        <rte-dropdown-menu [items]="actionsMenuItems" />
-      </div>
-    </div>
+    <app-split-button
+      #actionsSplitButton
+      icon="download"
+      menuPosition="top-end"
+      [label]="'attachments.download' | translate"
+      [items]="actionsMenuItems"
+      [menuAriaLabel]="'attachments.viewer.moreActions' | translate"
+      (mainClick)="downloadAttachment()"
+      (itemSelected)="onActionsMenuItem($event)"
+    />
   </ng-template>
 
   <ng-template #secondaryButton>

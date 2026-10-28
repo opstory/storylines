@@ -12,14 +12,11 @@ import {
 import { CommonModule } from '@angular/common';
 import {
   ButtonComponent,
-  DropdownDirective,
   DropdownItemConfig,
-  DropdownMenuComponent,
-  DropdownTriggerDirective,
-  IconButtonComponent,
   IconComponent,
   ModalDirective,
 } from '@design-system-rte/angular';
+import { SplitButtonComponent } from '../split-button/split-button.component';
 import { AttachmentService, Attachment } from '../../services/attachment.service';
 import { ModalStackService } from '../../services/modal-stack.service';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -43,11 +40,8 @@ const MODAL_CLOSE_ANIMATION_MS = 200;
     TranslateModule,
     ModalDirective,
     ButtonComponent,
-    IconButtonComponent,
     IconComponent,
-    DropdownDirective,
-    DropdownTriggerDirective,
-    DropdownMenuComponent,
+    SplitButtonComponent,
   ],
 })
 export class AttachmentViewerDialogComponent implements OnInit, AfterViewInit, OnDestroy {
@@ -57,6 +51,7 @@ export class AttachmentViewerDialogComponent implements OnInit, AfterViewInit, O
 
   @ViewChild('modalHost') modalHost!: ModalDirective;
   @ViewChild('confirmDeleteModal') confirmDeleteModal!: ModalDirective;
+  @ViewChild('actionsSplitButton') actionsSplitButton?: SplitButtonComponent;
 
   imageUrl: string | null = null;
   pdfUrl: string | null = null;
@@ -65,7 +60,6 @@ export class AttachmentViewerDialogComponent implements OnInit, AfterViewInit, O
   isLoading = false;
   isPdfLoading = false;
   isTextLoading = false;
-  isActionsMenuOpen = false;
   isConfirmDeleteOpen = false;
   private subscriptions: Subscription[] = [];
   private sanitizedUrl: SafeResourceUrl | null = null;
@@ -256,7 +250,7 @@ export class AttachmentViewerDialogComponent implements OnInit, AfterViewInit, O
 
     event.preventDefault();
     event.stopPropagation();
-    if (this.isActionsMenuOpen) this.isActionsMenuOpen = false;
+    if (this.actionsSplitButton?.isMenuOpen()) this.actionsSplitButton.closeMenu();
     else if (this.isConfirmDeleteOpen) this.confirmDeleteModal.close();
     else this.modalHost.close();
   };
@@ -267,13 +261,11 @@ export class AttachmentViewerDialogComponent implements OnInit, AfterViewInit, O
     setTimeout(() => this.closed.emit(), MODAL_CLOSE_ANIMATION_MS);
   }
 
-  onActionsMenuEvent(event: any): void {
-    const itemId = event?.id || event?.item?.id;
+  onActionsMenuItem(itemId: string): void {
     if (itemId === 'delete') this.onDeleteClick();
   }
 
   onDeleteClick() {
-    this.isActionsMenuOpen = false;
     this.confirmDeleteModal.showModal();
     this.isConfirmDeleteOpen = true;
   }

@@ -105,23 +105,6 @@
   }
 }
 
-// Joined primary button + chevron menu trigger, styled after the DS split button
-.download-split-button {
-  display: inline-flex;
-  align-items: stretch;
-  gap: 1px;
-
-  .download-main {
-    border-top-right-radius: 0;
-    border-bottom-right-radius: 0;
-  }
-
-  ::ng-deep .download-menu-trigger button {
-    border-top-left-radius: 0;
-    border-bottom-left-radius: 0;
-  }
-}
-
 .confirm-delete-content {
   color: var(--content-primary);
 

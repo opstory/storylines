@@ -1,7 +1,7 @@
 from pydantic import BaseModel, Field
 from beanie import Document
 from pymongo import IndexModel
-from typing import List, Literal, Optional
+from typing import Dict, List, Literal, Optional
 from datetime import datetime
 from pytz import timezone
 
@@ -37,6 +37,7 @@ class User(Document):
     snooze_duration: int = Field(default=5)  # Snooze duration in minutes
     preferred_workspace: Optional[str] = None  # User's preferred workspace ID
     highlight_linked_cards: bool = Field(default=False)  # Highlight a card's linked cards on hover
+    workspace_visits: Dict[str, datetime] = Field(default_factory=dict)  # Workspace ID -> last opened
     created_at: datetime = Field(default_factory=paris_now)
     updated_at: datetime = Field(default_factory=paris_now)
     last_connection: Optional[datetime] = None

@@ -38,7 +38,7 @@ async def api_get_organization_workspaces(
     """
     # Validate that the user has access to this organization
     await verify_user_organization_access(user_info, organization_id)
-    workspaces = await OrganizationService.get_organization_workspaces(organization_id)
+    workspaces = await OrganizationService.get_organization_workspaces(organization_id, user_info.id)
 
     if user_info.auth_method == "api_key" and user_info.api_key_level == "workspace":
         workspaces = [workspace for workspace in workspaces if workspace.id == user_info.api_key_workspace_id]
@@ -75,6 +75,8 @@ async def api_get_workspace_by_id(
     if user and not user.preferred_workspace:
         user.preferred_workspace = workspace_id
         await user.save()
+    if user:
+        await OrganizationService.record_workspace_visit(user_info.id, workspace_id)
 
     # Get all cards for this workspace
     db_cards = await CardService.get_cards_by_workspace(workspace_id, organization_id)
