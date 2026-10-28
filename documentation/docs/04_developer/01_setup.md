@@ -23,7 +23,7 @@ Before installing, ensure you have:
 ### Peripheral services
 
 - MongoDB: mongodb://admin:password@localhost:27017
-- MinIO: http://localhost:9000 (default minioadmin/minioadmin)
+- SeaweedFS (S3): http://localhost:8333 (default minioadmin/minioadmin), admin UI http://localhost:23646
 
 Keycloak is optional and only needed when auth is enabled:
 

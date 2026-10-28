@@ -112,7 +112,7 @@ KEYCLOAK__REALM: master
 KEYCLOAK__CLIENT_ID: storylines
 MONGODB__URL: mongodb://admin:password@172.17.0.1:27017
 MONGODB__DATABASE: storylines
-MINIO__ENDPOINT: localhost:9000
+MINIO__ENDPOINT: localhost:8333
 MINIO__ACCESS_KEY: minioadmin
 MINIO__SECRET_KEY: minioadmin
 MINIO__SECURE: false
@@ -125,7 +125,7 @@ docker run -p 8080:8080 -e APP_AUTH_ENABLED=true \
                    -e KEYCLOAK__CLIENT_ID=storylines \
                    -e MONGODB__URL=mongodb://admin:password@localhost:27017 \
                    -e MONGODB__DATABASE=storylines \
-                   -e MINIO__ENDPOINT=localhost:9000 \
+                   -e MINIO__ENDPOINT=localhost:8333 \
                    -e MINIO__ACCESS_KEY=minioadmin \
                    -e MINIO__SECRET_KEY=minioadmin \
                    -e MINIO__SECURE=false \
@@ -145,7 +145,7 @@ Set `APP_AUTH_ENABLED=false` and `FRONTEND_AUTH_ENABLED=false` to run without au
 
 ### Keycloak
 
-### Minio
+### SeaweedFS (S3)
 
 ---
 

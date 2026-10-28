@@ -1,0 +1,7 @@
+US1, SDQ:
+    Companion:
+        ☐ Cards have a color on top comming from SDQ
+        ☐ Cards have "last action" displayed:
+            - Created
+            - updated
+                - remider updated / removed / clear
