@@ -25,6 +25,8 @@ export interface Edition {
   id: string;
   /** Appended to the app name, e.g. "Storylines RTE". Empty for the core edition. */
   label: string;
+  /** Optional logo URL (e.g. an asset of the edition), shown in the side nav above the profile item. */
+  logo?: string;
   /** Extra routes, added next to the core routes (behind the same auth guard). */
   routes: Routes;
   workspaceActions: WorkspaceAction[];

@@ -16,6 +16,7 @@ import {
 } from '@design-system-rte/angular';
 import { SideNavHeaderConfig } from '@design-system-rte/core/components/side-nav/side-nav.interface';
 import { NgxJdenticonModule } from 'ngx-jdenticon';
+import { toSvg } from 'jdenticon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable, Subscription, filter } from 'rxjs';
 import { HeaderComponent } from './header/header.component';
@@ -71,6 +72,10 @@ const REOPEN_GUARD_MS = 300;
 export class AppComponent implements OnInit, OnDestroy {
   appVersion = environment.appVersion || '1.0.0';
   appName = ['Storylines', EDITION.label].filter(Boolean).join(' ');
+  // Read by home.component.scss to draw the edition's logo above the profile item
+  editionLogo = EDITION.logo ? `url("${EDITION.logo}")` : null;
+  // The user's identicon, drawn by home.component.scss in place of the profile item's icon
+  profileAvatar: string | null = null;
   showNotificationPanel$: Observable<boolean>;
   showChangingPanel$: Observable<boolean>;
   showGlobalSearchPanel$: Observable<boolean>;
@@ -122,6 +127,9 @@ export class AppComponent implements OnInit, OnDestroy {
   ngOnInit() {
     this.authService.getUserInfo().then(info => {
       this.userInfo = info;
+      this.profileAvatar = info?.username
+        ? `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(toSvg(info.username, 24))}")`
+        : null;
       this.notificationService.setSnoozeDuration(info?.snooze_duration || 5);
       this.buildNavItems();
     });

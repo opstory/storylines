@@ -1,5 +1,9 @@
 <rte-side-nav
   class="app-side-nav"
+  [class.has-edition-logo]="editionLogo"
+  [style.--edition-logo]="editionLogo"
+  [class.has-profile-avatar]="profileAvatar"
+  [style.--profile-avatar]="profileAvatar"
   appearance="brand"
   contrast="high"
   [collapsible]="true"

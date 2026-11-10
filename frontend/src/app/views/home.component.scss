@@ -31,6 +31,30 @@
       border-top-color: var(--border-brand-navigation-divider);
     }
   }
+
+  // Edition logo (Edition.logo) above the profile item. The side nav only renders its own
+  // items, so the logo is drawn as a pseudo-element of the footer items list
+  &.has-edition-logo ::ng-deep .side-nav-footer-items::before {
+    content: '';
+    display: block;
+    width: 32px;
+    height: 32px;
+    margin: 0 0 8px 8px;
+    background: var(--edition-logo) center / contain no-repeat;
+  }
+
+  // The user's identicon in place of the profile item's icon (the side nav only takes icon names)
+  &.has-profile-avatar ::ng-deep #app-nav-profile rte-icon.icon {
+    border-radius: 50%;
+    // Identicons are drawn for light backgrounds: put it on a disc of the rail's icon color
+    width: 22px;
+    height: 22px;
+    background: var(--profile-avatar) center / 75% no-repeat var(--content-brand-navigation-default);
+
+    > * {
+      visibility: hidden;
+    }
+  }
 }
 
 .app-container {

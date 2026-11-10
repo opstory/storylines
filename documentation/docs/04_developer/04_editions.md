@@ -23,6 +23,7 @@ Core code imports the active edition from the `@edition` path alias (`tsconfig.j
 - `workspaceActions`: icon buttons on each row of the workspaces list. An action without `path` is shown locked
   and opens `unavailableUrl` (the documentation) in a new tab;
 - `label`: appended to the app name ("Storylines RTE");
+- `logo`: optional image URL shown in the side nav, above the profile item;
 - `extraTranslations`: extra `/i18n/<lang>/<name>.json` files merged on top of the core translations.
 
 Keep these extension points backward compatible: editions depend on them.
