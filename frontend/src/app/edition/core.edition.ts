@@ -6,13 +6,6 @@ export const EDITION: Edition = {
   id: 'core',
   label: '',
   routes: [],
-  workspaceActions: [
-    {
-      id: 'shift-schedule',
-      icon: 'chart-bar',
-      labelKey: 'workspaces.shiftSchedule',
-      unavailableUrl: DOCS_URL,
-    },
-  ],
+  workspaceActions: [],
   extraTranslations: [],
 };

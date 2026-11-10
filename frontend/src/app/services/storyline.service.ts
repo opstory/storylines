@@ -26,7 +26,7 @@ export class StorylineService implements OnDestroy {
   private summaryPendingIdsSubject = new BehaviorSubject<Set<string>>(new Set());
   public summaryPendingIds$ = this.summaryPendingIdsSubject.asObservable();
   private summaryPendingTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
-  private readonly summaryPendingTimeoutMs = 5000;
+  private readonly summaryPendingTimeoutMs = 90000;
 
   // Card ids last received from the server for each storyline. Local changes update
   // storyline.cards before the server confirms them, so those can't tell whether
