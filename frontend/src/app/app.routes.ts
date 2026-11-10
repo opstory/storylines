@@ -8,6 +8,7 @@ import { WorkspaceComponent } from './views/app/workspace/workspace.component';
 import { SettingsComponent } from './views/app/settings/settings.component';
 import { LoginErrorComponent } from './views/login-error.component';
 import { NotFoundComponent } from './views/not-found.component';
+import { EDITION } from '@edition';
 
 export const routes: Routes = [
   {
@@ -29,6 +30,7 @@ export const routes: Routes = [
         component: WorkspaceComponent,
       },
       { path: 'settings', component: SettingsComponent },
+      ...EDITION.routes,
     ],
   },
   {

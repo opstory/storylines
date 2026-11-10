@@ -1,86 +1,368 @@
-<div class="workspaceContainer">
-  <h1 *ngIf="loading"></h1>
-  <h1 *ngIf="!loading && userOrganizationName">{{ userOrganizationName }}</h1>
+<div class="workspaces-page">
+  <h1 class="page-title">{{ 'workspaces.title' | translate }}</h1>
 
-  <app-error-message [errorMessage]="errorMessage" (refreshClick)="loadOrganization()" />
-
-  <!-- No Organization Assigned Message -->
-  <div class="no-organization-message" *ngIf="noOrganizationAssigned && !loading">
-    <mat-card>
-      <mat-card-content>
-        <p>{{ 'workspaces.noOrganizationTitle' | translate }}</p>
-        <p>{{ 'workspaces.noOrganizationMessage' | translate }}</p>
-        <button mat-raised-button color="primary" (click)="refreshOrganization()">
-          <mat-icon>refresh</mat-icon>
-          {{ 'common.refresh' | translate }}
-        </button>
-      </mat-card-content>
-    </mat-card>
-  </div>
-
-  <!-- Preferred workspace not found warning -->
-  <div class="no-organization-message" *ngIf="preferredWorkspaceNotFound && !loading">
-    <mat-card>
-      <mat-card-content>
-        <div style="display: flex; align-items: start; gap: 12px">
-          <mat-icon style="color: var(--mat-sys-warning); flex-shrink: 0">warning</mat-icon>
-          <div>
-            <p style="margin: 0 0 8px 0; font-weight: 500">
-              {{ 'workspaces.defaultUnavailableTitle' | translate }}
-            </p>
-            <p style="margin: 0 0 12px 0; color: var(--mat-sys-on-surface-variant)">
-              {{ 'workspaces.defaultUnavailableMessage' | translate }}
-            </p>
-            <button mat-raised-button color="primary" [routerLink]="['/settings']">
-              <mat-icon>edit</mat-icon>
-              {{ 'workspaces.editSettings' | translate }}
-            </button>
-          </div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-  </div>
+  <app-error-message
+    *ngIf="errorMessage"
+    [errorMessage]="errorMessage"
+    (refreshClick)="loadWorkspaces()"
+  />
 
   <!-- Loading -->
   <div class="loading" *ngIf="loading">
     <mat-spinner diameter="50"></mat-spinner>
   </div>
 
-  <table
-    mat-table
-    [dataSource]="workspaces"
-    class="mat-elevation-z8"
-    *ngIf="workspaces && workspaces.length > 0"
-  >
-    <!-- Header Row -->
-    <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-    <!-- Data Row -->
-    <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+  <!-- No organization assigned -->
+  <div class="notice" *ngIf="noOrganizationAssigned && !loading">
+    <rte-icon name="info" [size]="24" class="notice-icon" />
+    <div class="notice-body">
+      <p class="notice-title">{{ 'workspaces.noOrganizationTitle' | translate }}</p>
+      <p>{{ 'workspaces.noOrganizationMessage' | translate }}</p>
+      <button
+        rteButton
+        rteButtonVariant="secondary"
+        rteButtonIcon="reload"
+        (click)="loadWorkspaces()"
+      >
+        {{ 'common.refresh' | translate }}
+      </button>
+    </div>
+  </div>
 
-    <!-- Name Column -->
-    <ng-container matColumnDef="name">
-      <th mat-header-cell *matHeaderCellDef>{{ 'workspaces.zones' | translate }}</th>
-      <td mat-cell *matCellDef="let workspace">
-        <a
-          [routerLink]="['/workspaces', workspace._id]"
-          [ngClass]="
-            'workspace-link' +
-            (workspace._id === userPreferredWorkspaceId ? ' default-workspace' : '')
-          "
-          [title]="workspace.name"
-        >
-          <mat-icon class="workspace-icon">workspaces</mat-icon>
-          {{ workspace.name }}
-          <app-counter *ngIf="workspace.nb_cards" [count]="workspace.nb_cards" />
-          <mat-icon
-            *ngIf="workspace._id === userPreferredWorkspaceId"
-            class="default-workspace-icon"
-            [matTooltip]="'workspaces.defaultWorkspace' | translate"
-          >
-            star
-          </mat-icon>
-        </a>
-      </td>
-    </ng-container>
-  </table>
+  <!-- Default workspace no longer reachable -->
+  <div class="notice warning" *ngIf="preferredWorkspaceNotFound && !loading">
+    <rte-icon name="warning" [size]="24" class="notice-icon" />
+    <div class="notice-body">
+      <p class="notice-title">{{ 'workspaces.defaultUnavailableTitle' | translate }}</p>
+      <p>{{ 'workspaces.defaultUnavailableMessage' | translate }}</p>
+    </div>
+  </div>
+
+  <ng-container *ngIf="!loading && groups.length > 0">
+    <!-- Sort and filters -->
+    <div class="filters">
+      <div
+        rteDropdown
+        class="sort-menu"
+        rteDropdownPosition="bottom"
+        rteDropdownAlignment="start"
+        (menuEvent)="onSortMenuEvent($event)"
+      >
+        <rte-icon-button
+          rteDropdownTrigger
+          name="swap-vert"
+          variant="secondary"
+          appearance="outlined"
+          [ariaLabel]="'workspaces.sortLabel' | translate"
+          [matTooltip]="'workspaces.sortLabel' | translate"
+        ></rte-icon-button>
+        <rte-dropdown-menu [items]="sortMenuItems">
+          <ng-template rteDropdownMenuHeader>
+            <div class="sort-menu-header">{{ 'workspaces.sortLabel' | translate }} :</div>
+          </ng-template>
+        </rte-dropdown-menu>
+      </div>
+
+      <rte-select
+        class="organization-filter"
+        [label]="'workspaces.organization' | translate"
+        [options]="organizationOptions"
+        [value]="organizationFilter"
+        [showResetButton]="false"
+        width="180px"
+        (valueChange)="onOrganizationFilterChange($event)"
+      />
+
+      <!-- The DS datepicker has no clear action of its own -->
+      <div class="date-filter">
+        <rte-datepicker
+          [labelText]="'workspaces.lastModifiedSince' | translate"
+          [ngModel]="modifiedSince"
+          (ngModelChange)="onModifiedSinceChange($event)"
+        />
+        <rte-icon-button
+          *ngIf="modifiedSince"
+          name="close"
+          variant="neutral"
+          [ariaLabel]="'workspaces.clearModifiedSince' | translate"
+          [matTooltip]="'workspaces.clearModifiedSince' | translate"
+          (click)="onModifiedSinceChange(null)"
+        ></rte-icon-button>
+      </div>
+
+      <rte-searchbar
+        class="search"
+        [label]="'workspaces.searchLabel' | translate"
+        [value]="searchTerm"
+        (valueChange)="onSearchChange($event)"
+        (clear)="onSearchChange('')"
+      />
+    </div>
+
+    <!-- Organizations, each with its workspaces -->
+    <div class="table-container">
+      <table class="workspaces-table">
+        <thead>
+          <tr>
+            <th class="name-column">{{ 'workspaces.name' | translate }}</th>
+            <th class="count-column">{{ 'workspaces.workspaceCount' | translate }}</th>
+            <th class="modified-column">{{ 'workspaces.lastModifiedColumn' | translate }}</th>
+            <th class="actions-column">{{ 'workspaces.actions' | translate }}</th>
+          </tr>
+        </thead>
+        @for (view of visibleGroups; track view.organization._id) {
+          <tbody class="organization-group" [class.expanded]="isExpanded(view.organization._id)">
+            <!-- Clicks anywhere on the row toggle it, its chevron's included (they bubble up) -->
+            <tr class="organization-row" (click)="toggleOrganization(view.organization._id)">
+              <td class="name-column">
+                <div class="organization-name">
+                  <rte-icon-button
+                    size="s"
+                    variant="neutral"
+                    [name]="
+                      isExpanded(view.organization._id) ? 'arrow-chevron-up' : 'arrow-chevron-down'
+                    "
+                    [ariaLabel]="
+                      (isExpanded(view.organization._id)
+                        ? 'workspaces.collapseOrganization'
+                        : 'workspaces.expandOrganization'
+                      ) | translate: { organization: view.organization.name }
+                    "
+                    [ariaExpanded]="isExpanded(view.organization._id)"
+                  ></rte-icon-button>
+                  <span>{{ view.organization.name }}</span>
+                </div>
+              </td>
+              <td class="count-column">{{ view.workspaces.length }}</td>
+              <td class="modified-column">
+                <ng-container
+                  *ngTemplateOutlet="lastModified; context: { $implicit: view.lastModified }"
+                />
+              </td>
+              <td class="actions-column">
+                <div class="row-actions" *ngIf="isAdmin" (click)="$event.stopPropagation()">
+                  <button
+                    rteButton
+                    rteButtonVariant="text"
+                    rteButtonSize="s"
+                    (click)="openCreateWorkspace(view.organization)"
+                  >
+                    {{ 'workspaces.createWorkspace' | translate }}
+                  </button>
+                  <rte-icon-button
+                    name="edit"
+                    size="s"
+                    variant="neutral"
+                    [ariaLabel]="'workspaces.editOrganization' | translate"
+                    [matTooltip]="'workspaces.editOrganization' | translate"
+                    (click)="openEditOrganization(view.organization)"
+                  ></rte-icon-button>
+                </div>
+              </td>
+            </tr>
+
+            @if (isExpanded(view.organization._id)) {
+              @for (workspace of view.workspaces; track workspace._id) {
+                <tr class="workspace-row">
+                  <td class="name-column">
+                    <div class="workspace-name">
+                      <a
+                        class="workspace-link"
+                        [routerLink]="['/workspaces', workspace._id]"
+                        [title]="workspace.name"
+                      >
+                        {{ workspace.name }}
+                      </a>
+                      <rte-icon
+                        *ngIf="workspace._id === preferredWorkspaceId"
+                        class="default-icon"
+                        name="star"
+                        [size]="16"
+                        [matTooltip]="'workspaces.defaultWorkspace' | translate"
+                      />
+                    </div>
+                  </td>
+                  <td class="count-column">
+                    <div class="workspace-tags">
+                      <rte-tag
+                        tagType="decorative"
+                        color="jaune-indications"
+                        iconName="subtitles"
+                        [compactSpacing]="true"
+                        [label]="countLabel('workspaces.cardCount', workspace.nb_cards)"
+                      />
+                      <rte-tag
+                        *ngIf="workspace.nb_open_storylines"
+                        tagType="decorative"
+                        color="vert-foret-bold"
+                        iconName="timeline"
+                        [compactSpacing]="true"
+                        [label]="
+                          countLabel('workspaces.openStorylineCount', workspace.nb_open_storylines)
+                        "
+                      />
+                    </div>
+                  </td>
+                  <td class="modified-column">
+                    <ng-container
+                      *ngTemplateOutlet="
+                        lastModified;
+                        context: {
+                          $implicit: {
+                            at: workspace.last_modified_at,
+                            by: workspace.last_modified_by
+                          }
+                        }
+                      "
+                    />
+                  </td>
+                  <td class="actions-column">
+                    <div class="workspace-actions">
+                      <!-- Actions provided by the edition (see src/app/edition) -->
+                      @for (action of workspaceActions; track action.id) {
+                        <span class="workspace-action" [class.locked]="!action.path">
+                          <rte-icon-button
+                            [name]="action.icon"
+                            variant="neutral"
+                            size="s"
+                            [ariaLabel]="action.labelKey | translate"
+                            [matTooltip]="
+                              action.path
+                                ? (action.labelKey | translate)
+                                : (action.labelKey | translate) +
+                                  ' · ' +
+                                  ('workspaces.availableInRte' | translate)
+                            "
+                            (click)="onWorkspaceAction(workspace, action)"
+                          ></rte-icon-button>
+                          <rte-icon *ngIf="!action.path" class="lock" name="lock" [size]="12" />
+                        </span>
+                      }
+                      <app-split-button
+                        variant="secondary"
+                        size="s"
+                        menuPosition="bottom-end"
+                        [label]="'workspaces.open' | translate"
+                        [items]="
+                          workspace._id === preferredWorkspaceId
+                            ? unsetDefaultMenuItems
+                            : setDefaultMenuItems
+                        "
+                        [menuAriaLabel]="'workspaces.moreActions' | translate"
+                        (mainClick)="openWorkspace(workspace)"
+                        (itemSelected)="onWorkspaceMenuItem(workspace, $event)"
+                      />
+                    </div>
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        }
+      </table>
+
+      <p class="no-match" *ngIf="visibleGroups.length === 0">
+        {{ 'workspaces.noMatch' | translate }}
+      </p>
+    </div>
+  </ng-container>
+</div>
+
+<ng-template #lastModified let-modified>
+  @if (modified?.at) {
+    <span [title]="modified.at | date: 'dd/MM/yyyy HH:mm'">
+      {{
+        (modified.by ? 'workspaces.lastModifiedBy' : 'workspaces.lastModifiedOn')
+          | translate
+            : {
+                date: modified.at | date: 'dd/MM/yyyy',
+                user: modified.by | userName
+              }
+      }}
+    </span>
+  } @else {
+    <span class="no-activity">—</span>
+  }
+</ng-template>
+
+<!-- Create a workspace in an organization (admins) -->
+<div
+  rteModal
+  #createWorkspaceModal="rteModal"
+  rteModalId="create-workspace-dialog"
+  rteModalSize="xs"
+  rteModalIcon="add"
+  [rteModalTitle]="'workspaces.createWorkspaceTitle' | translate"
+>
+  <ng-template #customContent>
+    <div class="modal-form">
+      <rte-text-input
+        [label]="'workspaces.workspaceNameLabel' | translate"
+        [value]="newWorkspaceName"
+        [required]="true"
+        (valueChange)="newWorkspaceName = $event"
+        (keydown.enter)="createWorkspace()"
+      ></rte-text-input>
+      <rte-select
+        [label]="'workspaces.organization' | translate"
+        [options]="dialogOrganizationOptions"
+        [value]="dialogOrganization?._id"
+        [required]="true"
+        [disabled]="true"
+        width="100%"
+      />
+    </div>
+  </ng-template>
+  <ng-template #primaryButton>
+    <button
+      rteButton
+      rteButtonVariant="primary"
+      [disabled]="!newWorkspaceName.trim() || saving"
+      (click)="createWorkspace()"
+    >
+      {{ 'workspaces.create' | translate }}
+    </button>
+  </ng-template>
+  <ng-template #secondaryButton>
+    <button rteButton rteButtonVariant="text" (click)="createWorkspaceModal.close()">
+      {{ 'common.cancel' | translate }}
+    </button>
+  </ng-template>
+</div>
+
+<!-- Rename an organization (admins) -->
+<div
+  rteModal
+  #editOrganizationModal="rteModal"
+  rteModalId="edit-organization-dialog"
+  rteModalSize="xs"
+  rteModalIcon="edit"
+  [rteModalTitle]="'workspaces.editOrganizationTitle' | translate"
+>
+  <ng-template #customContent>
+    <div class="modal-form">
+      <rte-text-input
+        [label]="'workspaces.organizationNameLabel' | translate"
+        [value]="organizationName"
+        [required]="true"
+        (valueChange)="organizationName = $event"
+        (keydown.enter)="saveOrganization()"
+      ></rte-text-input>
+    </div>
+  </ng-template>
+  <ng-template #primaryButton>
+    <button
+      rteButton
+      rteButtonVariant="primary"
+      [disabled]="!organizationName.trim() || saving"
+      (click)="saveOrganization()"
+    >
+      {{ 'workspaces.save' | translate }}
+    </button>
+  </ng-template>
+  <ng-template #secondaryButton>
+    <button rteButton rteButtonVariant="text" (click)="editOrganizationModal.close()">
+      {{ 'common.cancel' | translate }}
+    </button>
+  </ng-template>
 </div>

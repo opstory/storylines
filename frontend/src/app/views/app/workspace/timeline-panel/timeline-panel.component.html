@@ -7,21 +7,19 @@
 >
   <div class="timeline-container">
     <div
-      class="new-storyline-dropzone"
+      class="drop-zone-overlay"
       [class.visible]="isCardDragging"
-      [class.active]="newDropZoneActive"
+      [class.drag-over]="newDropZoneActive"
       [attr.aria-hidden]="!isCardDragging"
       (dragover)="onNewDropZoneDragOver($event)"
       (dragleave)="onNewDropZoneDragLeave($event)"
       (drop)="onDropNewStoryline($event)"
     >
-      <div class="drop-content">
-        <span>
-          <mat-icon>add</mat-icon>
-          <mat-icon>timeline</mat-icon>
-        </span>
-        <div>{{ 'timelinePanel.newStoryline' | translate }}</div>
-      </div>
+      <span class="drop-zone-icons">
+        <rte-icon name="add" [size]="20"></rte-icon>
+        <rte-icon name="timeline" [size]="20"></rte-icon>
+      </span>
+      <span>{{ 'timelinePanel.newStoryline' | translate }}</span>
     </div>
 
     <app-timeline

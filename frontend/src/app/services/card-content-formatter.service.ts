@@ -7,6 +7,7 @@ import { firstValueFrom } from 'rxjs';
 import { take } from 'rxjs/operators';
 import { LanguageService } from './language.service';
 import { TranslateService } from '@ngx-translate/core';
+import { copyTextToClipboard } from '../utils/clipboard';
 
 @Injectable({
   providedIn: 'root',
@@ -50,8 +51,15 @@ export class CardContentFormatterService {
     let storylinesHtml = '';
     if (storylineNames.length > 0) storylinesHtml = `{${storylineNames.join(', ')}} `;
 
+    // Description follows the title on its own line. Note that pasting such text
+    // back in creates one card per line: the parser makes no title/description
+    // distinction, so a copied description comes back merged into card titles.
+    const descriptionHtml = card.description?.trim()
+      ? `<br>${card.description.trim().replaceAll('\n', '<br>')}`
+      : '';
+
     // Format content
-    return `[${formatted}] ${tagsHtml}${collectionHtml}${storylinesHtml}<strong>${card.title}</strong> `;
+    return `[${formatted}] ${tagsHtml}${collectionHtml}${storylinesHtml}<strong>${card.title}</strong> ${descriptionHtml}`;
   }
 
   // Format multiple cards' content, combining them with line breaks
@@ -144,33 +152,35 @@ export class CardContentFormatterService {
     tempElement.innerHTML = htmlContent;
     document.body.appendChild(tempElement);
 
+    let success = false;
     try {
-      if (navigator.clipboard && (navigator.clipboard as any).write) {
+      if (navigator.clipboard && window.isSecureContext && (navigator.clipboard as any).write) {
         await (navigator.clipboard as any).write([
           new ClipboardItem({
             'text/html': new Blob([tempElement.innerHTML], { type: 'text/html' }),
             'text/plain': new Blob([tempElement.innerText], { type: 'text/plain' }),
           }),
         ]);
-      } else {
-        await navigator.clipboard.writeText(tempElement.innerText);
+        success = true;
       }
-    } catch (error) {
-      // Fallback for browsers that don't support the Clipboard API
-      try {
-        await navigator.clipboard.writeText(tempElement.innerText);
-      } catch {
-        this.snackBar.open(
-          this.translate.instant('common.copyError'),
-          this.translate.instant('common.close'),
-          {
-            duration: 3000,
-          }
-        );
-        throw error;
-      }
-    } finally {
-      document.body.removeChild(tempElement);
+    } catch {
+      success = false;
+    }
+
+    // Fallback for browsers/contexts without a secure-context Clipboard API (loses HTML formatting)
+    if (!success) success = await copyTextToClipboard(tempElement.innerText);
+
+    document.body.removeChild(tempElement);
+
+    if (!success) {
+      this.snackBar.open(
+        this.translate.instant('common.copyError'),
+        this.translate.instant('common.close'),
+        {
+          duration: 3000,
+        }
+      );
+      throw new Error('Failed to copy to clipboard');
     }
   }
 }

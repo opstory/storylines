@@ -1,7 +1,10 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { ApiService } from './api.service';
+import { WebsocketService } from './websocket.service';
 import { Collection } from '../models/organizations';
+import { DynamicCollectionFilters } from '../models/backlog-filter';
 
 @Injectable({
   providedIn: 'root',
@@ -10,7 +13,67 @@ export class CollectionService {
   private collectionsSubject = new BehaviorSubject<Collection[]>([]);
   public collections$ = this.collectionsSubject.asObservable();
 
-  constructor(private apiService: ApiService) {}
+  // Collections that cards can be manually assigned to (excludes dynamic collections,
+  // whose membership is computed from filters and can't be edited by hand).
+  public manualCollections$ = this.collections$.pipe(
+    map(collections => collections.filter(collection => !collection.is_dynamic))
+  );
+
+  // Workspace whose collections are currently loaded, so broadcasts for other
+  // workspaces in the same organization are ignored.
+  private workspaceId: string | null = null;
+
+  constructor(
+    private apiService: ApiService,
+    private websocketService: WebsocketService
+  ) {
+    this.initializeWebSocketHandler();
+  }
+
+  private initializeWebSocketHandler(): void {
+    // Handle collection added events (e.g. created from another tab/user)
+    this.websocketService
+      .onMessage('collectionAdded')
+      .subscribe((data: { workspace_id: string; collection: Collection }) => {
+        if (!this.workspaceId || data.workspace_id !== this.workspaceId) return;
+
+        const currentCollections = this.collectionsSubject.value;
+        if (currentCollections.some(collection => collection._id === data.collection._id)) return;
+
+        this.collectionsSubject.next([...currentCollections, data.collection]);
+      });
+
+    // Handle collection updated events
+    this.websocketService
+      .onMessage('collectionUpdated')
+      .subscribe((data: { workspace_id: string; collection: Collection }) => {
+        if (!this.workspaceId || data.workspace_id !== this.workspaceId) return;
+
+        const updatedCollections = this.collectionsSubject.value.map(collection =>
+          collection._id === data.collection._id ? data.collection : collection
+        );
+        this.collectionsSubject.next(updatedCollections);
+      });
+
+    // Handle collection deleted events
+    this.websocketService
+      .onMessage('collectionDeleted')
+      .subscribe((data: { workspace_id: string; collection_id: string }) => {
+        if (!this.workspaceId || data.workspace_id !== this.workspaceId) return;
+
+        this.collectionsSubject.next(
+          this.collectionsSubject.value.filter(collection => collection._id !== data.collection_id)
+        );
+      });
+  }
+
+  setWorkspaceId(workspaceId: string): void {
+    this.workspaceId = workspaceId;
+  }
+
+  getManualCollections(): Collection[] {
+    return this.collectionsSubject.value.filter(collection => !collection.is_dynamic);
+  }
 
   getCollections(): Collection[] {
     return this.collectionsSubject.value;
@@ -29,16 +92,30 @@ export class CollectionService {
     this.collectionsSubject.next(collections);
   }
 
-  async createCollection(workspaceId: string, collectionName: string): Promise<void> {
+  async createCollection(
+    workspaceId: string,
+    collectionName: string,
+    dynamic?: { filters: DynamicCollectionFilters }
+  ): Promise<void> {
     try {
-      const observable = await this.apiService.createCollection(workspaceId, collectionName);
+      const observable = await this.apiService.createCollection(
+        workspaceId,
+        collectionName,
+        dynamic
+      );
       observable.subscribe({
         next: newCollectionResp => {
-          // Add the new collection to the current list
+          // Add the new collection to the current list, unless the WebSocket
+          // broadcast for it already arrived and added it first (the backend
+          // sends that broadcast before the HTTP response comes back).
           const currentCollections = this.collectionsSubject.value;
+          if (currentCollections.some(collection => collection._id === newCollectionResp._id)) return;
+
           const newCollection: Collection = {
             _id: newCollectionResp._id,
-            name: collectionName,
+            name: newCollectionResp.name,
+            is_dynamic: newCollectionResp.is_dynamic,
+            filters: newCollectionResp.filters,
           };
           this.collectionsSubject.next([...currentCollections, newCollection]);
         },
@@ -56,7 +133,7 @@ export class CollectionService {
   async updateCollection(
     workspaceId: string,
     collectionId: string,
-    collectionUpdate: { name?: string }
+    collectionUpdate: { name?: string; filters?: DynamicCollectionFilters }
   ): Promise<void> {
     try {
       const observable = await this.apiService.updateCollection(
@@ -70,7 +147,7 @@ export class CollectionService {
           const currentCollections = this.collectionsSubject.value;
           const updatedCollections = currentCollections.map(collection =>
             collection._id === collectionId
-              ? { ...collection, name: updatedCollection.name }
+              ? { ...collection, name: updatedCollection.name, filters: updatedCollection.filters }
               : collection
           );
           this.collectionsSubject.next(updatedCollections);

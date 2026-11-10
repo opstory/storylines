@@ -6,13 +6,6 @@
   padding-left: 10px;
 }
 
-.workspace-header {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 30px;
-}
-
 // Angular-split container styling
 .content {
   flex: 1;
@@ -21,6 +14,15 @@
 
   // Transition duration for smooth panel visibility changes
   --as-transition-duration: 0.3s;
+}
+
+// Shown while the workspace's cards/storylines are (re)fetched
+.workspace-loading {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 // Panel content inside split areas
@@ -77,12 +79,14 @@
 @keyframes fadeIn {
   from {
     opacity: 0;
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
+    transform: translateY(0);
   }
 }
 
 .fadeIn {
-  animation: fadeIn 0.4s ease;
+  animation: fadeIn 0.35s ease-out;
 }

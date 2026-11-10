@@ -1,0 +1,21 @@
+::ng-deep .expired-badge {
+  .tag-label {
+    display: none;
+  }
+
+  .rte-tag {
+    width: 32px;
+    background-color: var(--content-tertiary) !important;
+    color: var(--content-primary-inverse) !important;
+  }
+
+  .rte-icon-container {
+    width: 22px !important;
+    height: 22px !important;
+
+    svg {
+      width: 22px !important;
+      height: 22px !important;
+    }
+  }
+}

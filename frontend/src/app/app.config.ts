@@ -5,6 +5,7 @@ import {
   provideZoneChangeDetection,
 } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideNativeDateAdapter } from '@angular/material/core';
 import { provideRouter } from '@angular/router';
 import { routes } from './app.routes';
 import { provideKeycloakAngular } from './keycloak.config';
@@ -26,11 +27,13 @@ export const appConfig: ApplicationConfig = {
     ...authProviders,
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes),
+    provideNativeDateAdapter(),
     provideHttpClient(...httpClientFeatures),
     ...provideTranslateService(),
     ...provideTranslateHttpLoader({
       prefix: '/i18n/',
       suffix: '/translations.json',
+      enforceLoading: true,
     }),
     provideAppInitializer(() => inject(LanguageService).initialize()),
     CardsService,

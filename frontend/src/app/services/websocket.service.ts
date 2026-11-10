@@ -9,11 +9,18 @@ type MessageType =
   | 'cardDeleted'
   | 'cardUpdated'
   | 'cardsUpdated'
+  | 'openCard'
   | 'reminderAdded'
   | 'reminderUpdated'
   | 'reminderDeleted'
   | 'passingCreated'
-  | 'userOrganizationUpdated';
+  | 'userOrganizationUpdated'
+  | 'storylineUpdated'
+  | 'storylineDeleted'
+  | 'commentAdded'
+  | 'collectionAdded'
+  | 'collectionUpdated'
+  | 'collectionDeleted';
 
 interface WebSocketMessage {
   type: MessageType;

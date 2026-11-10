@@ -15,7 +15,7 @@ URL = mongodb://admin:password@localhost:27017
 DATABASE = storylines
 
 [minio]
-ENDPOINT = localhost:9000
+ENDPOINT = localhost:8333
 ACCESS_KEY = minioadmin
 SECRET_KEY = minioadmin
 SECURE = false
@@ -25,3 +25,4 @@ AUTH_ENABLED = true
 DEFAULT_ADMIN_USERNAME = admin
 DEFAULT_USER_ID = user@storylines.com
 ORGANIZATIONS = config/organizations_default.yaml
+MAX_STORYLINES = 5

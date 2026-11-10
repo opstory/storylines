@@ -1,20 +1,103 @@
-input {
-  width: 100%;
+:host {
+  display: block;
 }
 
-.container {
+// rte-textarea's built-in "n/max" counter sits next to the label with no
+// space-between, so it ends up hugging it instead of sitting at the right edge
+:host ::ng-deep rte-textarea .header-container {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.required-hint {
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--content-tertiary);
+  margin: 12px 0;
+}
+
+.tab-content {
+  width: 100%;
   display: flex;
   flex-direction: column;
+  gap: 16px;
+}
 
-  .mat-mdc-form-field {
-    width: 100%;
-  }
+.section-label {
+  font-size: 0.85rem;
+  color: var(--content-secondary);
+}
 
-  mat-chip-grid {
-    width: 100%;
-  }
+.section-title {
+  font-weight: 600;
+  color: var(--content-primary);
+}
 
-  mat-chip-row {
-    margin: 2px;
+.type-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 200px;
+}
+
+.planification-section,
+.other-elements-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.field-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.field-label {
+  font-size: 0.85rem;
+  color: var(--content-secondary);
+}
+
+.required-asterisk {
+  color: var(--content-danger-default);
+  margin-left: 2px;
+}
+
+.datetime-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.quick-presets {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tags-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.field-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.add-link {
+  align-self: flex-start;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--content-brand-default);
+  font-size: 0.85rem;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
   }
 }

@@ -11,8 +11,8 @@ import { CommonModule } from '@angular/common';
 import { SharedMaterialModule } from '../../shared/shared-material.module';
 import { FormsModule } from '@angular/forms';
 import { AttachmentService, Attachment, UploadProgress } from '../../services/attachment.service';
+import { CardsService } from '../../services/cards.service';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { MatDialog } from '@angular/material/dialog';
 import { MatMenuTrigger } from '@angular/material/menu';
 import { Subscription } from 'rxjs';
 import { CounterComponent } from '../counter/counter.component';
@@ -24,20 +24,28 @@ import { TranslateService } from '@ngx-translate/core';
   templateUrl: './attachment-manager.component.html',
   styleUrls: ['./attachment-manager.component.scss'],
   standalone: true,
-  imports: [CommonModule, SharedMaterialModule, FormsModule, CounterComponent],
+  imports: [
+    CommonModule,
+    SharedMaterialModule,
+    FormsModule,
+    CounterComponent,
+    AttachmentViewerDialogComponent,
+  ],
 })
 export class AttachmentManagerComponent implements OnInit, OnDestroy {
   @Input() cardId!: string;
+  @Input() featuredAttachmentId: string | null = null;
 
   // Context menu properties
   @ViewChild('menuTrigger', { read: MatMenuTrigger })
   menuTrigger!: MatMenuTrigger;
   public contextMenuPosition = { x: 0, y: 0 };
   selectedAttachment: Attachment | null = null;
+  viewedAttachment: Attachment | null = null;
 
   private attachmentService = inject(AttachmentService);
+  private cardsService = inject(CardsService);
   private snackBar = inject(MatSnackBar);
-  private dialog = inject(MatDialog);
   private translate = inject(TranslateService);
 
   attachments: Attachment[] = [];
@@ -252,19 +260,7 @@ export class AttachmentManagerComponent implements OnInit, OnDestroy {
   }
 
   openAttachment(attachment: Attachment) {
-    const dialogRef = this.dialog.open(AttachmentViewerDialogComponent, {
-      data: { attachment },
-      maxWidth: '90vw',
-      maxHeight: '90vh',
-      panelClass: 'attachment-viewer-dialog-container',
-    });
-
-    dialogRef.afterClosed().subscribe(result => {
-      if (result?.deleted) {
-        // Reload attachments if the attachment was deleted
-        this.loadAttachments();
-      }
-    });
+    this.viewedAttachment = attachment;
   }
 
   formatFileSize(bytes: number): string {
@@ -291,7 +287,7 @@ export class AttachmentManagerComponent implements OnInit, OnDestroy {
     fileInput.type = 'file';
     fileInput.multiple = true;
     fileInput.accept =
-      '.jpg,.jpeg,.png,.gif,.bmp,.webp,.pdf,.doc,.docx,.txt,.zip,.rar,.md,.mp4,.mov,.avi';
+      '.jpg,.jpeg,.png,.gif,.bmp,.webp,.pdf,.doc,.docx,.xlsx,.ods,.txt,.zip,.rar,.md,.mp4,.mov,.avi';
     fileInput.addEventListener('change', event => {
       this.onFileSelected(event);
     });
@@ -313,5 +309,35 @@ export class AttachmentManagerComponent implements OnInit, OnDestroy {
   onAttachmentClick(event: MouseEvent, attachment: Attachment): void {
     // Only open on left click, not right click
     if (event.button === 0) this.openAttachment(attachment);
+  }
+
+  isFeatured(attachment: Attachment): boolean {
+    return this.featuredAttachmentId === attachment.id;
+  }
+
+  setAsFeatured(attachment: Attachment): void {
+    if (this.isFeatured(attachment)) return;
+
+    this.cardsService.updateCard(this.cardId, { featured_attachment_id: attachment.id });
+    this.snackBar.open(
+      this.translate.instant('attachments.setFeaturedSuccess'),
+      this.translate.instant('common.close'),
+      {
+        duration: 2000,
+      }
+    );
+  }
+
+  unsetAsFeatured(attachment: Attachment): void {
+    if (!this.isFeatured(attachment)) return;
+
+    this.cardsService.updateCard(this.cardId, { featured_attachment_id: null });
+    this.snackBar.open(
+      this.translate.instant('attachments.unsetFeaturedSuccess'),
+      this.translate.instant('common.close'),
+      {
+        duration: 2000,
+      }
+    );
   }
 }

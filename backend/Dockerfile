@@ -1,6 +1,6 @@
 ARG PREFIX=""
 
-FROM ${PREFIX}python:3.10.12-slim-bullseye
+FROM ${PREFIX}python:3.10-slim-bookworm
 
 WORKDIR /app
 
@@ -9,15 +9,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libreoffice-common \
     libreoffice-writer \
     libreoffice-impress \
+    libreoffice-calc \
     && rm -rf /var/lib/apt/lists/*
 
 RUN pip3 install --break-system-packages --trusted-host pypi.python.org -r requirements.txt
 
-COPY models /app/models
-COPY routes /app/routes
-COPY services /app/services
-COPY utils /app/utils
-COPY config /app/config
+COPY storylines /app/storylines
 COPY app.py /app/app.py
 
 ARG KEYCLOAK_URL='http://keycloak:8085'
@@ -32,7 +29,7 @@ ARG MONGODB_DATABASE="storylines"
 ENV MONGODB_URL=$MONGODB_URL
 ENV MONGODB_DATABASE=$MONGODB_DATABASE
 
-ARG MINIO_ENDPOINT="minio:9000"
+ARG MINIO_ENDPOINT="seaweedfs:8333"
 ARG MINIO_ACCESS_KEY="minioadmin"
 ARG MINIO_SECRET_KEY="minioadmin"
 ARG MINIO_SECURE="false"

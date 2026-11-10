@@ -1,12 +1,17 @@
 import { Injectable, OnDestroy } from '@angular/core';
-import { BehaviorSubject, Observable, firstValueFrom, Subject } from 'rxjs';
-import { Storyline, StorylineApi } from '../models/storyline';
-import { Card } from '../models/card';
+import { BehaviorSubject, Observable, combineLatest, firstValueFrom, Subject } from 'rxjs';
+import { Storyline, StorylineApi, colors } from '../models/storyline';
+import { Card, CardCreation } from '../models/card';
 import { CardsService } from './cards.service';
 import { ApiService } from './api.service';
 import { WebsocketService } from './websocket.service';
 import { Workspace } from '../models/organizations';
 import { map, filter, take, takeUntil } from 'rxjs/operators';
+import { HttpErrorResponse } from '@angular/common/http';
+
+interface StorylineUpdatedPayload extends StorylineApi {
+  workspace_id: string;
+}
 
 @Injectable({
   providedIn: 'root',
@@ -16,11 +21,31 @@ export class StorylineService implements OnDestroy {
   public storylines$ = this.storylinesSubject.asObservable();
   private destroy$ = new Subject<void>();
 
+  // Ids of the storylines whose summary is expected to be regenerated after a card
+  // was added or removed; cleared when the new summary arrives, or after a timeout
+  private summaryPendingIdsSubject = new BehaviorSubject<Set<string>>(new Set());
+  public summaryPendingIds$ = this.summaryPendingIdsSubject.asObservable();
+  private summaryPendingTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly summaryPendingTimeoutMs = 90000;
+
+  // Card ids last received from the server for each storyline. Local changes update
+  // storyline.cards before the server confirms them, so those can't tell whether
+  // a storylineUpdated event added or removed a card.
+  private serverCardIds = new Map<string, string>();
+
   public workspaceId: string | null = null;
+
+  private maxStorylinesSubject = new BehaviorSubject<number>(5);
+  public maxStorylines$ = this.maxStorylinesSubject.asObservable();
+  public canAddStoryline$: Observable<boolean> = combineLatest([
+    this.storylines$,
+    this.maxStorylines$,
+  ]).pipe(map(([storylines, max]) => storylines.filter(s => !s.closed).length < max));
 
   constructor(
     private apiService: ApiService,
-    private websocketService: WebsocketService
+    private websocketService: WebsocketService,
+    private cardsService: CardsService
   ) {
     this.initializeWebSocketHandler();
   }
@@ -100,6 +125,71 @@ export class StorylineService implements OnDestroy {
         // Only emit if storylines were actually updated
         if (storylinesUpdated) this.storylinesSubject.next([...updatedStorylines]);
       });
+
+    // Handle storyline updated events
+    this.websocketService
+      .onMessage('storylineUpdated')
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((data: StorylineUpdatedPayload) => {
+        if (!this.workspaceId || data.workspace_id !== this.workspaceId) return;
+
+        const currentStorylines = this.storylinesSubject.value;
+        const storyline = currentStorylines.find(s => s.id === data._id);
+
+        const cardIdsKey = this.cardIdsKey(data.card_ids);
+        const cardsChanged =
+          this.serverCardIds.has(data._id) && this.serverCardIds.get(data._id) !== cardIdsKey;
+        this.serverCardIds.set(data._id, cardIdsKey);
+
+        const cards = data.card_ids
+          .map(cardId => this.cardsService.getCardById(cardId))
+          .filter((card): card is Card => card !== null);
+
+        if (storyline) {
+          storyline.name = data.name;
+          storyline.cards = cards;
+          const previousSummary = storyline.summary;
+          storyline.content = data.content ?? {};
+          if (storyline.summary !== previousSummary) this.setSummaryPending(data._id, false);
+          else if (cardsChanged) this.setSummaryPending(data._id, true);
+          if (data.closed && !storyline.closed) storyline.close();
+          else if (!data.closed && storyline.closed) storyline.open();
+          storyline.closedAt = data.closed_at ? new Date(data.closed_at) : null;
+          this.storylinesSubject.next([...currentStorylines]);
+        } else {
+          // Storyline was created in another session after this one loaded
+          // the workspace; add it so it shows up without a manual refresh.
+          const newStoryline = new Storyline(
+            data._id,
+            currentStorylines.length,
+            data.name,
+            cards,
+            data.closed,
+            data.color_index,
+            data.content ?? {},
+            data.closed_at
+          );
+          this.storylinesSubject.next([...currentStorylines, newStoryline]);
+        }
+      });
+
+    // Handle storyline deleted events
+    this.websocketService
+      .onMessage('storylineDeleted')
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((data: { workspace_id: string; storyline_id: string }) => {
+        if (!this.workspaceId || data.workspace_id !== this.workspaceId) return;
+
+        const currentStorylines = this.storylinesSubject.value;
+        const updatedStorylines = currentStorylines.filter(s => s.id !== data.storyline_id);
+
+        this.serverCardIds.delete(data.storyline_id);
+        this.setSummaryPending(data.storyline_id, false);
+
+        if (updatedStorylines.length !== currentStorylines.length) {
+          this.storylinesSubject.next(updatedStorylines);
+        }
+      });
   }
 
   /**
@@ -108,6 +198,11 @@ export class StorylineService implements OnDestroy {
    */
   public initializeFromWorkspace(workspace: Workspace, cardsService: CardsService): void {
     this.workspaceId = workspace._id;
+    this.maxStorylinesSubject.next(workspace.max_storylines);
+    this.resetSummaryTracking();
+    workspace.storylines.forEach(storyline =>
+      this.serverCardIds.set(storyline._id, this.cardIdsKey(storyline.card_ids))
+    );
 
     // Transform the pre-loaded storylines
     const storylines = workspace.storylines.map((storylineData: StorylineApi, index: number) => {
@@ -121,11 +216,49 @@ export class StorylineService implements OnDestroy {
         index,
         storylineData.name,
         cards,
-        storylineData.closed
+        storylineData.closed,
+        storylineData.color_index,
+        storylineData.content ?? {},
+        storylineData.closed_at
       );
     });
 
     this.storylinesSubject.next(storylines);
+  }
+  /*
+   * Clear storylines immediately, e.g. when switching workspaces
+   */
+  public clear(): void {
+    this.storylinesSubject.next([]);
+    this.resetSummaryTracking();
+  }
+
+  // Order-independent, so reordering cards isn't mistaken for adding or removing one
+  private cardIdsKey(cardIds: string[]): string {
+    return [...cardIds].sort().join(',');
+  }
+
+  private setSummaryPending(storylineId: string, pending: boolean): void {
+    clearTimeout(this.summaryPendingTimeouts.get(storylineId));
+    this.summaryPendingTimeouts.delete(storylineId);
+
+    const pendingIds = new Set(this.summaryPendingIdsSubject.value);
+    if (pending) {
+      pendingIds.add(storylineId);
+      // Give up waiting if no new summary arrives
+      this.summaryPendingTimeouts.set(
+        storylineId,
+        setTimeout(() => this.setSummaryPending(storylineId, false), this.summaryPendingTimeoutMs)
+      );
+    } else if (!pendingIds.delete(storylineId)) return;
+    this.summaryPendingIdsSubject.next(pendingIds);
+  }
+
+  private resetSummaryTracking(): void {
+    this.summaryPendingTimeouts.forEach(timeout => clearTimeout(timeout));
+    this.summaryPendingTimeouts.clear();
+    this.serverCardIds.clear();
+    if (this.summaryPendingIdsSubject.value.size > 0) this.summaryPendingIdsSubject.next(new Set());
   }
 
   private async waitForCards(cardsService: CardsService): Promise<void> {
@@ -141,30 +274,153 @@ export class StorylineService implements OnDestroy {
     return this.storylines$;
   }
 
-  public addStoryline(name: string, callback?: (createdStoryline: any) => void): void {
+  /**
+   * Synchronous check against the last known count of open (non-closed)
+   * storylines and the limit. Also used to check whether a closed storyline
+   * can be reopened, since reopening turns it back into an open storyline.
+   */
+  public hasCapacityForNewStoryline(): boolean {
+    const openCount = this.storylinesSubject.value.filter(s => !s.closed).length;
+    return openCount < this.maxStorylinesSubject.value;
+  }
+
+  public get maxStorylines(): number {
+    return this.maxStorylinesSubject.value;
+  }
+
+  /**
+   * Color indexes (into the shared `colors` palette) currently assigned to
+   * a storyline in this workspace, including closed ones (they keep their
+   * color reserved so it doesn't get handed to a new storyline).
+   */
+  public getUsedColorIndices(): Set<number> {
+    return new Set(this.storylinesSubject.value.map(s => s.colorIndex));
+  }
+
+  /**
+   * Whether a storyline (open or closed) with this name already exists in the
+   * workspace. Case-insensitive, like the rename dialog's duplicate check.
+   */
+  public hasStorylineNamed(name: string): boolean {
+    const normalized = name.trim().toLowerCase();
+    return this.storylinesSubject.value.some(s => s.name.toLowerCase() === normalized);
+  }
+
+  public getAvailableColorIndices(): number[] {
+    const usedIndices = this.getUsedColorIndices();
+    return colors.map((_, index) => index).filter(index => !usedIndices.has(index));
+  }
+
+  /**
+   * Smallest available color index, mirroring the backend's auto-assignment
+   * logic, or null if every color in the palette is already in use.
+   */
+  public getNextAvailableColorIndex(): number | null {
+    const availableIndices = this.getAvailableColorIndices();
+    return availableIndices.length > 0 ? Math.min(...availableIndices) : null;
+  }
+
+  public addStoryline(
+    name: string,
+    colorIndex?: number,
+    callback?: (createdStoryline: any) => void,
+    onError?: (message: string) => void
+  ): void {
     if (!this.workspaceId) {
       console.error('Cannot create storyline: workspace ID is not set');
       return;
     }
 
     this.apiService
-      .createStoryline(this.workspaceId, { name })
+      .createStoryline(this.workspaceId, { name, color_index: colorIndex })
       .then(storylineObservable => {
-        storylineObservable.subscribe(createdStoryline => {
-          // Add the new storyline to the local state
-          const currentStorylines = this.storylinesSubject.value;
-          const newStoryline = new Storyline(
-            createdStoryline._id,
-            currentStorylines.length,
-            createdStoryline.name
-          );
-          this.storylinesSubject.next([...currentStorylines, newStoryline]);
-          if (callback) callback(createdStoryline);
+        storylineObservable.subscribe({
+          next: createdStoryline => {
+            // Add the new storyline to the local state, unless the
+            // storylineUpdated websocket event already added it (the backend
+            // broadcasts before the HTTP response returns, so it can win the race)
+            const currentStorylines = this.storylinesSubject.value;
+            if (currentStorylines.some(s => s.id === createdStoryline._id)) {
+              if (callback) callback(createdStoryline);
+              return;
+            }
+            const newStoryline = new Storyline(
+              createdStoryline._id,
+              currentStorylines.length,
+              createdStoryline.name,
+              [],
+              false,
+              createdStoryline.color_index
+            );
+            this.storylinesSubject.next([...currentStorylines, newStoryline]);
+            if (callback) callback(createdStoryline);
+          },
+          error: (error: HttpErrorResponse) => {
+            console.error('Error creating storyline:', error);
+            if (onError) onError(error.error?.detail || 'Error creating storyline');
+          },
         });
       })
       .catch(error => {
         console.error('Error creating storyline:', error);
+        if (onError) onError(error?.error?.detail || 'Error creating storyline');
       });
+  }
+
+  /**
+   * Recreate a storyline (and its cards) from parsed Mermaid kanban import data,
+   * e.g. pasted from another workspace's "Copy content" export. Uses the freshly
+   * created cards' data directly from the API responses rather than going through
+   * addCardsToStoryline, since the local card cache may not have caught up yet via
+   * the cardAdded websocket event.
+   */
+  public async importStorylineFromKanban(
+    name: string,
+    cardsToCreate: CardCreation[],
+    cardsService: CardsService
+  ): Promise<{ storyline: Storyline; count: number }> {
+    if (!this.workspaceId) throw new Error('Workspace ID is not set');
+    if (cardsToCreate.length === 0) throw new Error('No cards to import');
+    if (!this.hasCapacityForNewStoryline()) throw new Error('storyline-limit-reached');
+
+    const workspaceId = this.workspaceId;
+
+    const createdCards = await cardsService.createCardsFromCreationData(cardsToCreate);
+
+    const colorIndex = this.getNextAvailableColorIndex() ?? undefined;
+    const storylineObservable = await this.apiService.createStoryline(workspaceId, {
+      name,
+      color_index: colorIndex,
+    });
+    const createdStorylineData = await firstValueFrom(storylineObservable);
+
+    const updateObservable = await this.apiService.updateStoryline(
+      workspaceId,
+      createdStorylineData._id,
+      { name, card_ids: createdCards.map(c => c._id) }
+    );
+    await firstValueFrom(updateObservable);
+
+    // The storylineUpdated websocket events may already have added this
+    // storyline; if so, update it in place instead of appending a duplicate.
+    const currentStorylines = this.storylinesSubject.value;
+    const existing = currentStorylines.find(s => s.id === createdStorylineData._id);
+    if (existing) {
+      existing.cards = createdCards;
+      this.storylinesSubject.next([...currentStorylines]);
+      return { storyline: existing, count: createdCards.length };
+    }
+    const newStoryline = new Storyline(
+      createdStorylineData._id,
+      currentStorylines.length,
+      name,
+      createdCards,
+      false,
+      createdStorylineData.color_index
+    );
+    this.storylinesSubject.next([...currentStorylines, newStoryline]);
+
+    return { storyline: newStoryline, count: createdCards.length };
   }
 
   public addCardToStoryline(storylineId: string, card: Card, cardsService: CardsService): void {
@@ -172,6 +428,8 @@ export class StorylineService implements OnDestroy {
     const storyline = currentStorylines.find(s => s.id === storylineId);
 
     if (storyline && this.workspaceId) {
+      if (storyline.cards.some(c => c._id === card._id)) return;
+
       let cardToAdd = card;
       const existingCard = cardsService.getCardById(card._id);
       if (existingCard) cardToAdd = existingCard;
@@ -284,6 +542,63 @@ export class StorylineService implements OnDestroy {
     }
   }
 
+  public removeCardsFromStoryline(storylineId: string, cardIds: string[]): void {
+    if (!this.workspaceId) return;
+
+    const currentStorylines = this.storylinesSubject.value;
+    const storyline = currentStorylines.find(s => s.id === storylineId);
+    if (!storyline) return;
+
+    const cardIdSet = new Set(cardIds);
+    if (!storyline.cards.some(c => cardIdSet.has(c._id))) return;
+
+    cardIds.forEach(cardId => storyline.removeCard(cardId));
+
+    this.apiService
+      .updateStoryline(this.workspaceId, storyline.id, {
+        name: storyline.name,
+        card_ids: storyline.cards.map(c => c._id),
+      })
+      .then(updateObservable => {
+        updateObservable.subscribe({
+          error: error => {
+            console.error('Error updating storyline on server:', error);
+          },
+        });
+      });
+
+    this.storylinesSubject.next([...currentStorylines]);
+  }
+
+  public removeCardsFromAllStorylines(cardIds: string[]): void {
+    if (!this.workspaceId) return;
+    const workspaceId = this.workspaceId;
+
+    const currentStorylines = this.storylinesSubject.value;
+    const cardIdSet = new Set(cardIds);
+
+    currentStorylines.forEach(storyline => {
+      if (!storyline.cards.some(c => cardIdSet.has(c._id))) return;
+
+      cardIds.forEach(cardId => storyline.removeCard(cardId));
+
+      this.apiService
+        .updateStoryline(workspaceId, storyline.id, {
+          name: storyline.name,
+          card_ids: storyline.cards.map(c => c._id),
+        })
+        .then(updateObservable => {
+          updateObservable.subscribe({
+            error: error => {
+              console.error('Error updating storyline on server:', error);
+            },
+          });
+        });
+    });
+
+    this.storylinesSubject.next([...currentStorylines]);
+  }
+
   public deleteStoryline(storylineId: string): void {
     if (!this.workspaceId) {
       console.error('Cannot delete storyline: workspace ID is not set');
@@ -383,7 +698,11 @@ export class StorylineService implements OnDestroy {
       });
   }
 
-  public reopenStoryline(storylineId: string): void {
+  public reopenStoryline(
+    storylineId: string,
+    onSuccess?: () => void,
+    onError?: (message: string) => void
+  ): void {
     if (!this.workspaceId) return;
 
     const currentStorylines = this.storylinesSubject.value;
@@ -404,14 +723,17 @@ export class StorylineService implements OnDestroy {
             storyline.open();
             storyline.updateColor();
             this.storylinesSubject.next([...currentStorylines]);
+            if (onSuccess) onSuccess();
           },
-          error: error => {
+          error: (error: HttpErrorResponse) => {
             console.error('Error reopening storyline:', error);
+            if (onError) onError(error.error?.detail || 'Error reopening storyline');
           },
         });
       })
       .catch(error => {
         console.error('Error reopening storyline:', error);
+        if (onError) onError(error?.error?.detail || 'Error reopening storyline');
       });
   }
 

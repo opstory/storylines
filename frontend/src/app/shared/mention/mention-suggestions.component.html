@@ -1,0 +1,21 @@
+<div class="mention-suggestions" role="listbox">
+  <ng-container *ngIf="userIds.length; else empty">
+    <button
+      #itemEl
+      type="button"
+      *ngFor="let userId of userIds; let i = index"
+      class="mention-item"
+      role="option"
+      [class.active]="i === activeIndex"
+      [attr.aria-selected]="i === activeIndex"
+      (mousedown)="onPick(userId, $event)"
+      (mouseenter)="hoverIndex.emit(i)"
+    >
+      <svg width="20" height="20" [data-jdenticon-value]="userId" class="mention-avatar"></svg>
+      <span class="mention-user-id mention" [title]="userId">&#64;{{ displayName(userId) }}</span>
+    </button>
+  </ng-container>
+  <ng-template #empty>
+    <div class="mention-empty">{{ 'mentions.noResults' | translate }}</div>
+  </ng-template>
+</div>

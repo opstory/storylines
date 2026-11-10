@@ -4,7 +4,6 @@ import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angula
 import { MatDialogModule, MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -34,7 +33,6 @@ export interface WorkspaceFormData {
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
-    MatSelectModule,
     MatButtonModule,
     MatCardModule,
     TranslatePipe,
@@ -64,24 +62,6 @@ export interface WorkspaceFormData {
           <label>{{ 'adminOrganizations.workspaceForm.organizationLabel' | translate }}</label>
           <div class="organization-value">{{ data.organizationName }}</div>
         </div>
-
-        <!-- For edit: allow changing organization -->
-        <mat-form-field *ngIf="data.isEdit" appearance="outline" class="full-width">
-          <mat-label>{{
-            'adminOrganizations.workspaceForm.organizationLabel' | translate
-          }}</mat-label>
-          <mat-select formControlName="organization_id">
-            <mat-option [value]="''">{{
-              'adminOrganizations.workspaceForm.selectOrganization' | translate
-            }}</mat-option>
-            <mat-option *ngFor="let org of data.organizations" [value]="org._id">
-              {{ org.name }}
-            </mat-option>
-          </mat-select>
-          <mat-error *ngIf="form.get('organization_id')?.hasError('required')">
-            {{ 'adminOrganizations.workspaceForm.organizationRequired' | translate }}
-          </mat-error>
-        </mat-form-field>
       </form>
     </mat-dialog-content>
 
@@ -127,26 +107,15 @@ export class WorkspaceFormDialogComponent implements OnInit {
     public dialogRef: MatDialogRef<WorkspaceFormDialogComponent>,
     @Inject(MAT_DIALOG_DATA) public data: WorkspaceFormData
   ) {
-    // For creation: only name field
-    // For edit: name and organization_id fields
-    if (data.isEdit) {
-      this.form = this.fb.group({
-        name: ['', Validators.required],
-        organization_id: ['', Validators.required],
-      });
-    } else {
-      this.form = this.fb.group({
-        name: ['', Validators.required],
-      });
-    }
+    // Only the name is edited here: moving to another organization has its own dialog
+    this.form = this.fb.group({
+      name: ['', Validators.required],
+    });
   }
 
   ngOnInit() {
     if (this.data.isEdit && this.data.workspace) {
-      this.form.patchValue({
-        name: this.data.workspace.name,
-        organization_id: this.data.workspace.organization_id,
-      });
+      this.form.patchValue({ name: this.data.workspace.name });
     }
   }
 

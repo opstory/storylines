@@ -23,7 +23,7 @@
         [matTooltip]="'backlogFilter.myCards' | translate"
         (click)="setMyFilter()"
         *ngIf="currentUser"
-        [disabled]="!availableUsers.includes(currentUser)"
+        [disabled]="!isCurrentUserAvailable()"
       >
         <mat-icon>person</mat-icon>
       </button>
@@ -35,9 +35,17 @@
       >
         <mat-icon>clear_all</mat-icon>
       </button>
+      <button
+        mat-icon-button
+        [matTooltip]="'backlogFilter.createDynamicCollection' | translate"
+        (click)="openCreateDynamicCollectionDialog()"
+        [disabled]="!canCreateDynamicCollectionFromFilters()"
+      >
+        <mat-icon>bolt</mat-icon>
+      </button>
     </div>
 
-    <!-- Collections & tags  -->
+    <!-- Collections, tags, status & source  -->
     <div class="filter-row">
       <mat-form-field appearance="outline" class="collections-field">
         <mat-label>{{ 'backlogFilter.collections' | translate }}</mat-label>
@@ -49,14 +57,46 @@
         <mat-icon matSuffix>category</mat-icon>
       </mat-form-field>
 
-      <mat-form-field appearance="outline" class="tags-field">
-        <mat-label>{{ 'backlogFilter.tags' | translate }}</mat-label>
-        <mat-select formControlName="tags" multiple>
-          <mat-option *ngFor="let tag of availableTags" [value]="tag">
-            {{ tag }}
+      <app-filterable-select
+        class="tags-field"
+        [label]="'backlogFilter.tags' | translate"
+        [control]="filterForm.controls['tags']"
+        [options]="tagOptions"
+        [multiple]="true"
+        icon="label"
+        [searchPlaceholder]="'backlogFilter.searchPlaceholder' | translate"
+        [noResultsLabel]="'backlogFilter.noResults' | translate"
+      ></app-filterable-select>
+
+      <mat-form-field appearance="outline" class="source-field">
+        <mat-label>{{ 'backlogFilter.source' | translate }}</mat-label>
+        <mat-select formControlName="source" multiple>
+          <mat-option *ngFor="let option of sourceOptions" [value]="option.value">
+            {{ option.labelKey | translate }}
           </mat-option>
         </mat-select>
-        <mat-icon matSuffix>label</mat-icon>
+        <mat-icon matSuffix>info</mat-icon>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="type-field">
+        <mat-label>{{ 'backlogFilter.type' | translate }}</mat-label>
+        <mat-select formControlName="types" multiple>
+          <mat-option *ngFor="let option of typeOptions" [value]="option.value">
+            {{ option.labelKey | translate }}
+          </mat-option>
+        </mat-select>
+        <mat-icon matSuffix>checklist</mat-icon>
+      </mat-form-field>
+
+      <!-- Status is only for task cards -->
+      <mat-form-field appearance="outline" class="status-field">
+        <mat-label>{{ 'backlogFilter.status' | translate }}</mat-label>
+        <mat-select formControlName="status" multiple>
+          <mat-option *ngFor="let option of statusOptions" [value]="option.value">
+            {{ option.labelKey | translate }}
+          </mat-option>
+        </mat-select>
+        <mat-icon matSuffix>task_alt</mat-icon>
       </mat-form-field>
     </div>
 
@@ -80,16 +120,16 @@
     <!-- User Filter & reminder-->
     <div class="filter-row">
       <!-- User Filter -->
-      <mat-form-field appearance="outline" class="user-field">
-        <mat-label>{{ 'backlogFilter.user' | translate }}</mat-label>
-        <mat-select formControlName="user">
-          <mat-option value="">{{ 'backlogFilter.allUsers' | translate }}</mat-option>
-          <mat-option *ngFor="let user of availableUsers" [value]="user">
-            {{ user }}
-          </mat-option>
-        </mat-select>
-        <mat-icon matSuffix>person</mat-icon>
-      </mat-form-field>
+      <app-filterable-select
+        class="user-field"
+        [label]="'backlogFilter.user' | translate"
+        [control]="filterForm.controls['user']"
+        [options]="userOptions"
+        [allOptionLabel]="'backlogFilter.allUsers' | translate"
+        icon="person"
+        [searchPlaceholder]="'backlogFilter.searchPlaceholder' | translate"
+        [noResultsLabel]="'backlogFilter.noResults' | translate"
+      ></app-filterable-select>
 
       <!-- Reminder Filter -->
       <mat-form-field appearance="outline" class="reminder-field">
@@ -119,8 +159,9 @@
       <mat-form-field appearance="outline" class="sort-field">
         <mat-label>{{ 'backlogFilter.sortBy' | translate }}</mat-label>
         <mat-select formControlName="sortBy">
-          <mat-option value="timestamp">{{ 'backlogFilter.date' | translate }}</mat-option>
-          <mat-option value="title">{{ 'backlogFilter.content' | translate }}</mat-option>
+          <mat-option *ngFor="let option of sortOptions" [value]="option.value">
+            {{ option.labelKey | translate }}
+          </mat-option>
         </mat-select>
         <mat-icon matSuffix>sort</mat-icon>
       </mat-form-field>
@@ -128,11 +169,17 @@
       <mat-form-field appearance="outline" class="direction-field">
         <mat-label>{{ 'backlogFilter.direction' | translate }}</mat-label>
         <mat-select formControlName="sortDirection">
-          <mat-option value="asc">{{ 'backlogFilter.oldestFirst' | translate }}</mat-option>
-          <mat-option value="desc">{{ 'backlogFilter.newestFirst' | translate }}</mat-option>
+          <mat-option value="asc">{{ ascendingLabelKey | translate }}</mat-option>
+          <mat-option value="desc">{{ descendingLabelKey | translate }}</mat-option>
         </mat-select>
         <mat-icon matSuffix>swap_vert</mat-icon>
       </mat-form-field>
+
+      <!-- Undated cards can't be ranked by urgency, so they always come last -->
+      <div class="sort-hint" *ngIf="filterForm.value.sortBy === 'deadline'">
+        <mat-icon>info</mat-icon>
+        <span>{{ 'backlogFilter.deadlineSortHint' | translate }}</span>
+      </div>
     </div>
   </div>
 </div>

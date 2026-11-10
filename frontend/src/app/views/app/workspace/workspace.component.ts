@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy, inject, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, NavigationEnd } from '@angular/router';
-import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { MatDialog } from '@angular/material/dialog';
 import {
   SplitComponent,
   SplitAreaComponent,
@@ -13,29 +13,35 @@ import {
 import { CollectionsComponent } from './collections/collections.component';
 import { StorylineComponent } from './storyline/storyline.component';
 import { BacklogComponent } from './backlog/backlog.component';
-import { WorkspaceHeaderComponent } from './workspace-header/workspace-header.component';
 import { TimelinePanelComponent } from './timeline-panel/timeline-panel.component';
-import { NewCardDialogComponent } from './new-card-dialog/new-card-dialog.component';
+import {
+  NewCardDialogComponent,
+  NewCardDialogData,
+} from './new-card-dialog/new-card-dialog.component';
+import { generatePastedImageFilename } from '../../../utils/clipboard';
 import { CardsService } from '../../../services/cards.service';
 import { StorylineService } from '../../../services/storyline.service';
 import { WorkspacePanelsService } from '../../../services/resizable-panels.service';
 import { CardDetailDialogService } from '../../../services/card-detail-dialog.service';
-import { CardCreation, CardCreationWithAttachments } from '../../../models/card';
-import { PendingAttachment } from '../../../components/attachment-manager/pending-attachment-manager.component';
-import { AttachmentService } from '../../../services/attachment.service';
+import { Card, CardCreation, CardCreationWithAttachments } from '../../../models/card';
 import { DEFAULT_WORKSPACE_PANEL_SETTINGS } from '../../../config/workspace-panels.config';
 import { MatButtonModule } from '@angular/material/button';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { SidenavService } from '../../../services/sidenav.service';
 import { ChangingService } from '../../../services/changing.service';
 import { NotificationService } from '../../../services/notification.service';
 import { KeyboardShortcutService } from '../../../services/keyboard-shortcut.service';
+import { KpiService } from '../../../services/kpi.service';
 import { DragStateService } from '../../../services/drag-state.service';
-import { Subscription } from 'rxjs';
+import { Observable, Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { CardParserService, ParsedCardData } from '../../../services/card-parser.service';
 import { PastePreviewDialogComponent } from '../../../components/paste-preview-dialog/paste-preview-dialog.component';
+import { StorylineImportService } from '../../../services/storyline-import.service';
+import { WebsocketService } from '../../../services/websocket.service';
+import { TranslateService } from '@ngx-translate/core';
 
 @Component({
   selector: 'app-workspace',
@@ -45,13 +51,15 @@ import { PastePreviewDialogComponent } from '../../../components/paste-preview-d
     CollectionsComponent,
     StorylineComponent,
     BacklogComponent,
-    WorkspaceHeaderComponent,
     TimelinePanelComponent,
     MatButtonModule,
+    MatProgressSpinnerModule,
     SplitComponent,
     SplitAreaComponent,
     SplitGutterDirective,
     SplitGutterDragHandleDirective,
+    NewCardDialogComponent,
+    PastePreviewDialogComponent,
   ],
   templateUrl: './workspace.component.html',
   styleUrls: ['./workspace.component.scss'],
@@ -62,15 +70,20 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   // Panel IDs in order - easily extensible
   readonly panelIds = ['backlog', 'collections', 'timeline', 'storyline'];
 
-  private addCardDialogRef: MatDialogRef<NewCardDialogComponent> | null = null;
+  newCardDialogData: NewCardDialogData | null = null;
 
   private sidenavSubscription: Subscription | undefined;
   private cardsSubscription: Subscription | undefined;
   private routeParamsSubscription: Subscription | undefined;
   private routerEventsSubscription: Subscription | undefined;
+  private openCardSubscription: Subscription | undefined;
 
   private deleteShortcut = 'Delete';
+  private toggleChangingPanelShortcut = 'ctrl+b, command+b';
   private snackBar = inject(MatSnackBar);
+
+  // Drives the loading spinner / fade-in of the panels below
+  public loading$: Observable<boolean>;
 
   constructor(
     private route: ActivatedRoute,
@@ -81,13 +94,18 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     private sidenavService: SidenavService,
     private storylineService: StorylineService,
     private cardDetailDialogService: CardDetailDialogService,
-    private attachmentService: AttachmentService,
     private changingService: ChangingService,
     private notificationService: NotificationService,
     private keyboardShortcutService: KeyboardShortcutService,
+    private kpiService: KpiService,
     private dragStateService: DragStateService,
-    private cardParserService: CardParserService
-  ) {}
+    private cardParserService: CardParserService,
+    private websocketService: WebsocketService,
+    private translate: TranslateService,
+    private storylineImportService: StorylineImportService
+  ) {
+    this.loading$ = this.CardsService.loading$;
+  }
 
   /**
    * Determine which panel should currently be the flexible (*) panel.
@@ -149,12 +167,10 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     // Get the workspace id from the route parameters
     this.routeParamsSubscription = this.route.paramMap.subscribe(params => {
       const workspaceId = params.get('workspaceId');
-      if (workspaceId) {
-        // Load workspace
-        this.loadWorkspace(workspaceId);
-        this.changingService.setWorkspaceId(workspaceId);
-        this.notificationService.setWorkspaceId(workspaceId);
-      }
+      // The workspace-scoped services are pointed at it once it has loaded, in
+      // loadWorkspace - they resolve their URLs from the active organization,
+      // which loading a workspace of another organization may still switch.
+      if (workspaceId) this.loadWorkspace(workspaceId);
 
       // Get the card id from the route if available
       const cardId = params.get('cardId');
@@ -167,6 +183,16 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
         this.handleDeleteShortcut()
       );
     });
+
+    // Register keyboard shortcut to toggle the changing (handover guide) panel
+    this.keyboardShortcutService.registerShortcut(this.toggleChangingPanelShortcut, () => {
+      this.toggleChangingPanel();
+    });
+
+    // Listen for cards opened remotely (through the open card API endpoint)
+    this.openCardSubscription = this.websocketService
+      .onMessage('openCard')
+      .subscribe((data: Card) => this.handleRemoteOpenCard(data));
 
     // Also subscribe to router events to catch navigation changes within the same component
     this.routerEventsSubscription = this.router.events
@@ -184,12 +210,14 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.CardsService.destroy();
     this.keyboardShortcutService.unregisterShortcut(this.deleteShortcut);
+    this.keyboardShortcutService.unregisterShortcut(this.toggleChangingPanelShortcut);
     this.dragStateService.clearGroup();
 
     if (this.sidenavSubscription) this.sidenavSubscription.unsubscribe();
     if (this.cardsSubscription) this.cardsSubscription.unsubscribe();
     if (this.routeParamsSubscription) this.routeParamsSubscription.unsubscribe();
     if (this.routerEventsSubscription) this.routerEventsSubscription.unsubscribe();
+    if (this.openCardSubscription) this.openCardSubscription.unsubscribe();
 
     // Clear workspace name when leaving
     this.sidenavService.setWorkspaceName(null);
@@ -202,9 +230,12 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     this.notificationService.setWorkspaceId(null);
     this.notificationService.dismissAllNotifications();
 
+    // Clear KPI workspace when leaving
+    this.kpiService.setWorkspaceId(null);
+
     // Close any open dialogs
     this.cardDetailDialogService.closeCardDetailDialog();
-    if (this.addCardDialogRef) this.addCardDialogRef.close();
+    this.newCardDialogData = null;
   }
 
   // Card detail dialog management
@@ -221,21 +252,47 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
    * This replaces the separate loading of cards and storylines
    */
   private loadWorkspace(workspaceId: string): void {
+    // Clear the previous workspace's
+    if (this.CardsService.workspaceId && this.CardsService.workspaceId !== workspaceId) {
+      this.CardsService.destroy();
+      this.storylineService.clear();
+    }
+
     // Use the API service to fetch workspace with combined data
     const apiService = this.CardsService['apiService'];
     apiService
       .getWorkspace(workspaceId)
       .then((workspaceObservable: any) => {
-        workspaceObservable.subscribe((workspace: any) => {
-          // Initialize both services with the combined workspace data
-          this.CardsService.initializeFromWorkspace(workspace);
-          this.storylineService.initializeFromWorkspace(workspace, this.CardsService);
+        workspaceObservable.subscribe({
+          next: (workspace: any) => {
+            // Initialize both services with the combined workspace data
+            this.CardsService.initializeFromWorkspace(workspace);
+            this.storylineService.initializeFromWorkspace(workspace, this.CardsService);
+
+            // The active organization is settled now, so the services that
+            // query it can safely be pointed at the workspace
+            this.changingService.setWorkspaceId(workspaceId);
+            this.notificationService.setWorkspaceId(workspaceId);
+            this.kpiService.setWorkspaceId(workspaceId);
+          },
+          // The request itself can fail (deleted workspace, or one in an
+          // organization the user has no access to); without this the panels
+          // would stay on the loading spinner for good.
+          error: (error: any) => this.handleWorkspaceLoadError(error),
         });
       })
-      .catch(error => {
-        console.error('Error loading workspace:', error);
-        this.router.navigate(['']);
-      });
+      .catch(error => this.handleWorkspaceLoadError(error));
+  }
+
+  private handleWorkspaceLoadError(error: any): void {
+    console.error('Error loading workspace:', error);
+    this.CardsService.cancelLoading();
+    this.snackBar.open(
+      this.translate.instant('workspaces.workspaceUnavailable'),
+      this.translate.instant('common.close'),
+      { duration: 5000 }
+    );
+    this.router.navigate(['']);
   }
 
   private handleCardIdFromRoute(cardId: string): void {
@@ -259,6 +316,36 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
         }
       }
     });
+  }
+
+  /**
+   * Open a card requested by the backend "open card" endpoint.
+   * The event is broadcast to the whole organization, so it is ignored unless
+   * the card belongs to the workspace this session currently has open.
+   */
+  private handleRemoteOpenCard(data: Card): void {
+    if (!this.CardsService.workspaceId || data.workspace_id !== this.CardsService.workspaceId) {
+      return;
+    }
+
+    // Prefer the local instance so the dialog stays in sync with the card list,
+    // and fall back to the event payload for cards not loaded yet
+    let card = this.CardsService.getCardById(data._id);
+    if (!card) {
+      try {
+        card = new Card(data);
+      } catch (error) {
+        console.error('Error opening the remotely requested card:', error);
+        return;
+      }
+    }
+
+    this.openCardDetailDialog(card);
+    this.snackBar.open(
+      this.translate.instant('cards.openedRemotely'),
+      this.translate.instant('common.close'),
+      { duration: 3000 }
+    );
   }
 
   // Panel collapse handling - using size-based collapse to keep header visible
@@ -293,21 +380,29 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   }
 
   // Card creation methods
-  openAddCardModal(content: string = ''): void {
-    if (this.addCardDialogRef && this.addCardDialogRef.getState() !== 2) {
-      // Dialog is already open (state 2 = CLOSED)
-      return;
-    }
-
-    this.addCardDialogRef = this.dialog.open(NewCardDialogComponent, {
-      data: { title: content },
-      width: '500px',
+  openAddCardModal(content: string = '', initialFiles: File[] = []): void {
+    // Force-destroy any stale instance first: the DS modal has no output for
+    // closes it triggers itself (Escape, click outside), so newCardDialogData
+    // can be left non-null after such a close, otherwise blocking reopening.
+    this.newCardDialogData = null;
+    setTimeout(() => {
+      this.newCardDialogData = { title: content, initialFiles };
     });
+  }
 
-    this.addCardDialogRef.afterClosed().subscribe(result => {
-      this.addCardDialogRef = null;
-      if (result) this.addCardWithAttachments(result);
-    });
+  onNewCardConfirm(result: CardCreationWithAttachments): void {
+    this.newCardDialogData = null;
+    this.addCardWithAttachments(result);
+  }
+
+  onNewCardDialogCancel(): void {
+    this.newCardDialogData = null;
+  }
+
+  pastePreviewCards: ParsedCardData[] | null = null;
+
+  onPastePreviewClosed(): void {
+    this.pastePreviewCards = null;
   }
 
   addCard(newCard: CardCreation): void {
@@ -315,36 +410,7 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   }
 
   addCardWithAttachments(cardData: CardCreationWithAttachments): void {
-    const attachments = (cardData.attachments as PendingAttachment[]) || [];
-
-    // Create the basic card first using the existing service
-    const basicCard: CardCreation = {
-      title: cardData.title,
-      tags: cardData.tags,
-    };
-
-    // If there are no attachments, just create the card normally
-    if (attachments.length === 0) {
-      this.CardsService.addCard(basicCard);
-      return;
-    }
-
-    // For cards with attachments, use the callback version
-    this.CardsService.addCardWithCallback(basicCard, createdCard => {
-      // Upload each attachment
-      for (const attachment of attachments) {
-        this.attachmentService.uploadAttachment(createdCard._id, attachment.file).subscribe({
-          next: progress => {
-            if (progress.type === 'complete') {
-              console.log(`Attachment ${attachment.file.name} uploaded successfully`);
-            }
-          },
-          error: error => {
-            console.error(`Failed to upload ${attachment.file.name}:`, error);
-          },
-        });
-      }
-    });
+    this.CardsService.addCardWithAttachments(cardData);
   }
 
   handleCardCreation(cardData: { content?: string }): void {
@@ -353,11 +419,28 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
 
   @HostListener('paste', ['$event'])
   onPaste(event: ClipboardEvent) {
-    // Get clipboard content as text
     const clipboardData = event.clipboardData;
-    const pastedText = clipboardData?.getData('text');
+    if (!clipboardData) return;
+
+    // Pasting a file or image opens the card creation panel with it attached
+    const pastedFiles = this.extractPastedFiles(clipboardData);
+    if (pastedFiles.length > 0) {
+      this.openAddCardModal('', pastedFiles);
+      return;
+    }
+
+    // Get clipboard content as text
+    const pastedText = clipboardData.getData('text');
 
     if (pastedText === null || pastedText === undefined || pastedText.trim() === '') return;
+
+    // A storyline exported via "Copy content" (possibly from another workspace)
+    // is recreated as a whole storyline, not parsed as individual unrelated cards
+    const storylineImport = this.cardParserService.parseMermaidKanbanStoryline(pastedText.trim());
+    if (storylineImport) {
+      this.storylineImportService.confirmAndImport(storylineImport, this.CardsService);
+      return;
+    }
 
     // Parse the pasted content
     const parsedCards = this.cardParserService.parseContent(pastedText);
@@ -365,10 +448,29 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     if (parsedCards.length === 0) return;
 
     // If multiple cards, show preview dialog
-    const previewRef = this.dialog.open(PastePreviewDialogComponent, {
-      data: { cards: parsedCards },
-      width: '600px',
+    this.pastePreviewCards = null;
+    setTimeout(() => {
+      this.pastePreviewCards = parsedCards;
     });
+  }
+
+  private extractPastedFiles(clipboardData: DataTransfer): File[] {
+    const files: File[] = [];
+
+    for (const item of Array.from(clipboardData.items)) {
+      if (item.kind !== 'file') continue;
+      const file = item.getAsFile();
+      if (!file) continue;
+
+      // Clipboard images come with a generic/empty name, so give them a unique one
+      files.push(
+        file.type.startsWith('image/')
+          ? new File([file], generatePastedImageFilename(), { type: file.type })
+          : file
+      );
+    }
+
+    return files;
   }
 
   // Shortcuts
@@ -380,12 +482,13 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
 
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
       data: {
-        title: 'Delete cards',
-        message: `Are you sure you want to delete ${groupedCardIds.length} selected card${
-          groupedCardIds.length > 1 ? 's' : ''
-        }?`,
-        confirmButtonText: 'Delete',
-        cancelButtonText: 'Cancel',
+        title: this.translate.instant('cards.menu.deleteCards'),
+        message: this.translate.instant(
+          groupedCardIds.length > 1 ? 'cards.menu.deleteConfirmMany' : 'cards.menu.deleteConfirmOne',
+          { count: groupedCardIds.length }
+        ),
+        confirmButtonText: this.translate.instant('common.delete'),
+        cancelButtonText: this.translate.instant('common.cancel'),
       },
     });
 
@@ -395,21 +498,30 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
           await this.CardsService.deleteCards(groupedCardIds);
           this.dragStateService.clearGroup();
           this.snackBar.open(
-            `${groupedCardIds.length} card${
-              groupedCardIds.length > 1 ? 's' : ''
-            } deleted successfully`,
-            'Close',
+            this.translate.instant(
+              groupedCardIds.length > 1 ? 'cards.menu.deleteSuccessMany' : 'cards.menu.deleteSuccessOne',
+              { count: groupedCardIds.length }
+            ),
+            this.translate.instant('common.close'),
             {
               duration: 3000,
             }
           );
         } catch (error) {
           console.error('Error deleting cards:', error);
-          this.snackBar.open('Failed to delete the cards', 'Close', {
-            duration: 3000,
-          });
+          this.snackBar.open(
+            this.translate.instant('cards.menu.deleteError'),
+            this.translate.instant('common.close'),
+            {
+              duration: 3000,
+            }
+          );
         }
       }
     });
+  }
+
+  toggleChangingPanel(): void {
+    this.changingService.togglePanel();
   }
 }

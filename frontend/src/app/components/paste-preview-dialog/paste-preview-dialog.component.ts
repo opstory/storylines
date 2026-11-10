@@ -1,28 +1,44 @@
-import { Component, Inject, inject } from '@angular/core';
+import {
+  AfterViewInit,
+  Component,
+  EventEmitter,
+  HostListener,
+  inject,
+  Input,
+  OnDestroy,
+  Output,
+  ViewChild,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { SharedMaterialModule } from '../../shared/shared-material.module';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { ButtonComponent, IconButtonComponent, IconComponent, ModalDirective } from '@design-system-rte/angular';
 import { ParsedCardData } from '../../services/card-parser.service';
 import { CardPreviewComponent } from '../card/card-preview/card-preview.component';
 import { CardsService } from '../../services/cards.service';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { TranslateService } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { ModalStackService } from '../../services/modal-stack.service';
 
 @Component({
   selector: 'app-paste-preview-dialog',
   standalone: true,
-  imports: [CommonModule, SharedMaterialModule, CardPreviewComponent],
+  imports: [CommonModule, TranslateModule, ButtonComponent, IconButtonComponent, IconComponent, ModalDirective, CardPreviewComponent],
   templateUrl: './paste-preview-dialog.component.html',
   styleUrls: ['./paste-preview-dialog.component.scss'],
 })
-export class PastePreviewDialogComponent {
-  cards: ParsedCardData[];
+export class PastePreviewDialogComponent implements AfterViewInit, OnDestroy {
+  @Input() cards: ParsedCardData[] = [];
+  @Output() created = new EventEmitter<void>();
+  @Output() cancelled = new EventEmitter<void>();
+
+  @ViewChild('modalHost') modalHost!: ModalDirective;
+
+  localCards: ParsedCardData[] = [];
   isCreating = false;
   errorMessage: string | null = null;
 
   readonly cardsService = inject(CardsService);
-  readonly snackBar = inject(MatSnackBar);
   readonly translate = inject(TranslateService);
+  private readonly modalStackService = inject(ModalStackService);
+  private unregisterModal?: () => void;
 
   get currentDateExample(): string {
     const now = new Date();
@@ -34,17 +50,34 @@ export class PastePreviewDialogComponent {
     return `${day}/${month}/${year} ${hours}h${minutes}`;
   }
 
-  constructor(
-    public dialogRef: MatDialogRef<PastePreviewDialogComponent>,
-    @Inject(MAT_DIALOG_DATA) data: { cards: ParsedCardData[] }
-  ) {
-    this.cards = data.cards;
+  ngAfterViewInit(): void {
+    this.localCards = [...this.cards];
+    this.modalHost.showModal();
+    this.unregisterModal = this.modalStackService.registerCustomModal();
+  }
+
+  ngOnDestroy(): void {
+    this.unregisterModal?.();
+  }
+
+  // The DS modal has no output for closes it triggers itself (Escape, click outside),
+  // so without this the host never learns the dialog closed and can't reopen it.
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    this.cancelled.emit();
   }
 
   removeCard(index: number): void {
-    this.cards.splice(index, 1);
+    this.localCards.splice(index, 1);
 
-    if (this.cards.length === 0) this.dialogRef.close();
+    if (this.localCards.length === 0) {
+      this.cancelled.emit();
+      this.modalHost.close();
+    }
+  }
+
+  onCancelClick(): void {
+    this.cancelled.emit();
   }
 
   async createCards(): Promise<void> {
@@ -52,9 +85,9 @@ export class PastePreviewDialogComponent {
     this.errorMessage = null;
 
     try {
-      await this.cardsService.createMultipleCardsAsync(this.cards);
-      // Close the dialog after successful creation
-      this.dialogRef.close(true);
+      await this.cardsService.createMultipleCardsAsync(this.localCards);
+      this.created.emit();
+      this.modalHost.close();
     } catch (error: any) {
       this.isCreating = false;
       const errorMsg = error?.message || this.translate.instant('pastePreview.createError');

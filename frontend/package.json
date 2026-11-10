@@ -1,10 +1,10 @@
 {
   "name": "storylines-app",
-  "version": "1.33.3",
+  "version": "1.45.0",
   "scripts": {
     "env": "node scripts/generate-env.mjs",
     "ng": "ng",
-    "serve": "npm run env && ng serve --configuration development",
+    "serve": "npm run env && ng serve --configuration development --port 4200",
     "build": "npm run build:production",
     "build:production": "npm run env && ng build --configuration production",
     "build:okd-dev": "npm run env && ng build --configuration okd-dev",
@@ -27,8 +27,8 @@
     "@angular/platform-browser": "^19.1.0",
     "@angular/platform-browser-dynamic": "^19.1.0",
     "@angular/router": "^19.1.0",
-    "@design-system-rte/angular": "^1.5.0",
-    "@design-system-rte/core": "^1.5.0",
+    "@design-system-rte/angular": "^3.3.1",
+    "@design-system-rte/core": "^1.16.1",
     "angular-split": "^20.0.0",
     "hotkeys-js": "^3.13.15",
     "jdenticon": "^3.3.0",

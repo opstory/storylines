@@ -40,6 +40,15 @@
         (contextmenu)="onAttachmentRightClick($event, attachment)"
         (click)="onAttachmentClick($event, attachment)"
       >
+        <!-- Featured indicator -->
+        <mat-icon
+          *ngIf="isFeatured(attachment)"
+          class="featured-badge"
+          [matTooltip]="'attachments.featuredBadge' | translate"
+        >
+          star
+        </mat-icon>
+
         <!-- Image thumbnail -->
         <div *ngIf="attachment.is_image && attachment.has_thumbnail" class="attachment-thumbnail">
           <img
@@ -103,6 +112,22 @@
     <mat-icon>visibility</mat-icon>
     <span>{{ 'attachments.openAttachment' | translate }}</span>
   </button>
+  <button
+    mat-menu-item
+    (click)="setAsFeatured(selectedAttachment)"
+    *ngIf="selectedAttachment && !isFeatured(selectedAttachment)"
+  >
+    <mat-icon>star</mat-icon>
+    <span>{{ 'attachments.setAsFeatured' | translate }}</span>
+  </button>
+  <button
+    mat-menu-item
+    (click)="unsetAsFeatured(selectedAttachment)"
+    *ngIf="selectedAttachment && isFeatured(selectedAttachment)"
+  >
+    <mat-icon>star_outline</mat-icon>
+    <span>{{ 'attachments.unsetAsFeatured' | translate }}</span>
+  </button>
   <button mat-menu-item (click)="downloadAttachment(selectedAttachment)" *ngIf="selectedAttachment">
     <mat-icon>download</mat-icon>
     <span>{{ 'attachments.download' | translate }}</span>
@@ -125,3 +150,10 @@
   [style.height]="'1px'"
   [style.visibility]="'hidden'"
 ></div>
+
+<app-attachment-viewer-dialog
+  *ngIf="viewedAttachment"
+  [attachment]="viewedAttachment"
+  (closed)="viewedAttachment = null"
+  (deleted)="loadAttachments()"
+></app-attachment-viewer-dialog>

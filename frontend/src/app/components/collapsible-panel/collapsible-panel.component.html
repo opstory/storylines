@@ -2,6 +2,7 @@
   <!-- Panel Header -->
   <div class="panel-header">
     <div class="header-content" [class.vertical]="isCollapsed">
+      <!-- Panel name, icon & counter -->
       <button (click)="toggleCollapse()" class="header-button">
         <rte-icon
           *ngIf="icon"
@@ -11,6 +12,7 @@
         <span class="panel-title"> {{ headerTitle }}</span>
         <app-counter *ngIf="countValue !== null && !isCollapsed" [count]="countValue"></app-counter>
       </button>
+      <!-- actions -->
       <app-counter
         *ngIf="countValue !== null && isCollapsed"
         [count]="countValue"
@@ -19,7 +21,8 @@
       <rte-icon-button
         *ngIf="addItemTooltip && addButtonPosition === 'before'"
         name="add"
-        [matTooltip]="addItemTooltip"
+        [disabled]="addItemDisabled"
+        [matTooltip]="resolvedAddItemTooltip"
         (click)="$event.stopPropagation(); onAddItemClicked()"
         class="add-item-btn"
         appearance="filled"
@@ -28,13 +31,21 @@
         size="l"
       >
       </rte-icon-button>
+
+      <!-- Spacer -->
+      <div style="flex: 1"></div>
+
+      <!-- Header actions -->
       <ng-content select="[slot=header-actions]"></ng-content>
+
+      <!-- Add item button -->
       <rte-icon-button
+        class="add-item-btn-after"
         *ngIf="addItemTooltip && addButtonPosition === 'after'"
         name="add"
-        [matTooltip]="addItemTooltip"
+        [disabled]="addItemDisabled"
+        [matTooltip]="resolvedAddItemTooltip"
         (click)="$event.stopPropagation(); onAddItemClicked()"
-        class="add-item-btn"
         appearance="filled"
         variant="text"
         icon

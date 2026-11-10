@@ -1,9 +1,26 @@
-<!-- Workspace header -->
-<app-workspace-header />
+<app-new-card-dialog
+  *ngIf="newCardDialogData"
+  [data]="newCardDialogData"
+  (confirm)="onNewCardConfirm($event)"
+  (cancel)="onNewCardDialogCancel()"
+></app-new-card-dialog>
+
+<app-paste-preview-dialog
+  *ngIf="pastePreviewCards"
+  [cards]="pastePreviewCards"
+  (created)="onPastePreviewClosed()"
+  (cancelled)="onPastePreviewClosed()"
+></app-paste-preview-dialog>
+
+<!-- Loading state while the workspace's cards/storylines are (re)fetched -->
+<div class="workspace-loading" *ngIf="loading$ | async">
+  <mat-spinner diameter="48" strokeWidth="3" color="primary"></mat-spinner>
+</div>
 
 <!-- Workspace with angular-split panels -->
 <as-split
-  class="content"
+  *ngIf="!(loading$ | async)"
+  class="content fadeIn"
   unit="pixel"
   direction="horizontal"
   [useTransition]="true"

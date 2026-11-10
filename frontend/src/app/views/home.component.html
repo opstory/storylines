@@ -1,28 +1,104 @@
-<div class="app-container">
-  <!-- Top header -->
-  <app-header [workspaceName]="workspaceName$ | async" />
+<rte-side-nav
+  class="app-side-nav"
+  [class.has-edition-logo]="editionLogo"
+  [style.--edition-logo]="editionLogo"
+  [class.has-profile-avatar]="profileAvatar"
+  [style.--profile-avatar]="profileAvatar"
+  appearance="brand"
+  contrast="high"
+  [collapsible]="true"
+  [isCollapsed]="true"
+  [headerConfig]="sideNavHeader"
+  [items]="navItems"
+  [footerItems]="footerNavItems"
+  (itemClicked)="onNavItemClicked($event)"
+>
+  <div content class="app-container">
+    <!-- Workspace toolbar: breadcrumbs, KPIs and workspace actions -->
+    <app-header *ngIf="workspaceName$ | async as workspaceName" [workspaceName]="workspaceName" />
 
-  <!-- Main content -->
-  <div class="main-content">
-    <!-- Changing Panel (left side) -->
-    <div class="changing-panel-container" *ngIf="showChangingPanel$ | async">
-      <app-changing-panel></app-changing-panel>
-    </div>
-
-    <!-- Router & page content -->
-    <div class="content">
-      <router-outlet></router-outlet>
-    </div>
-
-    <!-- Notification Panel -->
-    <div
-      class="notification-panel-overlay"
-      *ngIf="showNotificationPanel$ | async"
-      (click)="hideNotificationPanel()"
-    >
-      <div class="notification-panel-container" (click)="$event.stopPropagation()">
-        <app-notification-panel></app-notification-panel>
+    <!-- Main content -->
+    <div class="main-content">
+      <!-- Changing Panel (left side) -->
+      <div class="changing-panel-container" *ngIf="showChangingPanel$ | async">
+        <app-changing-panel></app-changing-panel>
       </div>
+
+      <!-- Router & page content -->
+      <div class="content">
+        <router-outlet></router-outlet>
+      </div>
+
+      <!-- Reminders Panel (workspace only, reminders are per workspace) -->
+      <div
+        class="notification-panel-overlay"
+        *ngIf="(showNotificationPanel$ | async) && (workspaceName$ | async)"
+        (click)="hideNotificationPanel()"
+      >
+        <div class="notification-panel-container" (click)="$event.stopPropagation()">
+          <app-notification-panel></app-notification-panel>
+        </div>
+      </div>
+
+      <!-- Deleted Cards Panel (workspace only) -->
+      <div
+        class="notification-panel-overlay"
+        *ngIf="(showDeletedCardsPanel$ | async) && (workspaceName$ | async)"
+        (click)="hideDeletedCardsPanel()"
+      >
+        <div class="notification-panel-container" (click)="$event.stopPropagation()">
+          <app-deleted-cards-panel></app-deleted-cards-panel>
+        </div>
+      </div>
+
+      <!-- Global Search Panel -->
+      <app-global-search-panel *ngIf="showGlobalSearchPanel$ | async" />
     </div>
   </div>
+</rte-side-nav>
+
+<!-- Profile menu. The side nav only reports clicks on its items, so the menu hangs off an
+     invisible anchor laid over the profile item when it opens -->
+<div
+  rteDropdown
+  rteDropdownPosition="right"
+  rteDropdownAlignment="end"
+  [rteDropdownOffset]="8"
+  [rteDropdownAutoOpen]="false"
+  [rteDropdownIsOpen]="isProfileMenuOpen"
+  (menuEvent)="onProfileMenuEvent($event)"
+  (clickedOutside)="closeProfileMenu()"
+  (closedDropdown)="isProfileMenuOpen = false"
+>
+  <div rteDropdownTrigger class="profile-menu-anchor" [ngStyle]="profileMenuAnchorStyle"></div>
+  <rte-dropdown-menu [items]="profileMenuItems">
+    <ng-template rteDropdownMenuHeader>
+      <div class="user-info-header" *ngIf="userInfo">
+        <svg
+          width="40"
+          height="40"
+          [data-jdenticon-value]="userInfo.username"
+          class="profile-avatar"
+        ></svg>
+        <div class="user-info-text">
+          <div class="user-name-row">
+            <span class="user-name">{{ userInfo.name }}</span>
+            <rte-icon
+              *ngIf="userInfo.is_admin"
+              class="admin-icon"
+              name="admin-panel-settings"
+              [size]="16"
+              [matTooltip]="'header.admin' | translate"
+            />
+          </div>
+          <div class="user-email">{{ userInfo.email }}</div>
+        </div>
+      </div>
+    </ng-template>
+    <ng-template rteDropdownMenuFooter>
+      <div class="app-version">{{ appName }} {{ appVersion }}</div>
+    </ng-template>
+  </rte-dropdown-menu>
 </div>
+
+<app-help-dialog *ngIf="isHelpDialogOpen" (closed)="isHelpDialogOpen = false" />

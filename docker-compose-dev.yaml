@@ -22,17 +22,30 @@ services:
     volumes:
       - rte_mongodb_data:/data/db
 
-  minio:
-    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+  mongo-express:
+    image: mongo-express:latest
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "8081:8081"
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
-    command: server /data --console-address ":9001"
+      ME_CONFIG_MONGODB_ADMINUSERNAME: admin
+      ME_CONFIG_MONGODB_ADMINPASSWORD: password
+      ME_CONFIG_MONGODB_SERVER: mongodb
+      ME_CONFIG_MONGODB_URL: mongodb://admin:password@mongodb:27017/
+      ME_CONFIG_BASICAUTH_USERNAME: admin
+      ME_CONFIG_BASICAUTH_PASSWORD: admin
+
+  # S3-compatible object storage (attachments). `weed mini` runs master, volume, filer and S3 in one process.
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.48
+    ports:
+      - "8333:8333" # S3 API
+      - "23646:23646" # Admin UI
+    environment:
+      AWS_ACCESS_KEY_ID: minioadmin
+      AWS_SECRET_ACCESS_KEY: minioadmin
+    command: mini -dir=/data -ip.bind=0.0.0.0
     volumes:
-      - rte_minio_data:/data
+      - rte_seaweedfs_data:/data
 
   prefect:
     image: prefecthq/prefect:3.5.0-python3.14
@@ -43,4 +56,4 @@ services:
 volumes:
   rte_keycloak_data:
   rte_mongodb_data:
-  rte_minio_data:
+  rte_seaweedfs_data:

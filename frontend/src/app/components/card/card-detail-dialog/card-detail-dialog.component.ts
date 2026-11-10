@@ -1,10 +1,19 @@
-import { Component, OnInit, OnDestroy, inject, HostListener, ViewChild } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  OnDestroy,
+  inject,
+  HostListener,
+  Injector,
+  ViewChild,
+} from '@angular/core';
+import { Overlay } from '@angular/cdk/overlay';
 import { CommonModule } from '@angular/common';
 import { SharedMaterialModule } from '../../../shared/shared-material.module';
 import { FormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef, MatDialog } from '@angular/material/dialog';
 import { KeyboardShortcutService } from '../../../services/keyboard-shortcut.service';
-import { Card } from '../../../models/card';
+import { Card, CardStatus, CardType } from '../../../models/card';
 import { OrganizationStoreService } from '../../../services/organization-store.service';
 import { ApiService } from '../../../services/api.service';
 import { CardsService } from '../../../services/cards.service';
@@ -12,17 +21,27 @@ import { StorylineService } from '../../../services/storyline.service';
 import { CollectionService } from '../../../services/collections.service';
 import { Storyline } from '../../../models/storyline';
 import { Collection } from '../../../models/organizations';
-import { firstValueFrom, Observable, take } from 'rxjs';
+import { firstValueFrom, Observable, Subject, take, takeUntil } from 'rxjs';
+import { filter, map } from 'rxjs/operators';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { CardMenuComponent, CardMenuAction } from '../card-menu/card-menu.component';
+import {
+  CopyToWorkspaceDialogComponent,
+  CopyToWorkspaceDialogResult,
+} from '../../copy-to-workspace-dialog/copy-to-workspace-dialog.component';
+import { DeadlineMenuComponent } from '../deadline-menu/deadline-menu.component';
+import { ReminderMenuComponent } from '../reminder-menu/reminder-menu.component';
 import { MatChipInputEvent } from '@angular/material/chips';
 import { COMMA, ENTER } from '@angular/cdk/keycodes';
 import { AttachmentManagerComponent } from '../../attachment-manager/attachment-manager.component';
+import { AttachmentViewerDialogComponent } from '../../attachment-viewer-dialog/attachment-viewer-dialog.component';
+import { AttachmentService, Attachment } from '../../../services/attachment.service';
 import { AuditTrailComponent } from '../../audit-trail/audit-trail.component';
 import { Router } from '@angular/router';
 import { Location } from '@angular/common';
 import { StorylineBadgeComponent } from '../storyline-badge/storyline-badge.component';
+import { TagBadgeComponent } from '../tag-badge/tag-badge.component';
 import { NgxJdenticonModule } from 'ngx-jdenticon';
 import { CardContentFormatterService } from '../../../services/card-content-formatter.service';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
@@ -35,11 +54,21 @@ import {
 } from '../../item-selector/item-selector.component';
 import { AddStorylineDialogComponent } from '../../../views/app/workspace/storyline/add-storyline-dialog/add-storyline-dialog.component';
 import {
+  ButtonComponent as RteButtonComponent,
   IconComponent as RteIconComponent,
   LinkComponent as RteLinkComponent,
   IconButtonComponent as RteIconButtonComponent,
+  SwitchComponent as RteSwitchComponent,
+  TabComponent as RteTabComponent,
   TagComponent as RteTagComponent,
 } from '@design-system-rte/angular';
+import { TabItemProps } from '@design-system-rte/core/components/tab/tab.interface';
+import { NerDisplayComponent, NerEntity } from '../ner-display/ner-display.component';
+import { MentionController } from '../../../shared/mention/mention.controller';
+import { highlightMentions } from '../../../shared/mention/mention.util';
+import { MentionHighlightPipe } from '../../../shared/mention/mention-highlight.pipe';
+import { TodoStatusToggleComponent } from '../todo-status-toggle/todo-status-toggle.component';
+import { UserNamePipe } from '../../../shared/user-name.pipe';
 
 interface CardDetailDialogData {
   card: Card;
@@ -57,15 +86,26 @@ interface CardDetailDialogData {
     SharedMaterialModule,
     FormsModule,
     CardMenuComponent,
+    DeadlineMenuComponent,
+    ReminderMenuComponent,
     AttachmentManagerComponent,
+    AttachmentViewerDialogComponent,
     AuditTrailComponent,
     StorylineBadgeComponent,
+    TagBadgeComponent,
     NgxJdenticonModule,
     ItemSelectorComponent,
+    RteButtonComponent,
     RteIconComponent,
     RteLinkComponent,
     RteIconButtonComponent,
+    RteSwitchComponent,
+    RteTabComponent,
     RteTagComponent,
+    NerDisplayComponent,
+    MentionHighlightPipe,
+    TodoStatusToggleComponent,
+    UserNamePipe,
   ],
 })
 export class CardDetailDialogComponent implements OnInit, OnDestroy {
@@ -82,6 +122,9 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
   readonly cardContentFormatterService = inject(CardContentFormatterService);
   readonly sanitizer = inject(DomSanitizer);
   readonly translate = inject(TranslateService);
+  readonly attachmentService = inject(AttachmentService);
+  readonly overlay = inject(Overlay);
+  readonly injector = inject(Injector);
 
   @ViewChild(AttachmentManagerComponent)
   attachmentManager!: AttachmentManagerComponent;
@@ -96,31 +139,52 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
   isDeleting = false;
   isConfirmDialogOpen = false;
 
-  // Title editing properties
+  // Title & description editing properties: the card opens in preview, "Edit" switches
+  // the title & description to text fields until saved or cancelled
+  isEditing = false;
   editedTitle = '';
   titleChanged = false;
-  showSaveSuccess = false;
+  editedDescription = '';
+  descriptionChanged = false;
   editedTags: string[] = [];
   editedCollection: string | null = null;
   availableCollections: Collection[] = [];
   newTag = '';
   readonly separatorKeysCodes = [ENTER, COMMA] as const;
 
+  // "@" mentions in the title and description textareas
+  organizationUserIds: string[] = [];
+  readonly titleMention = new MentionController(
+    this.overlay,
+    this.injector,
+    () => this.organizationUserIds
+  );
+  readonly descriptionMention = new MentionController(
+    this.overlay,
+    this.injector,
+    () => this.organizationUserIds
+  );
+
   // Card menu actions
   public cardMenuActions: CardMenuAction = {
     copyContent: () => this.copyCardContent(),
     deleteCard: () => this.deleteCard(),
-    toggleReminder: () => this.toggleReminder(),
+    // Just gates the menu entry; the reminder submenu's own outputs (wired on
+    // <app-card-menu>) handle the actual edit/remove
+    editReminder: () => {},
     toggleHighPriority: () => this.toggleHighPriority(),
-    toggleOnGoing: () => this.toggleOnGoing(),
+    setStatus: (status: CardStatus) => this.setStatus(status),
+    // No editDeadline here: the right panel has its own deadline row
+    setType: (type: CardType) => this.setType(type),
     toggleUnread: () => this.toggleUnread(),
     toggleSticky: () => this.toggleSticky(),
     editCollection: () => {},
     editStorylines: () => {},
-    copyUrl: () => {
-      this.card.copyUrl();
+    copyToWorkspace: () => this.openCopyToWorkspaceDialog(),
+    copyUrl: async () => {
+      const success = await this.card.copyUrl();
       this.snackBar.open(
-        this.translate.instant('cards.urlCopied'),
+        this.translate.instant(success ? 'cards.urlCopied' : 'common.copyError'),
         this.translate.instant('common.close'),
         {
           duration: 3000,
@@ -145,15 +209,33 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
   storylineSelectorItems: ItemSelectorItem[] = [];
   storylineSelectedIds: Set<string> = new Set();
 
+  // Tab navigation
+  selectedTabId = 'preview';
+  tabOptions: TabItemProps[] = [];
+  commentCount = 0;
+
+  // Highlight the NER keywords in the preview, when the card has any
+  showNer = true;
+
+  // Featured attachment full-size preview
+  featuredAttachment: Attachment | null = null;
+  viewedAttachment: Attachment | null = null;
+  featuredAttachmentImageUrl: string | null = null;
+  isFeaturedAttachmentImageLoading = false;
+  private loadedFeaturedAttachmentId: string | null = null;
+
   // Markdown rendering
   renderedTitle: SafeHtml | null = null;
+  renderedDescription: SafeHtml | null = null;
   private md = new MarkdownIt().use(markdownItTaskLists);
+  private destroy$ = new Subject<void>();
 
   constructor() {
     this.card = this.dialogData.card;
     this.cardsService = this.dialogData.cardsService;
     this.storylineService = this.dialogData.storylineService;
     this.editedTitle = this.card.title;
+    this.editedDescription = this.card.description ?? '';
     this.editedTags = [...this.card.tags];
     this.editedCollection = this.card.collection_id;
 
@@ -163,59 +245,225 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     // Get all available storylines
     this.allStorylines$ = this.storylineService.getAllStorylines();
 
-    // Get collections observable
-    this.collections$ = this.collectionService.collections$;
+    // Get collections observable (excludes dynamic collections: their membership can't be edited by hand)
+    this.collections$ = this.collectionService.manualCollections$;
 
     // Get available collections
-    this.availableCollections = this.collectionService.getCollections();
+    this.availableCollections = this.collectionService.getManualCollections();
+
+    this.tabOptions = this.buildTabOptions();
   }
 
   async ngOnInit(): Promise<void> {
     // Update URL to card detail
     this.location.go(`/workspaces/${this.card.workspace_id}/cards/${this.card._id}`);
 
-    // Render card title as markdown
+    // Render card title and description as markdown
     this.renderTitle();
+    this.renderDescription();
 
-    // Register delete card shortcut
-    this.keyboardShortcutService.registerShortcut(this.deleteCardShortcut, async () => {
-      if (this.isDeleting || this.isConfirmDialogOpen) return;
-      const dialogRef = this.dialog.open(ConfirmDialogComponent, {
-        width: '350px',
-        data: {
-          title: this.translate.instant('cards.detail.confirmDeleteTitle'),
-          message: this.translate.instant('cards.detail.confirmDeleteMessage'),
-          confirmButtonText: this.translate.instant('cards.detail.deleteConfirm'),
-          cancelButtonText: this.translate.instant('common.cancel'),
-        },
-      });
-      this.isConfirmDialogOpen = true;
-      dialogRef.afterClosed().subscribe(result => {
-        this.isConfirmDialogOpen = false;
-        if (result === true) {
-          this.deleteCard();
-        }
-      });
+    // Load the featured attachment, if any, for its preview at the top of the preview tab
+    this.loadFeaturedAttachment();
+
+    // Candidate list for "@" mentions in the title and description
+    this.organizationStore.getOrganizationUsers().then(userIds => {
+      this.organizationUserIds = userIds;
     });
 
-    // Register copy card content shortcut
-    this.keyboardShortcutService.registerShortcut(this.copyCardContentShortcut, async () => {
-      await this.copyCardContent();
-    });
+    // Register delete card shortcut. `allowInDialog` because this dialog is itself
+    // a MatDialog: without it, the shortcut would gate itself off the moment it opens.
+    this.keyboardShortcutService.registerShortcut(
+      this.deleteCardShortcut,
+      async () => {
+        if (this.isDeleting || this.isConfirmDialogOpen) return;
+        const dialogRef = this.dialog.open(ConfirmDialogComponent, {
+          width: '350px',
+          data: {
+            title: this.translate.instant('cards.detail.confirmDeleteTitle'),
+            message: this.translate.instant('cards.detail.confirmDeleteMessage'),
+            confirmButtonText: this.translate.instant('cards.detail.deleteConfirm'),
+            cancelButtonText: this.translate.instant('common.cancel'),
+          },
+        });
+        this.isConfirmDialogOpen = true;
+        dialogRef.afterClosed().subscribe(result => {
+          this.isConfirmDialogOpen = false;
+          if (result === true) {
+            this.deleteCard();
+          }
+        });
+      },
+      undefined,
+      true
+    );
+
+    // Register copy card content shortcut. Only intercepted when nothing is
+    // selected in the dialog, so selecting text and pressing Ctrl+C still runs the
+    // browser's native copy instead of being hijacked into copying the whole card.
+    this.keyboardShortcutService.registerShortcut(
+      this.copyCardContentShortcut,
+      async () => {
+        await this.copyCardContent();
+      },
+      () => !window.getSelection()?.toString(),
+      true
+    );
 
     // Register save shortcut
-    this.keyboardShortcutService.registerShortcut(this.saveShortcut, async () => {
-      if (this.titleChanged) this.saveChanges();
-    });
+    this.keyboardShortcutService.registerShortcut(
+      this.saveShortcut,
+      async () => {
+        if (this.hasUnsavedChanges()) this.saveChanges();
+      },
+      undefined,
+      true
+    );
+
+    // Keep the local card in sync with WebSocket-driven updates from CardsService
+    this.cardsService.cards$
+      .pipe(
+        takeUntil(this.destroy$),
+        map(cards => cards.find(c => c._id === this.card._id)),
+        filter((card): card is Card => !!card)
+      )
+      .subscribe(updatedCard => {
+        // Preserve unsaved title/description edits; update everything else
+        const savedTitle = this.titleChanged ? this.card.title : updatedCard.title;
+        const savedDescription = this.descriptionChanged
+          ? this.card.description
+          : updatedCard.description;
+        Object.assign(this.card, updatedCard);
+        if (!this.titleChanged) {
+          this.editedTitle = updatedCard.title;
+          this.renderTitle();
+        } else {
+          this.card.title = savedTitle;
+        }
+        if (!this.descriptionChanged) {
+          this.editedDescription = updatedCard.description ?? '';
+          this.renderDescription();
+        } else {
+          this.card.description = savedDescription;
+        }
+        this.loadFeaturedAttachment();
+      });
   }
 
   ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
     this.keyboardShortcutService.unregisterShortcut(this.deleteCardShortcut);
     this.keyboardShortcutService.unregisterShortcut(this.copyCardContentShortcut);
     this.keyboardShortcutService.unregisterShortcut(this.saveShortcut);
+    this.titleMention.close();
+    this.descriptionMention.close();
+
+    if (this.featuredAttachmentImageUrl) URL.revokeObjectURL(this.featuredAttachmentImageUrl);
 
     // Restore previous URL
     this.location.go(`/workspaces/${this.card.workspace_id}`);
+  }
+
+  hasNerContent(): boolean {
+    return this.nerEntities('title').length > 0 || this.hasDescriptionNer();
+  }
+
+  hasDescriptionNer(): boolean {
+    return !!this.card.description && this.nerEntities('description').length > 0;
+  }
+
+  // content.ner is either the legacy flat list of title entities, or { title, description }
+  nerEntities(field: 'title' | 'description'): NerEntity[] {
+    const ner = this.card.content?.['ner'];
+    const NO_NER_ENTITIES: NerEntity[] = [];
+    if (Array.isArray(ner)) return field === 'title' ? ner : NO_NER_ENTITIES;
+    const entities = ner?.[field];
+    return Array.isArray(entities) ? entities : NO_NER_ENTITIES;
+  }
+
+  private buildTabOptions(): TabItemProps[] {
+    return [
+      {
+        id: 'preview',
+        panelId: 'panel-preview',
+        label: this.translate.instant('cards.detail.tabPreview'),
+      },
+      {
+        id: 'comments',
+        panelId: 'panel-comments',
+        label: this.translate.instant('cards.detail.tabComments'),
+        // The DS tab renders its badge (merely transparent, still taking room) as soon as
+        // any badge field is set, ignoring showBadge: only set them when there's a count
+        ...(this.commentCount > 0 && {
+          badgeCount: this.commentCount,
+          badgeContent: 'number' as const,
+          badgeType: 'neutral' as const,
+        }),
+      },
+      {
+        id: 'history',
+        panelId: 'panel-history',
+        label: this.translate.instant('cards.detail.tabHistory'),
+      },
+    ];
+  }
+
+  onCommentCountChange(count: number): void {
+    if (count === this.commentCount) return;
+    this.commentCount = count;
+    this.tabOptions = this.buildTabOptions();
+  }
+
+  onNerToggle(event: Event): void {
+    this.showNer = (event.target as HTMLInputElement).checked;
+  }
+
+  onTabChange(tabId: string): void {
+    this.selectedTabId = tabId;
+  }
+
+  private loadFeaturedAttachment(): void {
+    const attachmentId = this.card.featured_attachment_id;
+    if (attachmentId === this.loadedFeaturedAttachmentId) return;
+    this.loadedFeaturedAttachmentId = attachmentId;
+
+    if (this.featuredAttachmentImageUrl) {
+      URL.revokeObjectURL(this.featuredAttachmentImageUrl);
+      this.featuredAttachmentImageUrl = null;
+    }
+    this.featuredAttachment = null;
+
+    if (!attachmentId) return;
+
+    this.attachmentService.getAttachment(attachmentId).subscribe({
+      next: attachment => {
+        this.featuredAttachment = attachment;
+        if (attachment.is_image) this.loadFeaturedAttachmentImage(attachment.id);
+      },
+    });
+  }
+
+  private loadFeaturedAttachmentImage(attachmentId: string): void {
+    this.isFeaturedAttachmentImageLoading = true;
+    this.attachmentService.downloadAttachment(attachmentId).subscribe({
+      next: blob => {
+        this.featuredAttachmentImageUrl = URL.createObjectURL(blob);
+        this.isFeaturedAttachmentImageLoading = false;
+      },
+      error: () => (this.isFeaturedAttachmentImageLoading = false),
+    });
+  }
+
+  getFeaturedAttachmentIcon(): string {
+    return this.featuredAttachment
+      ? this.attachmentService.getFileRteIcon(this.featuredAttachment.content_type)
+      : '';
+  }
+
+  openFeaturedAttachmentDetails(): void {
+    if (!this.featuredAttachment) return;
+
+    this.viewedAttachment = this.featuredAttachment;
   }
 
   closeDialog(): void {
@@ -231,17 +479,30 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     this.menuOpen = !this.menuOpen;
   }
 
+  startEditing(): void {
+    this.editedTitle = this.card.title;
+    this.editedDescription = this.card.description ?? '';
+    this.isEditing = true;
+  }
+
   onTitleInput(): void {
     this.titleChanged = this.editedTitle.trim() !== this.card.title.trim();
-    if (this.titleChanged) {
-      this.showSaveSuccess = false;
-    }
+  }
+
+  onDescriptionInput(): void {
+    this.descriptionChanged =
+      this.editedDescription.trim() !== (this.card.description ?? '').trim();
+  }
+
+  // Title and description share one save button, so they are saved together
+  hasUnsavedChanges(): boolean {
+    return this.titleChanged || this.descriptionChanged;
   }
 
   async saveChanges(): Promise<void> {
     if (!this.editedTitle.trim()) {
       this.snackBar.open(
-        this.translate.instant('cards.detail.emptyContentError'),
+        this.translate.instant('cards.detail.emptyTitleError'),
         this.translate.instant('common.close'),
         {
           duration: 3000,
@@ -250,22 +511,32 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (!this.titleChanged) {
+    if (!this.hasUnsavedChanges()) {
       return;
     }
 
     try {
-      // Update title
-      this.cardsService.updateCard(this.card._id, { title: this.editedTitle.trim() });
+      // An emptied description is sent as null, which clears it server-side
+      const update: { title?: string; description?: string | null } = {};
+      if (this.titleChanged) update.title = this.editedTitle.trim();
+      if (this.descriptionChanged) update.description = this.editedDescription.trim() || null;
+
+      this.cardsService.updateCard(this.card._id, update);
       this.card.title = this.editedTitle.trim();
+      this.card.description = this.editedDescription.trim() || null;
 
-      // Update rendered title immediately for better UX
-      const htmlContent = this.md.render(this.editedTitle.trim());
-      this.renderedTitle = this.sanitizer.bypassSecurityTrustHtml(htmlContent);
+      // Update the rendered markdown immediately for better UX
+      this.renderTitle();
+      this.renderDescription();
 
-      // Show success message
       this.titleChanged = false;
-      this.showSaveSuccess = true;
+      this.descriptionChanged = false;
+      this.stopEditing();
+      this.snackBar.open(
+        this.translate.instant('cards.detail.saved'),
+        this.translate.instant('common.close'),
+        { duration: 3000 }
+      );
     } catch (error) {
       console.error('Error updating card:', error);
       this.snackBar.open(
@@ -280,8 +551,16 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
 
   cancelChanges(): void {
     this.editedTitle = this.card.title;
+    this.editedDescription = this.card.description ?? '';
     this.titleChanged = false;
-    this.showSaveSuccess = false;
+    this.descriptionChanged = false;
+    this.stopEditing();
+  }
+
+  private stopEditing(): void {
+    this.isEditing = false;
+    this.titleMention.close();
+    this.descriptionMention.close();
   }
 
   // Tag editing methods
@@ -308,10 +587,39 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     }
   }
 
-  onTitleKeydown(event: KeyboardEvent): void {
+  // Shared by the title and description textareas
+  onEditKeydown(event: KeyboardEvent): void {
     if (event.key === 'Enter' && event.ctrlKey) {
       this.saveChanges();
     }
+  }
+
+  // Title textarea: lets the mention popup intercept navigation keys first
+  onTitleKeydown(event: KeyboardEvent): void {
+    if (this.titleMention.handleKeydown(event)) return;
+    this.onEditKeydown(event);
+  }
+
+  onTitleRawInput(event: Event): void {
+    this.titleMention.handleInput(event);
+  }
+
+  onTitleBlur(): void {
+    this.titleMention.close();
+  }
+
+  // Description textarea: lets the mention popup intercept navigation keys first
+  onDescriptionKeydown(event: KeyboardEvent): void {
+    if (this.descriptionMention.handleKeydown(event)) return;
+    this.onEditKeydown(event);
+  }
+
+  onDescriptionRawInput(event: Event): void {
+    this.descriptionMention.handleInput(event);
+  }
+
+  onDescriptionBlur(): void {
+    this.descriptionMention.close();
   }
 
   renderTitle(): void {
@@ -320,10 +628,35 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     this.renderedTitle = this.sanitizer.bypassSecurityTrustHtml(htmlContent);
   }
 
+  renderDescription(): void {
+    if (!this.card.description) {
+      this.renderedDescription = null;
+      return;
+    }
+    const htmlContent = highlightMentions(this.md.render(this.card.description));
+    this.renderedDescription = this.sanitizer.bypassSecurityTrustHtml(htmlContent);
+  }
+
   async copyCardContent(): Promise<void> {
     if (!this.card) return;
 
     await this.cardContentFormatterService.copySingleCard(this.card);
+  }
+
+  openCopyToWorkspaceDialog(): void {
+    const dialogRef = this.dialog.open(CopyToWorkspaceDialogComponent, {
+      data: { cardCount: 1 },
+      width: '420px',
+    });
+
+    dialogRef.afterClosed().subscribe((result?: CopyToWorkspaceDialogResult) => {
+      if (!result) return;
+      this.cardsService.copyCardsToWorkspace(
+        [this.card._id],
+        result.organizationId,
+        result.workspaceId
+      );
+    });
   }
 
   async deleteCard(): Promise<void> {
@@ -365,36 +698,28 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     }));
   }
 
-  async toggleReminder(): Promise<void> {
-    try {
-      const newReminderDate = this.card.hasActiveReminder()
-        ? null
-        : new Date(Date.now() + 60 * 60 * 1000); // 1 hour from now
+  setReminder(reminder_date: Date): void {
+    const hadReminder = this.card.hasActiveReminder();
+    this.cardsService.setCardReminder(this.card._id, reminder_date);
+    this.card.reminder_date = reminder_date;
+    this.card.reminder_acknowledged = false;
 
-      // Use the API service directly to ensure proper field mapping
-      const updateObservable = await this.apiService.updateCard(
-        this.card.workspace_id,
-        this.card._id,
-        { reminder_date: newReminderDate?.toISOString() } as any // Convert to backend format
-      );
+    this.snackBar.open(
+      this.translate.instant(hadReminder ? 'reminders.updated' : 'reminders.added'),
+      this.translate.instant('common.close'),
+      { duration: 3000 }
+    );
+  }
 
-      updateObservable.subscribe(() => {
-        this.card.reminder_date = newReminderDate;
-        const message = newReminderDate
-          ? this.translate.instant('cards.detail.reminderEnabled')
-          : this.translate.instant('cards.detail.reminderDisabled');
-        this.snackBar.open(message, this.translate.instant('common.close'), { duration: 3000 });
-      });
-    } catch (error) {
-      console.error('Error updating reminder:', error);
-      this.snackBar.open(
-        this.translate.instant('cards.detail.reminderUpdateError'),
-        this.translate.instant('common.close'),
-        {
-          duration: 3000,
-        }
-      );
-    }
+  clearReminder(): void {
+    this.cardsService.setCardReminder(this.card._id, null);
+    this.card.reminder_date = null;
+
+    this.snackBar.open(
+      this.translate.instant('reminders.removed'),
+      this.translate.instant('common.close'),
+      { duration: 3000 }
+    );
   }
 
   async toggleHighPriority(): Promise<void> {
@@ -426,22 +751,26 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     }
   }
 
-  async toggleOnGoing(): Promise<void> {
+  async setStatus(status: CardStatus): Promise<void> {
     try {
-      const newOnGoingState = !this.card.on_going;
-
       const updateObservable = await this.apiService.updateCard(
         this.card.workspace_id,
         this.card._id,
-        { on_going: newOnGoingState } as any
+        { status } as any
       );
 
       updateObservable.subscribe(() => {
-        this.card.on_going = newOnGoingState;
-        const message = newOnGoingState
-          ? this.translate.instant('cards.detail.markedOngoing')
-          : this.translate.instant('cards.detail.markedDone');
-        this.snackBar.open(message, this.translate.instant('common.close'), { duration: 3000 });
+        this.card.status = status;
+        const messages: { [key in CardStatus]: string } = {
+          ongoing: 'cards.detail.markedOngoing',
+          done: 'cards.detail.markedDone',
+          expired: 'cards.detail.markedExpired',
+        };
+        this.snackBar.open(
+          this.translate.instant(messages[status]),
+          this.translate.instant('common.close'),
+          { duration: 3000 }
+        );
       });
     } catch (error) {
       console.error('Error updating status:', error);
@@ -453,6 +782,39 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
         }
       );
     }
+  }
+
+  setType(type: CardType): void {
+    if (this.card.type === type) return;
+
+    this.cardsService.setCardType(this.card._id, type);
+
+    // Keep the open dialog in step with what the backend does to a card that
+    // stops being a todo
+    this.card.type = type;
+    if (type === 'info') {
+      this.card.status = 'ongoing';
+      this.card.deadline = null;
+    }
+
+    this.snackBar.open(
+      this.translate.instant(
+        type === 'todo' ? 'cards.detail.convertedToTodo' : 'cards.detail.convertedToInfo'
+      ),
+      this.translate.instant('common.close'),
+      { duration: 3000 }
+    );
+  }
+
+  setDeadline(deadline: Date | null): void {
+    this.cardsService.setCardDeadline(this.card._id, deadline);
+    this.card.deadline = deadline;
+
+    this.snackBar.open(
+      this.translate.instant(deadline ? 'deadlines.updated' : 'deadlines.removed'),
+      this.translate.instant('common.close'),
+      { duration: 3000 }
+    );
   }
 
   async toggleUnread(): Promise<void> {
@@ -523,6 +885,17 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
   }
 
   onSelectorOpenStorylineDialog(name: string): void {
+    if (!this.storylineService.hasCapacityForNewStoryline()) {
+      this.snackBar.open(
+        this.translate.instant('storylinePanel.maxReachedTooltip', {
+          max: this.storylineService.maxStorylines,
+        }),
+        this.translate.instant('common.close'),
+        { duration: 3000 }
+      );
+      return;
+    }
+
     const dialogRef = this.dialog.open(AddStorylineDialogComponent, {
       width: '400px',
       data: {},
@@ -530,17 +903,28 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
 
     dialogRef.afterClosed().subscribe(result => {
       if (result) {
-        this.storylineService.addStoryline(result, (created: any) => {
-          // Add the card to the newly created storyline
-          this.storylineService.addCardToStoryline(created._id, this.card, this.cardsService);
-          this.snackBar.open(
-            this.translate.instant('cards.detail.storylineCreatedAssigned', { name: result }),
-            this.translate.instant('common.close'),
-            {
+        this.storylineService.addStoryline(
+          result.name,
+          result.colorIndex,
+          (created: any) => {
+            // Add the card to the newly created storyline
+            this.storylineService.addCardToStoryline(created._id, this.card, this.cardsService);
+            this.snackBar.open(
+              this.translate.instant('cards.detail.storylineCreatedAssigned', {
+                name: result.name,
+              }),
+              this.translate.instant('common.close'),
+              {
+                duration: 3000,
+              }
+            );
+          },
+          message => {
+            this.snackBar.open(message, this.translate.instant('common.close'), {
               duration: 3000,
-            }
-          );
-        });
+            });
+          }
+        );
       }
     });
   }
@@ -612,7 +996,7 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
       this.collectionService
         .createCollection(this.cardsService.workspaceId, collectionName)
         .then(() => {
-          this.availableCollections = this.collectionService.getCollections();
+          this.availableCollections = this.collectionService.getManualCollections();
           const newCollection = this.availableCollections.find(c => c.name === collectionName);
           if (newCollection) {
             this.cardsService.updateCard(this.card._id, { collection_id: newCollection._id });
@@ -699,7 +1083,7 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
   @HostListener('window:keydown', ['$event'])
   handleSaveShortcut(event: KeyboardEvent): void {
     const isSaveKey = (event.ctrlKey || event.metaKey) && event.key === 's';
-    if (isSaveKey && this.titleChanged) {
+    if (isSaveKey && this.hasUnsavedChanges()) {
       event.preventDefault();
       this.saveChanges();
     }

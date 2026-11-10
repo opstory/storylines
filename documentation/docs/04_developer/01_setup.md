@@ -23,7 +23,7 @@ Before installing, ensure you have:
 ### Peripheral services
 
 - MongoDB: mongodb://admin:password@localhost:27017
-- MinIO: http://localhost:9000 (default minioadmin/minioadmin)
+- SeaweedFS (S3): http://localhost:8333 (default minioadmin/minioadmin), admin UI http://localhost:23646
 
 Keycloak is optional and only needed when auth is enabled:
 
@@ -62,27 +62,38 @@ nano backend/config.ini
 Skip this section when auth is disabled.
 
 1. Login to Keycloak admin console: http://localhost:8085/admin/master/console/ with `admin`/`admin`
-2. Go to the [realm settings](http://localhost:8085/admin/master/console/#/master/realm-settings) and import the realm from the file `deployment/keycloak/storylines-realm.json` using the Action/Partial Import feature.
+2. Create a client with the following settings:
+   - Client ID: `storylines-app`
+   - Root URL: `http://localhost:4200`
+   - Valid Redirect URIs:
+     - `http://localhost:4200/*`
+     - `http://localhost:8080/*`
 
 ### Backend
 
 ```bash
 cd backend
-pip install -r requirements.txt
+pip install -e .
 uvicorn dev:app --reload --port 8080
 ```
 
 API documentation: http://localhost:8080/docs
 
+Health check: http://localhost:8080/api/health (returns the app name, version, edition and status)
+
 ### Frontend
 
 ```bash
 cd frontend
-npm i
+npm i --legacy-peer-deps
 npm run serve
 ```
 
 Frontend: http://localhost:4200/
+
+## Default user
+
+You can use the default user `admin` `admin` to log in to the app, this is the default Storylines admin user. You can also create a new user in the Keycloak admin console and use the admin role to assign organizations or admin privileges to the new user.
 
 ---
 

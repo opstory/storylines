@@ -5,13 +5,15 @@ export interface UserInfo {
   is_admin: boolean;
   snooze_duration?: number;
   preferred_workspace?: string | null;
+  highlight_linked_cards?: boolean;
 }
 
 export interface UserProfile {
   id: string;
   user_id: string;
   email?: string;
-  organization_id?: string | null;
+  organization_ids: string[];
+  active_organization_id?: string | null;
   is_admin: boolean;
   created_at: string;
   last_connection?: string | null;

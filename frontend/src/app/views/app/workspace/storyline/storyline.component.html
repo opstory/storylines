@@ -1,9 +1,30 @@
+<app-rename-storyline-dialog
+  *ngIf="renamingStoryline"
+  [currentName]="renamingStoryline.name"
+  [existingStorylines]="renamingStorylineExisting"
+  (confirm)="onRenameConfirm($event)"
+  (cancel)="onRenameCancel()"
+></app-rename-storyline-dialog>
+
+<!-- Paste is hidden: pasted cards are created outside this dialog's confirm,
+     so they couldn't be added to the storyline -->
+<app-new-card-dialog
+  *ngIf="creatingCardInStoryline"
+  [allowPaste]="false"
+  (confirm)="onNewCardConfirm($event)"
+  (cancel)="onNewCardDialogCancel()"
+></app-new-card-dialog>
+
 <app-collapsible-panel
   [headerTitle]="'storylinePanel.title' | translate"
   icon="timeline"
   panelId="storyline"
   [countValue]="(storylines$ | async)?.length || 0"
   [addItemTooltip]="'storylinePanel.createTooltip' | translate"
+  [addItemDisabled]="!(storylineService.canAddStoryline$ | async)"
+  [addItemDisabledTooltip]="
+    'storylinePanel.maxReachedTooltip' | translate: { max: storylineService.maxStorylines }
+  "
   addButtonPosition="after"
   (collapseChange)="onCollapseChanged($event)"
   (addItemClicked)="openAddStorylineModal()"
@@ -14,6 +35,7 @@
     [ngClass]="{ collapsed: panelCollapsed }"
     *ngIf="!panelCollapsed"
   >
+    <!-- Ongoing toggle button -->
     <div class="header-action">
       <button
         rteButton
@@ -33,6 +55,7 @@
       </button>
       <app-counter [count]="(ongoingCount$ | async) ?? 0" [hideZeroCount]="false"></app-counter>
     </div>
+    <!-- Closed toggle button -->
     <div class="header-action">
       <button
         rteButton
@@ -72,12 +95,13 @@
         <div
           class="storyline-group"
           [class.closed]="storyline.closed"
+          [class.disabled]="(draggedCardStorylineIds$ | async)?.has(storyline.id)"
           *ngFor="
             let storyline of filteredStorylines$ | async;
             let i = index;
             trackBy: trackByStorylineId
           "
-          (dragover)="onDragOver($event)"
+          (dragover)="onDragOver($event, storyline)"
           (dragenter)="onDragEnter($event, storyline)"
           (dragleave)="onDragLeave($event, storyline)"
           (drop)="onDrop($event, storyline)"
@@ -85,7 +109,8 @@
           [style.borderTop]="'8px solid ' + (storyline.color || '#1976d2')"
           [style.borderBottom]="'8px solid ' + (storyline.color || '#1976d2')"
         >
-          <!-- Storyline header -->
+          <!-- Storyline header (kept outside the drop zone overlay below, so the
+               storyline name stays visible while dragging) -->
           <div class="storyline-header">
             <h3 class="storyline-name">{{ storyline.title }} - {{ storyline.name }}</h3>
             <app-counter
@@ -98,10 +123,59 @@
             />
             <div class="spacer" style="flex: 1"></div>
             <div class="storyline-actions">
+              <rte-icon-button
+                name="view-timeline"
+                [ariaLabel]="'storylinePanel.seeInTimeline' | translate"
+                [title]="'storylinePanel.seeInTimeline' | translate"
+                variant="neutral"
+                size="m"
+                [disabled]="storyline.cards.length === 0"
+                [customStyle]="{ transform: 'rotate(90deg)' }"
+                (clickEvent)="seeStorylineInTimeline(storyline)"
+              ></rte-icon-button>
+              <!-- Spinner while the summary is being regenerated after a card change -->
+              <span
+                *ngIf="
+                  (storylineService.summaryPendingIds$ | async)?.has(storyline.id);
+                  else summaryToggle
+                "
+                class="summary-loader"
+                role="status"
+                [attr.aria-label]="'storylinePanel.summaryUpdating' | translate"
+                [title]="'storylinePanel.summaryUpdating' | translate"
+              >
+                <!-- Not rte-loader: Firefox doesn't draw its gradient (an HTML foreignObject in an SVG clip) -->
+                <span class="summary-spinner"></span>
+              </span>
+              <ng-template #summaryToggle>
+                <rte-icon-button
+                  name="article"
+                  [ariaLabel]="
+                    (isShowingSummary(storyline)
+                      ? 'storylinePanel.showCards'
+                      : 'storylinePanel.showSummary'
+                    ) | translate
+                  "
+                  [title]="
+                    (isShowingSummary(storyline)
+                      ? 'storylinePanel.showCards'
+                      : 'storylinePanel.showSummary'
+                    ) | translate
+                  "
+                  [variant]="isShowingSummary(storyline) ? 'primary' : 'neutral'"
+                  [appearance]="isShowingSummary(storyline) ? 'filled' : 'outlined'"
+                  size="m"
+                  [disabled]="!storyline.hasSummary()"
+                  (clickEvent)="toggleSummary(storyline)"
+                ></rte-icon-button>
+              </ng-template>
               <div
                 rteDropdown
                 rteDropdownPosition="left"
+                [rteDropdownAutoOpen]="false"
+                [rteDropdownIsOpen]="openStorylineMenuId === storyline.id"
                 (menuEvent)="onStorylineMenuEvent($event, storyline)"
+                (closedDropdown)="onStorylineMenuClosed()"
               >
                 <rte-icon-button
                   rteDropdownTrigger
@@ -109,26 +183,53 @@
                   [ariaLabel]="'storylinePanel.actions' | translate"
                   variant="neutral"
                   size="m"
+                  (dropdownTriggered)="toggleStorylineMenu(storyline)"
                 ></rte-icon-button>
                 <rte-dropdown-menu [items]="getStorylineMenuItems(storyline)" />
               </div>
             </div>
           </div>
 
-          <div class="closed-storyline" *ngIf="storyline.closed">
-            <rte-icon name="check-circle" [size]="20"></rte-icon>
-            <span>{{ 'storylinePanel.closedSingular' | translate }}</span>
-          </div>
+          <div class="storyline-body">
+            <!-- Drop zone overlay to add a dragged card to this storyline. Hidden
+                 when every dragged card is already in it - the dimmed storyline
+                 (see .disabled above) communicates that instead. -->
+            <div
+              class="drop-zone-overlay"
+              *ngIf="
+                (isDragging$ | async) && !(draggedCardStorylineIds$ | async)?.has(storyline.id)
+              "
+            >
+              <rte-icon name="timeline" [size]="24"></rte-icon>
+              <span>{{ 'storylinePanel.addToStoryline' | translate }}</span>
+            </div>
 
-          <!-- Empty state -->
-          <div class="empty-storyline" *ngIf="storyline.cards.length === 0">
-            <rte-icon name="timeline" [size]="20"></rte-icon>
-            <span>{{ 'storylinePanel.empty' | translate }}</span>
-          </div>
+            <div class="closed-storyline" *ngIf="storyline.closed">
+              <rte-icon name="check-circle" [size]="20"></rte-icon>
+              <span>{{ 'storylinePanel.closedSingular' | translate }}</span>
+            </div>
 
-          <!-- Cards list -->
-          <div class="storyline-cards" *ngIf="storyline.cards.length > 0">
-            <app-card *ngFor="let card of storyline.cards" [card]="card" />
+            <!-- Summary, shown instead of the cards while toggled on -->
+            <div class="storyline-summary fade-in" *ngIf="isShowingSummary(storyline); else cards">
+              <app-storyline-summary [summary]="storyline.summary" />
+            </div>
+
+            <ng-template #cards>
+              <!-- Empty state -->
+              <div class="empty-storyline fade-in" *ngIf="storyline.cards.length === 0">
+                <rte-icon name="timeline" [size]="20"></rte-icon>
+                <span>{{ 'storylinePanel.empty' | translate }}</span>
+              </div>
+
+              <!-- Cards list -->
+              <div class="storyline-cards fade-in" *ngIf="storyline.cards.length > 0">
+                <app-card
+                  *ngFor="let card of storyline.cards"
+                  [card]="card"
+                  [sourceStorylineId]="storyline.id"
+                />
+              </div>
+            </ng-template>
           </div>
 
           <!-- Close/Reopen button -->

@@ -1,8 +1,10 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { environment } from '../../environments/environment';
-import { Observable } from 'rxjs';
+import { Observable, from, throwError } from 'rxjs';
+import { catchError, switchMap } from 'rxjs/operators';
 import { Card, CardCreation } from '../models/card';
+import { DynamicCollectionFilters } from '../models/backlog-filter';
 import { StorylineCreation } from '../models/storyline';
 import {
   Organization,
@@ -14,16 +16,19 @@ import {
 import { OrganizationStoreService } from '../services/organization-store.service';
 
 // API Keys
+export type ApiKeyLevel = 'admin' | 'user' | 'organization' | 'workspace';
+
 export interface ApiKeyCreation {
   title: string;
-  organization_id: string;
-  type: 'mockup' | 'data' | 'smart_pen';
+  level: ApiKeyLevel;
+  organization_id?: string | null;
+  workspace_id?: string | null;
 }
 export interface ApiKey extends ApiKeyCreation {
-  title: string;
   id: string;
-  organization_name: string;
-  type: 'mockup' | 'data' | 'smart_pen';
+  key_preview?: string | null;
+  organization_name?: string | null;
+  workspace_name?: string | null;
 }
 
 export interface CompletedPassingCreation {
@@ -147,6 +152,23 @@ export class ApiService {
     );
   }
 
+  async copyCards(
+    workspaceId: string,
+    cardIds: string[],
+    targetOrganizationId: string,
+    targetWorkspaceId: string
+  ): Promise<Observable<Card[]>> {
+    const userOrganizationId = await this.organizationStore.getUserOrganizationId();
+    return this.http.post<Card[]>(
+      `${this.apiUrl}/organizations/${userOrganizationId}/workspaces/${workspaceId}/cards/copy`,
+      {
+        card_ids: cardIds,
+        target_organization_id: targetOrganizationId,
+        target_workspace_id: targetWorkspaceId,
+      }
+    );
+  }
+
   // Workspaces
   getWorkspaces(organizationId: String): Observable<Workspace[]> {
     return this.http.get<Workspace[]>(`${this.apiUrl}/organizations/${organizationId}/workspaces`);
@@ -160,8 +182,24 @@ export class ApiService {
       );
     }
 
+    return this.fetchWorkspace(userOrganizationId, workspaceId).pipe(
+      catchError((error: HttpErrorResponse) => {
+        // A workspace link carries no organization, so it may well point at a
+        // workspace of another of the user's organizations (a shared link, or
+        // the active organization changed since). Switch to the organization
+        // that actually owns it and retry, rather than surfacing the 404.
+        if (error.status !== 404) return throwError(() => error);
+
+        return from(this.organizationStore.activateOrganizationForWorkspace(workspaceId)).pipe(
+          switchMap(organizationId => this.fetchWorkspace(organizationId, workspaceId))
+        );
+      })
+    );
+  }
+
+  private fetchWorkspace(organizationId: string, workspaceId: string): Observable<Workspace> {
     return this.http.get<Workspace>(
-      `${this.apiUrl}/organizations/${userOrganizationId}/workspaces/${workspaceId}`
+      `${this.apiUrl}/organizations/${organizationId}/workspaces/${workspaceId}`
     );
   }
 
@@ -219,19 +257,24 @@ export class ApiService {
   // Collections
   async createCollection(
     workspaceId: string,
-    collectionName: string
+    collectionName: string,
+    dynamic?: { filters: DynamicCollectionFilters }
   ): Promise<Observable<Collection>> {
     const userOrganizationId = await this.organizationStore.getUserOrganizationId();
     return this.http.post<Collection>(
       `${this.apiUrl}/organizations/${userOrganizationId}/workspaces/${workspaceId}/collections`,
-      { name: collectionName }
+      {
+        name: collectionName,
+        is_dynamic: !!dynamic,
+        filters: dynamic ? dynamic.filters : null,
+      }
     );
   }
 
   async updateCollection(
     workspaceId: string,
     collectionId: string,
-    collectionUpdate: { name?: string }
+    collectionUpdate: { name?: string; filters?: DynamicCollectionFilters }
   ): Promise<Observable<Collection>> {
     const userOrganizationId = await this.organizationStore.getUserOrganizationId();
     return this.http.patch<Collection>(
@@ -259,7 +302,10 @@ export class ApiService {
   }
 
   // User Preferences
-  updateUserPreferences(preferences: { snooze_duration?: number }): Observable<any> {
+  updateUserPreferences(preferences: {
+    snooze_duration?: number;
+    highlight_linked_cards?: boolean;
+  }): Observable<any> {
     return this.http.patch<any>(`${this.apiUrl}/auth/me/preferences`, preferences);
   }
 

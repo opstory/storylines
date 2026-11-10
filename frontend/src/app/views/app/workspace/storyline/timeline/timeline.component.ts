@@ -8,6 +8,8 @@ import {
   Output,
   EventEmitter,
   inject,
+  ViewChild,
+  ChangeDetectorRef,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Subscription } from 'rxjs';
@@ -19,15 +21,45 @@ import { MatDialog } from '@angular/material/dialog';
 import { CardDetailDialogService } from '../../../../../services/card-detail-dialog.service';
 import { CardsService } from '../../../../../services/cards.service';
 import { CardHoverService } from '../../../../../services/card-hover.service';
+import { StorylineService } from '../../../../../services/storyline.service';
+import { CardContextMenuComponent } from '../../../../../components/card/card-context-menu/card-context-menu.component';
 import { ShiftTimesService } from '../../../../../services/shift-times.service';
 import { TimelineAdjustmentDialogComponent } from './timeline-adjustment-dialog/timeline-adjustment-dialog.component';
-import { TagComponent, ButtonComponent, IconButtonComponent } from '@design-system-rte/angular';
+import {
+  TagComponent,
+  ButtonComponent,
+  IconButtonComponent,
+  IconComponent as RteIconComponent,
+} from '@design-system-rte/angular';
 import { LanguageService } from '../../../../../services/language.service';
 import { TranslateService } from '@ngx-translate/core';
 
+export type TimelineMarkerType = 'reminder' | 'deadline';
+
+// An upcoming reminder or deadline of a card, drawn on its storyline's column
+export interface TimelineMarker {
+  card: Card;
+  storylineId: string;
+  type: TimelineMarkerType;
+  date: Date;
+  timePosition: number;
+  // Where the card itself sits on the timeline, clamped to the visible range
+  cardTimePosition: number;
+  left: number;
+  color: string;
+}
+
 @Component({
   selector: 'app-timeline',
-  imports: [CommonModule, SharedMaterialModule, TagComponent, ButtonComponent, IconButtonComponent],
+  imports: [
+    CommonModule,
+    SharedMaterialModule,
+    TagComponent,
+    ButtonComponent,
+    IconButtonComponent,
+    RteIconComponent,
+    CardContextMenuComponent,
+  ],
   templateUrl: './timeline.component.html',
   styleUrl: './timeline.component.scss',
 })
@@ -47,16 +79,26 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
   currentTimePosition: number | null = null;
   currentTimeVisible = false;
   hoveredCardId: string | null = null;
+  // Hover inside the timeline always links a card to its markers,
+  // even when the cross-view "highlight linked cards" preference is off
+  localHoveredCardId: string | null = null;
+  // One shared context menu, bound to whichever card was right-clicked
+  contextMenuCard: Card | null = null;
+  @ViewChild('cardContextMenu') cardContextMenu?: CardContextMenuComponent;
   graduations: {
     position: number;
     size: 'nano' | 'small' | 'medium' | 'large';
     label?: string;
   }[] = [];
 
+  private readonly minRangeMs = 3 * 60 * 60 * 1000; // 3 hours in milliseconds
+  private readonly maxRangeMs = 100 * 365.25 * 24 * 60 * 60 * 1000; // 100 years in milliseconds
   private timeUpdateInterval?: number;
   private hoverSubscription?: Subscription;
   private dialog = inject(MatDialog);
   private cardsService = inject(CardsService);
+  private storylineService = inject(StorylineService);
+  private cdr = inject(ChangeDetectorRef);
   private cardHoverService = inject(CardHoverService);
   private cardDetailDialogService = inject(CardDetailDialogService);
   private shiftTimesService = inject(ShiftTimesService);
@@ -247,13 +289,19 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   getToTimeLabel(): string {
-    const time = this.formatTimeLabel(this.toDate);
-    const date = this.formatShortDateLabel(this.toDate);
-    return `${date} ${time}`;
+    // If same day, show only time, else show date and time
+    if (this.fromDate.toDateString() === this.toDate.toDateString()) {
+      return `${this.formatShortDateLabel(this.toDate)} ${this.formatTimeLabel(this.toDate)}`;
+    }
+    return this.formatShortDateLabel(this.toDate);
   }
 
   getCurrentTimeLabel(): string {
     return this.formatTimeLabel(new Date());
+  }
+
+  getCardTypeIcon(card: Card): string {
+    return CardsService.getTypeIcon(card);
   }
 
   getCardTooltip(card: Card): string {
@@ -262,20 +310,36 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   openCardDetails(card: Card): void {
-    this.cardDetailDialogService.openCardDetailDialog(card, this.cardsService);
+    this.cardDetailDialogService.openCardDetailDialog(
+      card,
+      this.cardsService,
+      this.storylineService
+    );
+  }
+
+  openCardContextMenu(event: MouseEvent, card: Card): void {
+    event.preventDefault();
+    event.stopPropagation();
+
+    // Render the menu for this card before opening it
+    this.contextMenuCard = card;
+    this.cdr.detectChanges();
+    this.cardContextMenu?.open(event);
   }
 
   // Mouse hover event handlers
   onCardMouseEnter(card: Card): void {
+    this.localHoveredCardId = card._id;
     this.cardHoverService.setHoveredCard(card._id);
   }
 
   onCardMouseLeave(): void {
+    this.localHoveredCardId = null;
     this.cardHoverService.clearHover();
   }
 
   isCardHovered(card: Card): boolean {
-    return this.hoveredCardId === card._id;
+    return this.hoveredCardId === card._id || this.localHoveredCardId === card._id;
   }
 
   // Timeline positioning methods
@@ -302,26 +366,69 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
 
   getStorylineEndHeightPercentage(storyline: Storyline): number {
     // Return a percentage height based on the main timeline start and end dates
-    // and the storyline's latest card timestamp
+    // and the storyline's latest card timestamp, or its closing date once closed
     const storylineCards = storyline.cards;
     if (storylineCards.length === 0) return 100;
 
-    const latestCardTime = Math.max(
-      ...storylineCards.map(card => new Date(card.timestamp).getTime())
+    const latestTime = Math.max(
+      ...storylineCards.map(card => new Date(card.timestamp).getTime()),
+      this.getClosedAt(storyline)?.getTime() ?? -Infinity
     );
 
-    if (latestCardTime < this.fromDate.getTime()) return 100;
-    if (latestCardTime > this.toDate.getTime()) return 0;
+    if (latestTime < this.fromDate.getTime()) return 100;
+    if (latestTime > this.toDate.getTime()) return 0;
 
-    return 100 - ((latestCardTime - this.fromDate.getTime()) / this.range) * 100;
+    return 100 - ((latestTime - this.fromDate.getTime()) / this.range) * 100;
+  }
+
+  // Stops the line half a closing square early, so its end doesn't stick out of the square
+  getStorylineLineBottom(storyline: Storyline): string {
+    const bottom = this.getStorylineEndHeightPercentage(storyline);
+    const closedAt = this.getClosedAt(storyline);
+    const endsAtClosing =
+      !!closedAt &&
+      this.getTimePosition(closedAt) >= 0 &&
+      storyline.cards.every(card => new Date(card.timestamp) <= closedAt);
+    return endsAtClosing ? `calc(${bottom}% + var(--closing-size) / 2)` : `${bottom}%`;
+  }
+
+  private getClosedAt(storyline: Storyline): Date | null {
+    return storyline.closed ? storyline.closedAt : null;
+  }
+
+  getVisibleClosings(): { storyline: Storyline; timePosition: number; left: number }[] {
+    return this.storylines
+      .map(storyline => {
+        const closedAt = this.getClosedAt(storyline);
+        const timePosition = closedAt ? this.getTimePosition(closedAt) : -1;
+        return { storyline, timePosition, left: this.getStorylineCenter(storyline) };
+      })
+      .filter(closing => closing.timePosition >= 0);
+  }
+
+  trackByStoryline(_index: number, item: { storyline: Storyline }): string {
+    return item.storyline.id;
+  }
+
+  getClosingTooltip(storyline: Storyline): string {
+    const label = this.translate.instant('timeline.closed');
+    return `${label} - ${storyline.name} - ${this.formatDateTimeLabel(storyline.closedAt!)}`;
   }
 
   getCardPosition(card: Card): number {
-    const cardTime = new Date(card.timestamp).getTime();
-    if (cardTime < this.fromDate.getTime() || cardTime > this.toDate.getTime()) {
-      return -1; // Card is outside the visible timeline
-    }
-    return ((cardTime - this.fromDate.getTime()) / this.range) * 100;
+    return this.getTimePosition(new Date(card.timestamp));
+  }
+
+  // Percentage from the top of the timeline, or -1 when outside the visible range
+  private getTimePosition(date: Date): number {
+    const time = date.getTime();
+    if (time < this.fromDate.getTime() || time > this.toDate.getTime()) return -1;
+    return ((time - this.fromDate.getTime()) / this.range) * 100;
+  }
+
+  // Horizontal center of a storyline's line, in px
+  private getStorylineCenter(storyline: Storyline): number {
+    return 79 + this.getStorylineLinePosition(storyline) * 28;
   }
 
   getCardStorylinePosition(card: Card): number {
@@ -333,14 +440,16 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
 
   getVisibleCards(): {
     card: Card;
+    storylineId: string;
     timePosition: number;
-    storylineHorizontalPosition: number;
+    left: number;
     color: string;
   }[] {
     const visibleCards: {
       card: Card;
+      storylineId: string;
       timePosition: number;
-      storylineHorizontalPosition: number;
+      left: number;
       color: string;
     }[] = [];
 
@@ -364,9 +473,9 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
           const horizontalOffset = index > 0 ? index * 2 : 0; // 2px offset for overlapping cards
           visibleCards.push({
             card,
+            storylineId: storyline.id,
             timePosition,
-            storylineHorizontalPosition:
-              13 + this.getStorylineLinePosition(storyline) * 28 + horizontalOffset,
+            left: this.getStorylineCenter(storyline) + horizontalOffset,
             color: storyline.color || '#CCCCCC',
           });
         });
@@ -374,6 +483,85 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
     });
 
     return visibleCards;
+  }
+
+  getVisibleMarkers(): TimelineMarker[] {
+    const now = Date.now();
+    const markers: TimelineMarker[] = [];
+
+    this.storylines.forEach(storyline => {
+      const markersByTime = new Map<number, TimelineMarker[]>();
+      const addMarker = (card: Card, type: TimelineMarkerType, value: Date | string | null) => {
+        if (!value) return;
+        const date = new Date(value);
+        if (date.getTime() <= now) return; // Only upcoming ones
+
+        const timePosition = this.getTimePosition(date);
+        if (timePosition < 0) return;
+
+        const cardTime = new Date(card.timestamp).getTime();
+        const cardTimePosition =
+          cardTime < this.fromDate.getTime()
+            ? 0
+            : cardTime > this.toDate.getTime()
+              ? 100
+              : this.getCardPosition(card);
+
+        const marker: TimelineMarker = {
+          card,
+          storylineId: storyline.id,
+          type,
+          date,
+          timePosition,
+          cardTimePosition,
+          left: this.getStorylineCenter(storyline),
+          color: storyline.color || '#CCCCCC',
+        };
+        if (!markersByTime.has(timePosition)) markersByTime.set(timePosition, []);
+        markersByTime.get(timePosition)!.push(marker);
+      };
+
+      storyline.cards.forEach(card => {
+        if (!card.reminder_acknowledged) addMarker(card, 'reminder', card.reminder_date);
+        if (card.status !== 'done') addMarker(card, 'deadline', card.deadline);
+      });
+
+      // Same slight horizontal offset as overlapping cards
+      markersByTime.forEach(sameTimeMarkers => {
+        sameTimeMarkers.forEach((marker, index) => {
+          marker.left += index * 2;
+          markers.push(marker);
+        });
+      });
+    });
+
+    return markers;
+  }
+
+  // The visible cards and markers are rebuilt on every change detection: without stable
+  // keys, ngFor recreates their elements under the cursor, which swallows clicks and
+  // mouseleave events
+  trackByCard(_index: number, cardData: { card: Card; storylineId: string }): string {
+    return `${cardData.storylineId}-${cardData.card._id}`;
+  }
+
+  trackByMarker(_index: number, marker: TimelineMarker): string {
+    return `${marker.storylineId}-${marker.card._id}-${marker.type}`;
+  }
+
+  getMarkerIcon(marker: TimelineMarker): string {
+    return marker.type === 'reminder' ? 'notification' : 'calendar-today';
+  }
+
+  getMarkerTooltip(marker: TimelineMarker): string {
+    const label = this.translate.instant(`timeline.${marker.type}`);
+    return `${label} - ${marker.card.title} - ${this.formatDateTimeLabel(marker.date)}`;
+  }
+
+  // Time only for today, date and time otherwise
+  private formatDateTimeLabel(date: Date): string {
+    if (date.toDateString() === new Date().toDateString()) return this.formatTimeLabel(date);
+    return `${this.formatShortDateLabel(date)} ${this.formatTimeLabel(date)}`;
   }
 
   hasStorylineVisibleCards(storyline: Storyline): boolean {
@@ -432,10 +620,16 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
     else this.toDateChange.emit(newDate);
   }
 
-  zoomIn(strength: number = 1): void {
-    const minRange = 3 * 60 * 60 * 1000; // 3 hours in milliseconds
+  // Scales zoom strength to how zoomed out the timeline currently is, so a single
+  // button click has a comparable effect to a single wheel tick at that zoom level.
+  private getZoomMultiplier(): number {
+    const daysShown = this.range / (24 * 60 * 60 * 1000);
+    return Math.max(1, Math.floor(daysShown));
+  }
+
+  zoomIn(strength: number = this.getZoomMultiplier()): void {
     // Prevent zooming in if already at minimum range
-    if (this.range <= minRange) return;
+    if (this.range <= this.minRangeMs) return;
     const newFromDate = new Date(this.fromDate);
     const newToDate = new Date(this.toDate);
     newFromDate.setHours(newFromDate.getHours() + strength);
@@ -444,7 +638,9 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
     this.toDateChange.emit(newToDate);
   }
 
-  zoomOut(strength: number = 1): void {
+  zoomOut(strength: number = this.getZoomMultiplier()): void {
+    // Prevent zooming out if already at maximum range
+    if (this.range >= this.maxRangeMs) return;
     const newFromDate = new Date(this.fromDate);
     const newToDate = new Date(this.toDate);
     newFromDate.setHours(newFromDate.getHours() - strength);
@@ -453,7 +649,7 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
     this.toDateChange.emit(newToDate);
   }
 
-  shiftTimeline(direction: 'up' | 'down', strength: number = 1): void {
+  shiftTimeline(direction: 'up' | 'down', strength: number = this.getZoomMultiplier()): void {
     const offset = direction === 'up' ? -strength : strength;
     const newFromDate = new Date(this.fromDate);
     const newToDate = new Date(this.toDate);
@@ -467,12 +663,7 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
     event.preventDefault();
     const direction = event.deltaY > 0 ? 'down' : 'up';
     const wheelStrength = Math.max(1, Math.floor(Math.abs(event.deltaY) / 100));
-
-    // Calculate zoom multiplier based on how zoomed out we are
-    const daysShown = this.range / (24 * 60 * 60 * 1000);
-    const zoomMultiplier = Math.max(1, Math.floor(daysShown));
-
-    const strength = wheelStrength * zoomMultiplier;
+    const strength = wheelStrength * this.getZoomMultiplier();
 
     if (event.shiftKey || event.ctrlKey) {
       if (direction === 'down') this.zoomOut(strength);
@@ -516,7 +707,9 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
     });
 
     dialogRef.afterClosed().subscribe((adjustedDate: Date | null) => {
-      if (adjustedDate) this.fromDateChange.emit(adjustedDate);
+      if (!adjustedDate) return;
+      const minDate = new Date(this.toDate.getTime() - this.maxRangeMs);
+      this.fromDateChange.emit(adjustedDate < minDate ? minDate : adjustedDate);
     });
   }
 
@@ -531,7 +724,9 @@ export class TimelineComponent implements OnInit, OnChanges, OnDestroy {
     });
 
     dialogRef.afterClosed().subscribe((adjustedDate: Date | null) => {
-      if (adjustedDate) this.toDateChange.emit(adjustedDate);
+      if (!adjustedDate) return;
+      const maxDate = new Date(this.fromDate.getTime() + this.maxRangeMs);
+      this.toDateChange.emit(adjustedDate > maxDate ? maxDate : adjustedDate);
     });
   }
 

@@ -13,20 +13,20 @@ services:
     volumes:
       - rte_mongodb_data:/data/db
 
-  minio:
-    container_name: minio
-    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+  # S3-compatible object storage (attachments). `weed mini` runs master, volume, filer and S3 in one process.
+  seaweedfs:
+    container_name: seaweedfs
+    image: chrislusf/seaweedfs:4.48
     networks:
       - storylines_network
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "8333:8333" # S3 API
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
-    command: server /data --console-address ":9001"
+      AWS_ACCESS_KEY_ID: minioadmin
+      AWS_SECRET_ACCESS_KEY: minioadmin
+    command: mini -dir=/data -ip.bind=0.0.0.0
     volumes:
-      - rte_minio_data:/data
+      - rte_seaweedfs_data:/data
 
   ################################################################################
 
@@ -51,16 +51,29 @@ services:
       - KEYCLOAK_CLIENT_ID=${KEYCLOAK_CLIENT_ID:-storylines-app}
       - APP_DEFAULT_ADMIN_USERNAME=admin
       - APP_ORGANIZATIONS=config/organizations_test.yaml
-      - NO_PROXY=keycloak,mongo,minio
-      - no_proxy=keycloak,mongo,minio
+      - MINIO_ENDPOINT=seaweedfs:8333
+      - NO_PROXY=keycloak,mongo,seaweedfs
+      - no_proxy=keycloak,mongo,seaweedfs
     ports:
       - "8080:8080"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8080/api/health', timeout=5)",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
 
 ################################################################################
 
 volumes:
   rte_mongodb_data:
-  rte_minio_data:
+  rte_seaweedfs_data:
 
 networks:
   storylines_network:

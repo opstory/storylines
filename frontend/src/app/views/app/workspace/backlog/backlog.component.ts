@@ -11,19 +11,25 @@ import {
   OnDestroy,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, map, combineLatest, BehaviorSubject, Subscription } from 'rxjs';
-import { take } from 'rxjs/operators';
+import { take, skip, debounceTime } from 'rxjs/operators';
 import { CardsService } from '../../../../services/cards.service';
-import { Card } from '../../../../models/card';
+import { Card, CardCreationWithAttachments } from '../../../../models/card';
 import { CardComponent } from '../../../../components/card/card.component';
 import { BacklogFilterComponent } from './backlog-filter/backlog-filter.component';
 import { BacklogFilterService } from '../../../../services/backlog-filter.service';
-import { NewCardDialogComponent } from '../new-card-dialog/new-card-dialog.component';
-import { DeletedCardsDialogComponent } from './deleted-cards-dialog/deleted-cards-dialog.component';
-import { BacklogFilter, defaultBacklogFilter } from '../../../../models/backlog-filter';
-import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import {
+  NewCardDialogComponent,
+  NewCardDialogData,
+} from '../new-card-dialog/new-card-dialog.component';
+import {
+  BacklogFilter,
+  backlogFilterFromQueryParams,
+  backlogFilterToQueryParams,
+} from '../../../../models/backlog-filter';
 import { CollapsiblePanelComponent } from '../../../../components/collapsible-panel/collapsible-panel.component';
-import { CardHoverService } from '../../../../services/card-hover.service';
+import { DeletedCardsPanelService } from '../../../../services/deleted-cards-panel.service';
 import { WorkspacePanelsService } from '../../../../services/resizable-panels.service';
 import { KeyboardNavigationService } from '../../../../services/keyboard-navigation.service';
 import { StorylineService } from '../../../../services/storyline.service';
@@ -31,7 +37,7 @@ import { KeyboardShortcutService } from '../../../../services/keyboard-shortcut.
 import { CardDetailDialogService } from '../../../../services/card-detail-dialog.service';
 import { DragStateService } from '../../../../services/drag-state.service';
 import { CardContentFormatterService } from '../../../../services/card-content-formatter.service';
-import { IconButtonComponent as RteIconButtonComponent } from '@design-system-rte/angular';
+import { CollectionService } from '../../../../services/collections.service';
 
 @Component({
   selector: 'app-backlog',
@@ -41,7 +47,7 @@ import { IconButtonComponent as RteIconButtonComponent } from '@design-system-rt
     CardComponent,
     BacklogFilterComponent,
     CollapsiblePanelComponent,
-    RteIconButtonComponent,
+    NewCardDialogComponent,
   ],
   templateUrl: './backlog.component.html',
   styleUrl: './backlog.component.scss',
@@ -51,17 +57,23 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
 
   allCards$: Observable<Card[]>;
   filteredCards$: Observable<Card[]>;
+  allDisplayedCardsSelected$: Observable<boolean>;
   loading = true;
   panelCollapsed = false;
-  hoverEnabled = false;
+  // Emits the source ID while dragging a card out of a storyline/collection so it can be dropped back to remove it
+  // Emits null when not applicable
+  showRemoveFromSourceDropZone$: Observable<string | null>;
+  isRemoveDropZoneActive = false;
   selectedCardId$: Observable<string | null>;
   isNavigationActive$: Observable<boolean>;
-  private addCardDialogRef: MatDialogRef<NewCardDialogComponent> | null = null;
-  private deletedCardsDialogRef: MatDialogRef<DeletedCardsDialogComponent> | null = null;
+  newCardDialogData: NewCardDialogData | null = null;
 
-  // Filter state
-  private filterSubject = new BehaviorSubject<BacklogFilter>(defaultBacklogFilter);
-  currentFilter$ = this.filterSubject.asObservable();
+  // Filter state, seeded from the URL's query params so a shared link reopens
+  // with the same filters. Exposed for the filter component to seed its form.
+  initialFilter: BacklogFilter;
+  private filterSubject: BehaviorSubject<BacklogFilter>;
+  currentFilter$: Observable<BacklogFilter>;
+  private filterUrlSyncSubscription?: Subscription;
 
   // Event emitters
   @Output() createCard = new EventEmitter<{
@@ -69,7 +81,7 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
   }>();
   @Output() collapseChange = new EventEmitter<boolean>();
 
-  private cardHoverService = inject(CardHoverService);
+  private deletedCardsPanelService = inject(DeletedCardsPanelService);
   private keyboardNavigationService = inject(KeyboardNavigationService);
   private storylineService = inject(StorylineService);
   private keyboardShortcutService = inject(KeyboardShortcutService);
@@ -77,12 +89,14 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
   private dragStateService = inject(DragStateService);
   private cardContentFormatterService = inject(CardContentFormatterService);
   private panelsService = inject(WorkspacePanelsService);
+  private collectionService = inject(CollectionService);
   private panelStateSubscription?: Subscription;
 
   constructor(
     private cardsService: CardsService,
     private filterService: BacklogFilterService,
-    private dialog: MatDialog
+    private router: Router,
+    private route: ActivatedRoute
   ) {
     // Get all cards from the service
     this.allCards$ = this.cardsService.getBacklogCards();
@@ -91,9 +105,37 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
     this.selectedCardId$ = this.keyboardNavigationService.selectedCardId$;
     this.isNavigationActive$ = this.keyboardNavigationService.isNavigationActive$;
 
+    this.initialFilter = backlogFilterFromQueryParams(this.route.snapshot.queryParamMap);
+    this.filterSubject = new BehaviorSubject<BacklogFilter>(this.initialFilter);
+    this.currentFilter$ = this.filterSubject.asObservable();
+
+    // Keep the URL in sync with the filter so it can be copied and reopened later.
+    // Skips the initial value (it came from the URL already) and debounces so
+    // typing a search term doesn't fire a navigation on every keystroke.
+    this.filterUrlSyncSubscription = this.currentFilter$
+      .pipe(skip(1), debounceTime(300))
+      .subscribe(filter => {
+        this.router.navigate([], {
+          relativeTo: this.route,
+          queryParams: backlogFilterToQueryParams(filter),
+          replaceUrl: true,
+        });
+      });
+
     // Combine cards with current filter to get filtered results
     this.filteredCards$ = combineLatest([this.allCards$, this.currentFilter$]).pipe(
       map(([cards, filter]) => this.filterService.filterCards(cards, filter))
+    );
+
+    // True when every displayed card is in the selection group, so the "select all"
+    // button can switch to "unselect all"
+    this.allDisplayedCardsSelected$ = combineLatest([
+      this.filteredCards$,
+      this.dragStateService.groupedCards$,
+    ]).pipe(
+      map(
+        ([cards, groupedIds]) => cards.length > 0 && cards.every(card => groupedIds.has(card._id))
+      )
     );
 
     // Update keyboard navigation service with current cards
@@ -101,17 +143,34 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
       this.keyboardNavigationService.setCurrentCards(cards);
     });
 
-    // Subscribe to loading state
-    this.allCards$.subscribe({
-      next: () => {
-        // Only set loading to false if we have a workspaceId set
-        // This prevents the initial empty array emission from stopping the loading state
-        if (this.cardsService.workspaceId) this.loading = false;
-      },
-      error: () => {
-        this.loading = false;
-      },
+    // Subscribe to the cards service's authoritative loading state
+    this.cardsService.loading$.subscribe(loading => {
+      this.loading = loading;
     });
+
+    // Emit the source ID to remove from while dragging at least one
+    // card that was picked up from a storyline/collection (a group may mix several sources)
+    this.showRemoveFromSourceDropZone$ = combineLatest([
+      this.dragStateService.isDragging$,
+      this.dragStateService.draggedCardSources$,
+      this.collectionService.collections$,
+    ]).pipe(
+      map(([isDragging, sources, collections]) => {
+        if (!isDragging) return null;
+
+        for (const source of Array.from(sources.values())) {
+          if (source.type === 'storyline') return source.type;
+
+          if (source.type === 'collection') {
+            const targetCollection = collections.find(collection => collection._id === source.id);
+            if (targetCollection && targetCollection.is_dynamic) continue;
+            return source.type;
+          }
+        }
+
+        return null;
+      })
+    );
   }
 
   ngAfterViewInit(): void {
@@ -139,6 +198,7 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
     // Unregister all keyboard shortcuts
     this.unregisterKeyboardShortcuts();
     this.panelStateSubscription?.unsubscribe();
+    this.filterUrlSyncSubscription?.unsubscribe();
   }
 
   private registerKeyboardShortcuts(): void {
@@ -195,13 +255,17 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
       });
     }
 
-    // Ctrl+C - Copy selected card(s) content
-    this.keyboardShortcutService.registerShortcut('ctrl+c', async (event: KeyboardEvent) => {
-      if (this.isDialogOpen()) return;
-      const selectedCardsIds = this.dragStateService.getGroupedCardIds();
-      const cards = this.cardsService.getCardsByIds(selectedCardsIds);
-      if (cards.length > 0) this.cardContentFormatterService.copyMultipleCards(cards);
-    });
+    // Ctrl+C - Copy grouped card(s) content. Only intercepted when cards are actually
+    // grouped, so a plain text selection still copies normally via the browser.
+    this.keyboardShortcutService.registerShortcut(
+      'ctrl+c',
+      async () => {
+        const selectedCardsIds = this.dragStateService.getGroupedCardIds();
+        const cards = this.cardsService.getCardsByIds(selectedCardsIds);
+        if (cards.length > 0) this.cardContentFormatterService.copyMultipleCards(cards);
+      },
+      () => !this.isDialogOpen() && this.dragStateService.getGroupedCardIds().length > 0
+    );
   }
 
   private unregisterKeyboardShortcuts(): void {
@@ -217,10 +281,7 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
   }
 
   private isDialogOpen(): boolean {
-    return (
-      (this.addCardDialogRef !== null && this.addCardDialogRef.getState() !== 2) ||
-      (this.deletedCardsDialogRef !== null && this.deletedCardsDialogRef.getState() !== 2)
-    );
+    return this.newCardDialogData !== null || this.deletedCardsPanelService.isOpen();
   }
 
   // TrackBy function to prevent unnecessary re-rendering of cards
@@ -249,20 +310,22 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
 
   // Controls
   openAddCardModal(content: string = ''): void {
-    if (this.addCardDialogRef && this.addCardDialogRef.getState() !== 2) {
-      // Dialog is already open (state 2 = CLOSED)
-      return;
-    }
-
-    this.addCardDialogRef = this.dialog.open(NewCardDialogComponent, {
-      data: { title: content },
-      width: '500px',
+    // Force-destroy any stale instance first: the DS modal has no output for
+    // closes it triggers itself (Escape, click outside), so newCardDialogData
+    // can be left non-null after such a close, otherwise blocking reopening.
+    this.newCardDialogData = null;
+    setTimeout(() => {
+      this.newCardDialogData = { title: content };
     });
+  }
 
-    this.addCardDialogRef.afterClosed().subscribe(result => {
-      this.addCardDialogRef = null;
-      if (result) this.cardsService.addCard(result);
-    });
+  onNewCardConfirm(result: CardCreationWithAttachments): void {
+    this.newCardDialogData = null;
+    this.cardsService.addCardWithAttachments(result);
+  }
+
+  onNewCardDialogCancel(): void {
+    this.newCardDialogData = null;
   }
 
   onCollapseChanged(event: boolean) {
@@ -270,24 +333,79 @@ export class BacklogComponent implements AfterViewInit, OnDestroy {
     this.panelCollapsed = event;
   }
 
-  openDeletedCardsModal(): void {
-    if (this.deletedCardsDialogRef && this.deletedCardsDialogRef.getState() !== 2) return;
-
-    this.deletedCardsDialogRef = this.dialog.open(DeletedCardsDialogComponent, {
-      width: '700px',
-      maxWidth: '90vw',
-      maxHeight: '80vh',
-      data: { cardsService: this.cardsService },
-    });
-
-    this.deletedCardsDialogRef.afterClosed().subscribe(result => {
-      this.deletedCardsDialogRef = null;
-    });
+  // Selects every displayed card, or unselects them if they are all already selected
+  toggleSelectAllCards(): void {
+    combineLatest([this.filteredCards$, this.allDisplayedCardsSelected$])
+      .pipe(take(1))
+      .subscribe(([cards, allSelected]) => {
+        if (allSelected) {
+          cards.forEach(card => this.dragStateService.removeFromGroup(card._id));
+          return;
+        }
+        this.dragStateService.clearGroup();
+        cards.forEach(card => this.dragStateService.addToGroup(card._id, null));
+      });
   }
 
-  toggleHoverEffect(): void {
-    this.cardHoverService.toggleHoverEffect();
-    this.hoverEnabled = this.cardHoverService.isHoverEnabled();
+  // Remove dragged cards from their originating storyline/collection when they are
+  // dropped back onto the backlog. Grouped drags can mix sources, so we split by
+  // source type once and then apply the matching backend action for each group.
+  onRemoveFromSourceDropZoneDragOver(event: DragEvent): void {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+  }
+
+  onRemoveFromSourceDropZoneDragEnter(event: DragEvent): void {
+    event.preventDefault();
+    this.isRemoveDropZoneActive = true;
+  }
+
+  onRemoveFromSourceDropZoneDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    this.isRemoveDropZoneActive = false;
+  }
+
+  onRemoveFromSourceDropZoneDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.isRemoveDropZoneActive = false;
+
+    this.removeDraggedCardsFromTheirSources(this.dragStateService.getDraggedCardSources());
+    this.dragStateService.stopDragging();
+  }
+
+  private removeDraggedCardsFromTheirSources(
+    sources: Map<string, { type: string; id: string }>
+  ): void {
+    const cardIdsByStoryline = new Map<string, string[]>();
+    const collectionCardIds: string[] = [];
+
+    const dynamicCollectionIds = new Set(
+      this.collectionService
+        .getCollections()
+        .filter(collection => collection.is_dynamic)
+        .map(collection => collection._id)
+    );
+
+    sources.forEach((source, cardId) => {
+      if (source.type === 'storyline') {
+        const cardIds = cardIdsByStoryline.get(source.id) ?? [];
+        cardIds.push(cardId);
+        cardIdsByStoryline.set(source.id, cardIds);
+        return;
+      }
+
+      if (source.type === 'collection' && !dynamicCollectionIds.has(source.id)) {
+        collectionCardIds.push(cardId);
+      }
+    });
+
+    cardIdsByStoryline.forEach((cardIds, storylineId) => {
+      this.storylineService.removeCardsFromStoryline(storylineId, cardIds);
+    });
+
+    if (collectionCardIds.length > 0) {
+      this.cardsService.setCardsCollection(collectionCardIds, null);
+    }
   }
 
   private scrollToSelectedCard(cardId: string): void {

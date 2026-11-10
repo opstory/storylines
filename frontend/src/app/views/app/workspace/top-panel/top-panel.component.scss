@@ -1,10 +1,17 @@
 @use '@angular/material' as mat;
 
+:host {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
 .info-list {
   display: flex;
   column-gap: 1.4rem;
   row-gap: 0rem;
   align-items: center;
+  justify-content: center;
   flex-wrap: wrap;
   font-size: 14px;
 
@@ -12,7 +19,6 @@
     display: flex;
     align-items: center;
     gap: 0.3rem;
-    cursor: pointer;
 
     .kpi-icon {
       font-size: 20px;
@@ -32,11 +38,26 @@
     }
   }
 
+  // Labels are dropped first when there isn't room for every KPI at full size
+  // (see TopPanelComponent, which measures this against .measure-wrapper).
+  &.compact .info .label {
+    display: none;
+  }
+
+  // Sits right after the last KPI; pulled closer than the KPI-to-KPI gap.
+  .edit-kpi-btn {
+    margin-left: 8px;
+  }
+
   .no-kpi {
     display: flex;
     align-items: center;
     gap: 0.5rem;
     padding: 0.5rem 1rem;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
     cursor: pointer;
     opacity: 0.6;
     transition: all 0.2s ease;
@@ -57,10 +78,25 @@
       opacity: 1;
     }
   }
+}
 
-  &:hover {
-    .info {
-      cursor: pointer;
-    }
-  }
+// Centered on the screen, just below the KPI row (top is set from the row's position on open).
+.kpi-selector-popover {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  width: 480px;
+  max-width: calc(100vw - 32px);
+}
+
+// Invisible clone of .info-list, always laid out on one row, used only to
+// measure the width needed to show every KPI with its label.
+.measure-wrapper {
+  height: 0;
+  overflow: hidden;
+}
+
+.info-list.measure {
+  flex-wrap: nowrap;
 }

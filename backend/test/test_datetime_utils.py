@@ -8,11 +8,12 @@ Tests timezone conversions and formatting
 import pytest
 from datetime import datetime
 import pytz
-from utils.datetime_utils import (
+from storylines.utils.datetime_utils import (
     convert_utc_to_paris,
     convert_utc_to_paris_iso_not_none,
     convert_utc_to_paris_iso,
     paris_now,
+    latest_dated,
 )
 
 
@@ -298,3 +299,24 @@ class TestEdgeCases:
         result = convert_utc_to_paris(dt)
 
         assert result is not None
+
+
+class TestLatestDated:
+    """Test picking the most recent dated entry"""
+
+    def test_empty_or_undated_entries_give_none(self):
+        assert latest_dated([]) is None
+        assert latest_dated([(None, "toto")]) is None
+
+    def test_most_recent_entry_wins(self):
+        older = datetime(2026, 10, 1, 8, 0, tzinfo=pytz.UTC)
+        newer = datetime(2026, 10, 3, 8, 0, tzinfo=pytz.UTC)
+        assert latest_dated([(older, "a"), (None, "b"), (newer, "c")]) == (newer, "c")
+
+    def test_naive_datetimes_are_taken_as_utc(self):
+        # 09:00 naive (UTC) is later than 10:30 in Paris (08:30 UTC)
+        naive_utc = datetime(2026, 10, 3, 9, 0)
+        paris = pytz.timezone("Europe/Paris").localize(datetime(2026, 10, 3, 10, 30))
+        when, value = latest_dated([(paris, "paris"), (naive_utc, "naive")])
+        assert value == "naive"
+        assert when == pytz.UTC.localize(naive_utc)

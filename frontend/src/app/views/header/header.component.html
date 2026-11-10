@@ -1,126 +1,65 @@
 <div class="app-toolbar">
   <div class="toolbar-content">
-    <!-- App Logo/Title or Workspace Title on the left -->
+    <!-- Zones / {workspace} breadcrumbs -->
     <div class="toolbar-left">
-      <div class="app-title" (click)="navigateToHome()">
-        <!-- Workspace title with icon -->
-        <ng-container *ngIf="workspaceName; else appTitle">
-          <h2 class="workspace-name">{{ workspaceName }}</h2>
-        </ng-container>
-        <!-- Default app title -->
-        <ng-template #appTitle>
-          <h2>Storylines</h2>
-        </ng-template>
-      </div>
+      <rte-breadcrumbs
+        class="workspace-breadcrumbs"
+        [items]="[
+          {
+            label: 'workspaces.zones' | translate,
+            link: '/',
+            routerLinkConfig: { queryParams: { jumpToDefaultWorkspace: false } }
+          },
+          { label: workspaceName ?? '', link: '' }
+        ]"
+        [breadcrumbItemMaxWidth]="300"
+      />
     </div>
 
     <!-- Center content - Top Panel KPIs -->
     <div class="center-content">
-      <!-- <app-top-panel *ngIf="workspaceName" /> -->
+      <app-top-panel />
     </div>
 
     <!-- Right side controls -->
     <div class="toolbar-actions">
-      <!-- Notifications button -->
+      <!-- Search button -->
+      <rte-icon-button
+        name="search"
+        (click)="onSearchClick()"
+        [matTooltip]="'header.search' | translate"
+        appearance="outlined"
+        variant="secondary"
+        icon
+        size="m"
+      >
+      </rte-icon-button>
+
+      <!-- Deleted cards button -->
+      <rte-icon-button
+        name="trash-restore"
+        (click)="toggleDeletedCards()"
+        [matTooltip]="'deletedCards.title' | translate"
+        [ariaLabel]="'deletedCards.title' | translate"
+        appearance="outlined"
+        variant="secondary"
+        icon
+        size="m"
+      >
+      </rte-icon-button>
+
+      <!-- Reminders button -->
       <rte-icon-button
         name="notification"
         (click)="toggleNotifications()"
-        [matTooltip]="'header.notifications' | translate"
-        appearance="filled"
-        variant="text"
+        [matTooltip]="'header.reminders' | translate"
+        [ariaLabel]="'header.reminders' | translate"
+        appearance="outlined"
+        variant="secondary"
         icon
-        size="l"
+        size="m"
       >
       </rte-icon-button>
-
-      <!-- Theme toggle -->
-      <rte-icon-button
-        [name]="isDarkMode ? 'mode-light' : 'mode-dark'"
-        (click)="toggleTheme()"
-        [matTooltip]="'header.theme' | translate"
-        appearance="filled"
-        variant="text"
-        icon
-        size="l"
-      >
-      </rte-icon-button>
-
-      <!-- User Profile button -->
-      <rte-icon-button
-        name="user-circle"
-        [matMenuTriggerFor]="profileMenu"
-        *ngIf="isLoggedIn"
-        appearance="filled"
-        variant="text"
-        icon
-        size="l"
-      >
-      </rte-icon-button>
-
-      <!-- Profile menu -->
-      <mat-menu #profileMenu="matMenu">
-        <!-- User info header -->
-        <div class="user-info-header" *ngIf="userInfo">
-          <svg
-            width="48"
-            height="48"
-            [data-jdenticon-value]="userInfo.username"
-            class="profile-avatar"
-          ></svg>
-          <div class="user-info-text">
-            <div class="user-name-row">
-              <span class="user-name">{{ userInfo.name }}</span>
-              <span
-                class="admin-badge"
-                *ngIf="userInfo.is_admin"
-                [matTooltip]="'header.admin' | translate"
-              >
-                <rte-icon name="admin-panel-settings" class="admin-icon" [size]="16"></rte-icon>
-              </span>
-            </div>
-            <div class="user-email">{{ userInfo.email }}</div>
-          </div>
-        </div>
-
-        <!-- Settings -->
-        <button mat-menu-item (click)="onSettings()">
-          <span style="display: flex; align-items: center; gap: 4px">
-            <rte-icon name="settings" [size]="20"></rte-icon>
-            <span>{{ 'header.settings' | translate }}</span>
-          </span>
-        </button>
-        <mat-divider></mat-divider>
-
-        <!-- Keyboard shortcuts -->
-        <button mat-menu-item (click)="openHelpDialog()">
-          <span style="display: flex; align-items: center; gap: 4px">
-            <rte-icon name="help" [size]="20"></rte-icon>
-            <span>{{ 'header.keyboardShortcuts' | translate }}</span>
-          </span>
-        </button>
-
-        <!-- Features button -->
-        <button mat-menu-item (click)="openFeaturesDialog()">
-          <span style="display: flex; align-items: center; gap: 4px">
-            <rte-icon name="lightbulb" [size]="20"></rte-icon>
-            {{ 'header.latestFeatures' | translate }}
-          </span>
-        </button>
-        <mat-divider></mat-divider>
-
-        <!-- Logout -->
-        <button mat-menu-item (click)="onDisconnect()" *ngIf="canLogout">
-          <span style="display: flex; align-items: center; gap: 4px">
-            <rte-icon name="logout" [size]="20"></rte-icon>
-            <span>{{ 'header.logout' | translate }}</span>
-          </span>
-        </button>
-
-        <!-- App version -->
-        <div class="app-version">
-          <span>Storylines {{ appVersion }}</span>
-        </div>
-      </mat-menu>
     </div>
   </div>
 </div>

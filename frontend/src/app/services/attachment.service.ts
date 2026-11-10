@@ -68,9 +68,21 @@ export class AttachmentService {
     return this.http.get<Attachment[]>(`${this.apiUrl}/cards/${cardId}/attachments`);
   }
 
-  // Download an attachment
+  // Get a single attachment's metadata
+  getAttachment(attachmentId: string): Observable<Attachment> {
+    return this.http.get<Attachment>(`${this.apiUrl}/attachments/${attachmentId}`);
+  }
+
+  // Download the original attachment file
   downloadAttachment(attachmentId: string): Observable<Blob> {
     return this.http.get(`${this.apiUrl}/attachments/${attachmentId}/download`, {
+      responseType: 'blob',
+    });
+  }
+
+  // Get a previewable version of an attachment (converts DOCX/PPTX/XLSX/ODS to PDF)
+  previewAttachment(attachmentId: string): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/attachments/${attachmentId}/preview`, {
       responseType: 'blob',
     });
   }
@@ -113,5 +125,20 @@ export class AttachmentService {
     if (contentType.includes('audio')) return 'audiotrack';
     if (contentType.includes('zip') || contentType.includes('rar')) return 'archive';
     return 'insert_drive_file';
+  }
+
+  // Same mapping as getFileIcon, with RTE design system icon names
+  getFileRteIcon(contentType: string): string {
+    if (contentType.startsWith('image/')) return 'image';
+    if (contentType.includes('pdf')) return 'article';
+    if (contentType.includes('powerpoint') || contentType.includes('presentation'))
+      return 'view-agenda';
+    if (contentType.includes('word') || contentType.includes('document')) return 'article';
+    if (contentType.includes('excel') || contentType.includes('spreadsheet')) return 'chart-table';
+    if (contentType.includes('video')) return 'video-camera';
+    if (contentType.includes('audio')) return 'headphones';
+    if (contentType.includes('zip') || contentType.includes('rar')) return 'archive';
+    if (contentType.startsWith('text/')) return 'text-snippet';
+    return 'draft';
   }
 }

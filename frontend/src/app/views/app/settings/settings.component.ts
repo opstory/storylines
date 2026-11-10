@@ -1,14 +1,15 @@
-import { OnDestroy, OnInit, Component, inject, signal } from '@angular/core';
-import { ApiService, ApiKey, ApiKeyCreation } from '../../../services/api.service';
+import { OnDestroy, OnInit, Component, inject } from '@angular/core';
+import { ApiService, ApiKey, ApiKeyCreation, ApiKeyLevel } from '../../../services/api.service';
 import { OrganizationStoreService } from '../../../services/organization-store.service';
 import { AuthService } from '../../../services/auth.service';
 import { NotificationService } from '../../../services/notification.service';
 import { WorkspacePanelsService } from '../../../services/resizable-panels.service';
+import { CardHoverService } from '../../../services/card-hover.service';
 import { AdminService } from '../../../services/admin.service';
 import { ActivatedRoute } from '@angular/router';
 import { UserInfo } from '../../../models/user';
 import { NotificationSettings } from '../../../models/notification';
-import { Workspace } from '../../../models/organizations';
+import { Organization, Workspace } from '../../../models/organizations';
 import { CommonModule } from '@angular/common';
 import {
   MAT_DIALOG_DATA,
@@ -87,6 +88,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
   workspaces: Workspace[] = [];
   isLoadingWorkspaces: boolean = false;
   preferredWorkspaceId: string | null = null;
+  highlightLinkedCards = false;
   userOrganizationId: string | null = null;
 
   // For checking self-admin removal (may be used in templates)
@@ -99,6 +101,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
   private readonly activatedRoute = inject(ActivatedRoute);
   private readonly translate = inject(TranslateService);
   private readonly languageService = inject(LanguageService);
+  private readonly cardHoverService = inject(CardHoverService);
   private languageSubscription?: Subscription;
 
   constructor(
@@ -119,6 +122,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
       this.userInfo = info;
       this.snoozeDuration = this.notificationService.snoozeDuration;
       this.preferredWorkspaceId = info?.preferred_workspace || null;
+      this.highlightLinkedCards = !!info?.highlight_linked_cards;
     });
 
     this.notificationSettings = this.notificationService.getSettings();
@@ -139,11 +143,11 @@ export class SettingsComponent implements OnInit, OnDestroy {
       this.updateSections();
     });
 
-    // Check for section query parameter
+    // Keep the selected section in sync with the `section` query parameter,
+    // so refreshing/sharing a link and using the browser back/forward
+    // buttons all land on the right panel.
     this.activatedRoute.queryParams.subscribe(params => {
-      if (params['section']) {
-        this.selectedSection = params['section'];
-      }
+      this.selectedSection = params['section'] || 'profile';
     });
 
     this.loadApiKeys();
@@ -167,17 +171,29 @@ export class SettingsComponent implements OnInit, OnDestroy {
     this.openTranslatedSnackBar('settings.profile.languageUpdated');
   }
 
-  getApiKeyTypeLabel(type: ApiKey['type']): string {
-    switch (type) {
-      case 'mockup':
-        return this.translate.instant('settings.apiKeys.types.mockup');
-      case 'data':
-        return this.translate.instant('settings.apiKeys.types.data');
-      case 'smart_pen':
-        return this.translate.instant('settings.apiKeys.types.smartPen');
-      default:
-        return type;
+  getApiKeyLevelLabel(level: ApiKeyLevel): string {
+    return this.translate.instant(`settings.apiKeys.levels.${level}`);
+  }
+
+  getApiKeyScopeLabel(key: ApiKey): string {
+    if (key.level === 'admin') {
+      return this.translate.instant('settings.apiKeys.scopeAdministration');
     }
+    if (key.level === 'user') {
+      return this.translate.instant('settings.apiKeys.scopeAllOrganizations');
+    }
+    if (key.level === 'workspace') {
+      return `${key.organization_name} / ${key.workspace_name}`;
+    }
+    return key.organization_name || '';
+  }
+
+  selectSection(sectionId: string): void {
+    this.router.navigate([], {
+      relativeTo: this.activatedRoute,
+      queryParams: { section: sectionId },
+      queryParamsHandling: 'merge',
+    });
   }
 
   private updateSections(): void {
@@ -291,6 +307,24 @@ export class SettingsComponent implements OnInit, OnDestroy {
       error: error => {
         console.error('Error updating preferred workspace:', error);
         this.openTranslatedSnackBar('settings.workspaces.updateError');
+      },
+    });
+  }
+
+  updateHighlightLinkedCards(enabled: boolean): void {
+    // Applied right away, and rolled back if the backend rejects it
+    this.highlightLinkedCards = enabled;
+    this.cardHoverService.setHoverEnabled(enabled);
+
+    this.apiService.updateUserPreferences({ highlight_linked_cards: enabled }).subscribe({
+      next: () => {
+        if (this.userInfo) this.userInfo.highlight_linked_cards = enabled;
+      },
+      error: error => {
+        console.error('Error updating highlight linked cards:', error);
+        this.highlightLinkedCards = !enabled;
+        this.cardHoverService.setHoverEnabled(!enabled);
+        this.openTranslatedSnackBar('settings.workspaces.highlightLinkedCardsError');
       },
     });
   }
@@ -427,36 +461,72 @@ export class SettingsComponent implements OnInit, OnDestroy {
 })
 export class NewApiKeyDialog {
   readonly dialogRef = inject(MatDialogRef<NewApiKeyDialog>);
-  readonly data = inject<{ title: string; type: 'mockup' | 'data' | 'smart_pen' | null }>(
-    MAT_DIALOG_DATA
-  );
-  readonly title = signal(this.data.title);
+  readonly data = inject<{ title: string }>(MAT_DIALOG_DATA);
+  title: string = "";
+
+  level: ApiKeyLevel | null = null;
   organizationId: string | null = null;
-  keyType: 'mockup' | 'data' | 'smart_pen' | null = null;
+  workspaceId: string | null = null;
+  organizations: Organization[] = [];
+  workspaces: Workspace[] = [];
+  isLoadingWorkspaces = false;
+  isAdmin = false;
 
   constructor(
     private organizationStore: OrganizationStoreService,
-    private apiService: ApiService
-  ) {
-    this.keyType = this.data.type;
-  }
+    private apiService: ApiService,
+    private authService: AuthService
+  ) {}
 
-  ngOnInit() {
-    this.getOrganizationId();
+  async ngOnInit() {
+    this.organizations = await this.organizationStore.getUserOrganizations();
+    // Only admins may create admin-level keys
+    const userInfo = await this.authService.getUserInfo();
+    this.isAdmin = userInfo?.is_admin || false;
   }
 
   onNoClick(): void {
     this.dialogRef.close();
   }
 
-  getOrganizationId() {
-    this.organizationStore.getUserOrganizationId().then((userOrganizationId: string | null) => {
-      this.organizationId = userOrganizationId;
+  onLevelChange(): void {
+    this.organizationId = null;
+    this.workspaceId = null;
+    this.workspaces = [];
+  }
+
+  onOrganizationChange(): void {
+    this.workspaceId = null;
+    this.workspaces = [];
+    if (this.level !== 'workspace' || !this.organizationId) return;
+
+    this.isLoadingWorkspaces = true;
+    this.apiService.getWorkspaces(this.organizationId).subscribe({
+      next: workspaces => {
+        this.workspaces = workspaces;
+        this.isLoadingWorkspaces = false;
+      },
+      error: () => {
+        this.isLoadingWorkspaces = false;
+      },
     });
   }
 
+  buildResult(): ApiKeyCreation {
+    return {
+      title: this.title.trim(),
+      level: this.level as ApiKeyLevel,
+      organization_id: this.level === 'user' || this.level === 'admin' ? null : this.organizationId,
+      workspace_id: this.level === 'workspace' ? this.workspaceId : null,
+    };
+  }
+
   isKeyValid(): boolean {
-    return this.title().trim().length > 0 && this.organizationId !== null && this.keyType != null;
+    if (this.title.trim().length === 0 || this.level === null) return false;
+    if (this.level === 'organization') return this.organizationId !== null;
+    if (this.level === 'workspace')
+      return this.organizationId !== null && this.workspaceId !== null;
+    return true;
   }
 }
 
@@ -465,6 +535,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { copyTextToClipboard } from '../../../utils/clipboard';
 
 @Component({
   selector: 'display-key-dialog',
@@ -518,8 +589,9 @@ export class DisplayKeyDialog {
   readonly snackBar = inject(MatSnackBar);
   readonly translate = inject(TranslateService);
 
-  copyKey() {
-    navigator.clipboard.writeText(this.apiKey).then(() => {
+  async copyKey() {
+    const success = await copyTextToClipboard(this.apiKey);
+    if (success) {
       this.snackBar.open(
         this.translate.instant('settings.apiKeys.displayDialog.copied'),
         this.translate.instant('common.close'),
@@ -527,6 +599,14 @@ export class DisplayKeyDialog {
           duration: 2000,
         }
       );
-    });
+    } else {
+      this.snackBar.open(
+        this.translate.instant('common.copyError'),
+        this.translate.instant('common.close'),
+        {
+          duration: 3000,
+        }
+      );
+    }
   }
 }

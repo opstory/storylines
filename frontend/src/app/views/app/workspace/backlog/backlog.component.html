@@ -1,3 +1,10 @@
+<app-new-card-dialog
+  *ngIf="newCardDialogData"
+  [data]="newCardDialogData"
+  (confirm)="onNewCardConfirm($event)"
+  (cancel)="onNewCardDialogCancel()"
+></app-new-card-dialog>
+
 <app-collapsible-panel
   [headerTitle]="'backlog.title' | translate"
   [countValue]="(filteredCards$ | async)?.length || null"
@@ -8,29 +15,43 @@
   (addItemClicked)="openAddCardModal()"
   addButtonPosition="after"
 >
+  <!-- Drop zone to remove a card from its storyline by dragging it back to the backlog -->
+  <div
+    class="drop-zone-overlay"
+    *ngIf="showRemoveFromSourceDropZone$ | async"
+    [class.drag-over]="isRemoveDropZoneActive"
+    (dragover)="onRemoveFromSourceDropZoneDragOver($event)"
+    (dragenter)="onRemoveFromSourceDropZoneDragEnter($event)"
+    (dragleave)="onRemoveFromSourceDropZoneDragLeave($event)"
+    (drop)="onRemoveFromSourceDropZoneDrop($event)"
+  >
+    <rte-icon name="undo" [size]="24"></rte-icon>
+    <ng-container *ngIf="showRemoveFromSourceDropZone$ | async as removeFromSourceDropZone">
+      <span *ngIf="removeFromSourceDropZone === 'storyline'">{{
+        'backlog.removeFromStoryline' | translate
+      }}</span>
+      <span *ngIf="removeFromSourceDropZone === 'collection'">{{
+        'backlog.removeFromCollection' | translate
+      }}</span>
+    </ng-container>
+  </div>
+
   <!-- Header extras: add card btn, loading spinner and counter -->
   <div slot="header-actions" class="header-actions" [ngClass]="{ collapsed: panelCollapsed }">
     <div *ngIf="loading" style="display: inline-block">
       <mat-spinner diameter="20"></mat-spinner>
     </div>
     <rte-icon-button
-      [name]="hoverEnabled ? 'link' : 'link-off'"
+      *ngIf="(filteredCards$ | async)?.length"
+      name="checkbox"
+      [appearance]="(allDisplayedCardsSelected$ | async) ? 'filled' : 'outlined'"
       [matTooltip]="
-        hoverEnabled ? ('backlog.disableHover' | translate) : ('backlog.enableHover' | translate)
+        ((allDisplayedCardsSelected$ | async)
+          ? 'backlog.unselectAllAction'
+          : 'backlog.selectAllAction'
+        ) | translate
       "
-      [class.active]="hoverEnabled"
-      (click)="$event.stopPropagation(); toggleHoverEffect()"
-      appearance="filled"
-      variant="text"
-      icon
-      size="l"
-    >
-    </rte-icon-button>
-    <rte-icon-button
-      name="trash-restore"
-      [matTooltip]="'backlog.restoreDeleted' | translate"
-      (click)="$event.stopPropagation(); openDeletedCardsModal()"
-      appearance="filled"
+      (click)="$event.stopPropagation(); toggleSelectAllCards()"
       variant="text"
       icon
       size="l"
@@ -43,6 +64,7 @@
     *ngIf="allCards$ | async as allCards"
     [cards]="allCards"
     [filteredCards]="(filteredCards$ | async) || []"
+    [initialFilter]="initialFilter"
     (filterChange)="onFilterChange($event)"
   >
   </app-backlog-filter>

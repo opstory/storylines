@@ -5,7 +5,7 @@ Location: backend/utils/hashing.py
 No external dependencies needed - only bcrypt
 """
 import pytest
-from utils.hashing import hash_key, verify_hash
+from storylines.utils.hashing import hash_key, verify_hash
 
 
 class TestHashingUtilities:
@@ -84,7 +84,10 @@ class TestHashingUtilities:
         hashed = hash_key(key)
 
         assert verify_hash(key, hashed) is True
-        assert verify_hash("a" * 999 + "b", hashed) is False
+        # bcrypt only considers the first 72 bytes, so a key differing only
+        # after that point (e.g. at the very end) is indistinguishable from
+        # the original - the mismatch has to be within the first 72 bytes.
+        assert verify_hash("b" + "a" * 999, hashed) is False
 
     def test_verify_hash_with_corrupted_hash(self):
         """Test verify_hash with invalid/corrupted hash"""

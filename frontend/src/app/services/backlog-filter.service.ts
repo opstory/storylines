@@ -1,16 +1,31 @@
 import { Injectable } from '@angular/core';
+import { Router } from '@angular/router';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { Card } from '../models/card';
-import { BacklogFilter } from '../models/backlog-filter';
+import {
+  BacklogFilter,
+  defaultBacklogFilter,
+  DynamicCollectionFilters,
+  normalizeDynamicCollectionFilters,
+} from '../models/backlog-filter';
 
 @Injectable({
   providedIn: 'root',
 })
 export class BacklogFilterService {
-  private searchTextSubject = new BehaviorSubject<string>('');
-  public searchText$: Observable<string> = this.searchTextSubject.asObservable();
+  private searchTextSubject: BehaviorSubject<string>;
+  public searchText$: Observable<string>;
 
-  constructor() {}
+  constructor(private router: Router) {
+    // Seeded from the URL here (rather than in a component) so it's correct
+    // regardless of whether the search box or the backlog is constructed first.
+    this.searchTextSubject = new BehaviorSubject<string>(this.readInitialSearchText());
+    this.searchText$ = this.searchTextSubject.asObservable();
+  }
+
+  private readInitialSearchText(): string {
+    return this.router.parseUrl(this.router.url).queryParamMap.get('q') || '';
+  }
 
   setSearchText(searchText: string): void {
     this.searchTextSubject.next(searchText);
@@ -24,12 +39,13 @@ export class BacklogFilterService {
   filterCards(cards: Card[], filter: BacklogFilter): Card[] {
     let filteredCards = [...cards];
 
-    // Filter by search text (title, workspace, organization)
+    // Filter by search text (title and description)
     if (filter.searchText.trim()) {
       const searchTerm = filter.searchText.toLowerCase().trim();
       filteredCards = filteredCards.filter(card => {
         const matchesTitle = card.title.toLowerCase().includes(searchTerm);
-        return matchesTitle;
+        const matchesDescription = !!card.description?.toLowerCase().includes(searchTerm);
+        return matchesTitle || matchesDescription;
       });
     }
 
@@ -80,6 +96,18 @@ export class BacklogFilterService {
     // Filter by user
     if (filter.user) filteredCards = filteredCards.filter(card => card.user_id === filter.user);
 
+    // Filter by status
+    if (filter.status.length > 0)
+      filteredCards = filteredCards.filter(card => filter.status.includes(card.status));
+
+    // Filter by card type (info / todo)
+    if (filter.types.length > 0)
+      filteredCards = filteredCards.filter(card => filter.types.includes(card.type));
+
+    // Filter by source
+    if (filter.source.length > 0)
+      filteredCards = filteredCards.filter(card => filter.source.includes(card.source.type));
+
     // Sort the filtered cards
     filteredCards = this.sortCards(filteredCards, filter.sortBy, filter.sortDirection);
 
@@ -93,6 +121,8 @@ export class BacklogFilterService {
     const sortedCards = [...cards];
 
     sortedCards.sort((a, b) => {
+      if (sortBy === 'deadline') return this.compareByDeadline(a, b, direction);
+
       let comparison = 0;
 
       switch (sortBy) {
@@ -114,6 +144,55 @@ export class BacklogFilterService {
     return sortedCards;
   }
 
+  /**
+   * Orders cards by how urgent they are. Cards without a deadline (info cards,
+   * and todo cards nobody dated) always sink to the bottom, whichever direction
+   * is selected — only the dated cards get flipped.
+   */
+  private compareByDeadline(a: Card, b: Card, direction: 'asc' | 'desc'): number {
+    const aTime = a.deadline ? new Date(a.deadline).getTime() : null;
+    const bTime = b.deadline ? new Date(b.deadline).getTime() : null;
+
+    if (aTime === null || bTime === null) {
+      if (aTime === bTime) return 0;
+      return aTime === null ? 1 : -1;
+    }
+
+    const comparison = aTime - bTime;
+    return direction === 'desc' ? -comparison : comparison;
+  }
+
+  // Cards displayed by a dynamic collection: everything matching its filters, in the
+  // order the collection defines. Reuses filterCards so membership and ordering stay
+  // identical to the backlog filter behavior.
+  dynamicCollectionCards(cards: Card[], filters: DynamicCollectionFilters): Card[] {
+    const { titleContains, ...rest } = normalizeDynamicCollectionFilters(filters);
+    const fullFilter: BacklogFilter = {
+      ...defaultBacklogFilter,
+      ...rest,
+      searchText: titleContains,
+    };
+    return this.filterCards(cards, fullFilter);
+  }
+
+  // Check if a dynamic collection's filters would match anything (i.e. at least one is
+  // set). Sorting is deliberately ignored: it orders the cards, it doesn't select them.
+  hasActiveDynamicFilters(filters: DynamicCollectionFilters): boolean {
+    const normalized = normalizeDynamicCollectionFilters(filters);
+    return !!(
+      normalized.titleContains.trim() ||
+      normalized.tags.length > 0 ||
+      normalized.status.length > 0 ||
+      normalized.types.length > 0 ||
+      normalized.source.length > 0 ||
+      normalized.user ||
+      normalized.withReminder !== null ||
+      normalized.isUnread !== null ||
+      normalized.dateRange.start ||
+      normalized.dateRange.end
+    );
+  }
+
   // Check if any filters are active (different from default)
   hasActiveFilters(filter: BacklogFilter): boolean {
     return !!(
@@ -125,6 +204,9 @@ export class BacklogFilterService {
       filter.withReminder !== null ||
       filter.isUnread !== null ||
       filter.user ||
+      filter.status.length > 0 ||
+      filter.types.length > 0 ||
+      filter.source.length > 0 ||
       filter.sortBy !== 'timestamp' ||
       filter.sortDirection !== 'desc'
     );

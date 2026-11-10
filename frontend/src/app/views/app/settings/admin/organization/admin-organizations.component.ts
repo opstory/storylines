@@ -13,6 +13,8 @@ import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
+import { ActivatedRoute } from '@angular/router';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   AdminService,
   Organization,
@@ -21,10 +23,15 @@ import {
   WorkspaceUpdate,
 } from '../../../../../services/admin.service';
 import { WorkspaceFormDialogComponent, WorkspaceFormData } from './workspace-form-dialog.component';
+import { MoveWorkspaceDialogComponent } from './move-workspace-dialog.component';
 import {
   OrganizationFormDialogComponent,
   OrganizationFormData,
 } from './organization-form-dialog.component';
+import {
+  ConfirmDialogComponent,
+  ConfirmDialogData,
+} from '../../../../../shared/components/confirm-dialog/confirm-dialog.component';
 
 @Component({
   selector: 'app-admin-organizations',
@@ -42,6 +49,8 @@ import {
     MatProgressSpinnerModule,
     MatExpansionModule,
     MatTooltipModule,
+    MoveWorkspaceDialogComponent,
+    TranslatePipe,
   ],
   template: `
     <div class="admin-organizations-section">
@@ -119,7 +128,22 @@ import {
                   <td>
                     <button
                       mat-icon-button
-                      (click)="deleteWorkspace(workspace._id)"
+                      (click)="showEditWorkspaceForm(workspace)"
+                      matTooltip="Rename"
+                    >
+                      <mat-icon>edit</mat-icon>
+                    </button>
+                    <button
+                      mat-icon-button
+                      (click)="showMoveWorkspaceDialog(workspace)"
+                      [disabled]="organizations.length < 2"
+                      [matTooltip]="'adminOrganizations.moveWorkspace.tooltip' | translate"
+                    >
+                      <mat-icon>drive_file_move</mat-icon>
+                    </button>
+                    <button
+                      mat-icon-button
+                      (click)="deleteWorkspace(workspace)"
                       matTooltip="Delete"
                       color="warn"
                     >
@@ -140,6 +164,15 @@ import {
       <div *ngIf="!loadingOrganizations && organizations.length === 0" class="no-data">
         No organization found
       </div>
+
+      @if (movingWorkspace) {
+        <app-move-workspace-dialog
+          [workspace]="movingWorkspace"
+          [organizations]="organizations"
+          (confirm)="moveWorkspace(movingWorkspace, $event)"
+          (cancel)="movingWorkspace = null"
+        ></app-move-workspace-dialog>
+      }
     </div>
   `,
   styles: [
@@ -266,6 +299,8 @@ export class AdminOrganizationsComponent implements OnInit {
   private snackBar = inject(MatSnackBar);
   private fb = inject(FormBuilder);
   private dialog = inject(MatDialog);
+  private route = inject(ActivatedRoute);
+  private translate = inject(TranslateService);
 
   organizations: Organization[] = [];
   editingOrganization: Organization | null = null;
@@ -273,10 +308,14 @@ export class AdminOrganizationsComponent implements OnInit {
   workspacesByOrganization: Map<string, WorkspaceAdmin[]> = new Map();
   organizationIdToExpand: string | null = null;
   loadingWorkspaces = false;
+  movingWorkspace: WorkspaceAdmin | null = null;
 
   constructor() {}
 
   ngOnInit() {
+    // Expand the organization targeted by the caller (e.g. the edit shortcut
+    // on the workspaces page).
+    this.organizationIdToExpand = this.route.snapshot.queryParams['organizationId'] || null;
     this.loadOrganizations();
     this.loadWorkspaces();
   }
@@ -330,9 +369,15 @@ export class AdminOrganizationsComponent implements OnInit {
     dialogRef.afterClosed().subscribe(result => {
       if (result) {
         this.adminService.createOrganization(result.name).subscribe({
-          next: () => {
+          next: (organization: Organization) => {
             this.snackBar.open('Organization created', 'Close', { duration: 3000 });
+            // A new organization is created with a default workspace, so the
+            // workspace list has to be refreshed too - otherwise the new
+            // organization shows "0 workspaces" until the page is reloaded, and
+            // deleting it fails on the workspace nobody can see.
+            this.organizationIdToExpand = organization?._id ?? null;
             this.loadOrganizations();
+            this.loadWorkspaces();
           },
           error: (error: any) => {
             console.error('Error during creation', error);
@@ -381,39 +426,83 @@ export class AdminOrganizationsComponent implements OnInit {
   }
 
   deleteOrganization(organization: Organization) {
-    if (confirm('Are you sure you want to delete this organization?')) {
-      this.adminService.deleteOrganization(organization._id).subscribe({
-        next: () => {
-          this.snackBar.open('Organization deleted', 'Close', { duration: 3000 });
-          this.loadOrganizations();
-        },
-        error: error => {
-          console.error('Error during deletion', error);
-          const errorMessage = error.error?.detail || 'Deletion failed';
-          this.snackBar.open(errorMessage, 'Close', { duration: 3000 });
-        },
-      });
+    // The server refuses to delete an organization that still has workspaces,
+    // so say so up front instead of asking for a confirmation that would fail.
+    const workspaceCount = this.getWorkspacesForOrganization(organization._id).length;
+    if (workspaceCount > 0) {
+      this.snackBar.open(
+        this.translate.instant('adminOrganizations.deleteOrganizationNotEmpty', {
+          name: organization.name,
+          count: workspaceCount,
+        }),
+        this.translate.instant('common.close'),
+        { duration: 5000 }
+      );
+      return;
     }
+
+    this.confirmDeletion(
+      this.translate.instant('adminOrganizations.deleteOrganizationTitle'),
+      this.translate.instant('adminOrganizations.deleteOrganizationMessage', {
+        name: organization.name,
+      }),
+      () =>
+        this.adminService.deleteOrganization(organization._id).subscribe({
+          next: () => {
+            this.snackBar.open('Organization deleted', 'Close', { duration: 3000 });
+            this.loadOrganizations();
+            this.loadWorkspaces();
+          },
+          error: error => {
+            console.error('Error during deletion', error);
+            const errorMessage = error.error?.detail || 'Deletion failed';
+            this.snackBar.open(errorMessage, 'Close', { duration: 3000 });
+          },
+        })
+    );
   }
 
   getWorkspacesForOrganization(orgId: string): WorkspaceAdmin[] {
     return this.workspacesByOrganization.get(orgId) || [];
   }
 
-  deleteWorkspace(workspaceId: string) {
-    if (confirm('Are you sure you want to delete this workspace?')) {
-      this.adminService.deleteWorkspace(workspaceId).subscribe({
-        next: () => {
-          this.snackBar.open('Workspace deleted', 'Close', { duration: 3000 });
-          this.loadWorkspaces();
-        },
-        error: error => {
-          console.error('Error during deletion', error);
-          const errorMessage = error.error?.detail || 'Deletion failed';
-          this.snackBar.open(errorMessage, 'Close', { duration: 3000 });
-        },
+  deleteWorkspace(workspace: WorkspaceAdmin) {
+    this.confirmDeletion(
+      this.translate.instant('adminOrganizations.deleteWorkspaceTitle'),
+      this.translate.instant('adminOrganizations.deleteWorkspaceMessage', {
+        name: workspace.name,
+        cards: workspace.nb_cards,
+        storylines: workspace.nb_storylines,
+      }),
+      () =>
+        this.adminService.deleteWorkspace(workspace._id).subscribe({
+          next: () => {
+            this.snackBar.open('Workspace deleted', 'Close', { duration: 3000 });
+            this.loadWorkspaces();
+          },
+          error: error => {
+            console.error('Error during deletion', error);
+            const errorMessage = error.error?.detail || 'Deletion failed';
+            this.snackBar.open(errorMessage, 'Close', { duration: 3000 });
+          },
+        })
+    );
+  }
+
+  private confirmDeletion(title: string, message: string, onConfirm: () => void) {
+    const data: ConfirmDialogData = {
+      title,
+      message,
+      confirmButtonText: this.translate.instant('common.delete'),
+      cancelButtonText: this.translate.instant('common.cancel'),
+    };
+
+    this.dialog
+      .open(ConfirmDialogComponent, { width: '400px', data })
+      .afterClosed()
+      .subscribe(confirmed => {
+        if (confirmed) onConfirm();
       });
-    }
   }
 
   showCreateWorkspaceForm(organizationId: string) {
@@ -462,5 +551,86 @@ export class AdminOrganizationsComponent implements OnInit {
         });
       },
     });
+  }
+
+  showEditWorkspaceForm(workspace: WorkspaceAdmin) {
+    const dialogData: WorkspaceFormData = {
+      workspace: workspace,
+      organizations: this.organizations,
+      isEdit: true,
+    };
+
+    const dialogRef = this.dialog.open(WorkspaceFormDialogComponent, {
+      width: '500px',
+      data: dialogData,
+    });
+
+    dialogRef.afterClosed().subscribe(result => {
+      if (result) {
+        this.updateWorkspace(workspace._id, result);
+      }
+    });
+  }
+
+  private updateWorkspace(workspaceId: string, formData: any) {
+    const updateData: WorkspaceUpdate = {
+      name: formData.name,
+    };
+
+    this.adminService.updateWorkspace(workspaceId, updateData).subscribe({
+      next: () => {
+        this.snackBar.open('Workspace updated successfully', 'Close', {
+          duration: 3000,
+        });
+        this.organizationIdToExpand = formData.organization_id;
+        this.loadWorkspaces();
+        this.loadOrganizations();
+      },
+      error: error => {
+        console.error('Error updating workspace:', error);
+        const errorMessage = error.error?.detail || 'Error updating workspace';
+        this.snackBar.open(errorMessage, 'Close', {
+          duration: 3000,
+        });
+      },
+    });
+  }
+
+  showMoveWorkspaceDialog(workspace: WorkspaceAdmin) {
+    // Force-destroy any stale instance first: the DS modal has no output for
+    // closes it triggers itself (Escape, click outside), so movingWorkspace
+    // can be left non-null after such a close, otherwise blocking reopening.
+    this.movingWorkspace = null;
+    setTimeout(() => (this.movingWorkspace = workspace));
+  }
+
+  moveWorkspace(workspace: WorkspaceAdmin, targetOrganizationId: string) {
+    this.movingWorkspace = null;
+    const targetOrganization = this.organizations.find(org => org._id === targetOrganizationId);
+
+    this.adminService
+      .updateWorkspace(workspace._id, { organization_id: targetOrganizationId })
+      .subscribe({
+        next: () => {
+          this.snackBar.open(
+            this.translate.instant('adminOrganizations.moveWorkspace.success', {
+              name: workspace.name,
+              organization: targetOrganization?.name ?? '',
+            }),
+            this.translate.instant('common.close'),
+            { duration: 3000 }
+          );
+          this.organizationIdToExpand = targetOrganizationId;
+          this.loadWorkspaces();
+        },
+        error: error => {
+          console.error('Error moving workspace:', error);
+          const errorMessage =
+            error.error?.detail || this.translate.instant('adminOrganizations.moveWorkspace.error');
+          this.snackBar.open(errorMessage, this.translate.instant('common.close'), {
+            duration: 3000,
+          });
+        },
+      });
   }
 }

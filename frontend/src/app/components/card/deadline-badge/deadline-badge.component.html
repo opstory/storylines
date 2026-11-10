@@ -1,0 +1,15 @@
+<rte-tag
+  [label]="(deadline | date: 'dd/MM/yy HH:mm') || ''"
+  [color]="overdue ? 'saumon' : 'neutral'"
+  [compactSpacing]="true"
+  [tagType]="'decorative'"
+  [iconName]="'calendar-today'"
+  [matTooltip]="
+    ((overdue ? 'cards.deadlinePassed' : 'cards.deadline') | translate) +
+    ' — ' +
+    (deadline | date: 'dd/MM/yyyy HH:mm')
+  "
+  class="deadline-badge"
+  [class.overdue]="overdue"
+>
+</rte-tag>

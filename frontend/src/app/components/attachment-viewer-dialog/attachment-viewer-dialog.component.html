@@ -1,133 +1,155 @@
-<div class="attachment-viewer-dialog">
-  <!-- Header -->
-  <div class="dialog-header">
-    <h2 mat-dialog-title>
-      <mat-icon>{{ getFileIcon(attachment.content_type) }}</mat-icon>
-      {{ attachment.original_filename }}
-    </h2>
-    <button
-      mat-icon-button
-      (click)="closeDialog()"
-      [attr.aria-label]="'attachments.viewer.close' | translate"
-    >
-      <mat-icon>close</mat-icon>
+<div
+  rteModal
+  #modalHost="rteModal"
+  rteModalId="attachment-viewer-dialog"
+  [rteModalTitle]="attachment.original_filename"
+  [rteModalIcon]="getFileIcon(attachment.content_type)"
+  rteModalSize="m"
+>
+  <ng-template #customContent>
+    <div class="viewer-body">
+      <div class="preview">
+        <!-- Image preview -->
+        <ng-container *ngIf="attachment.is_image">
+          <div *ngIf="isLoading" class="loading-container">
+            <div class="spinner"></div>
+            <p>{{ 'attachments.viewer.loadingImage' | translate }}</p>
+          </div>
+          <img
+            *ngIf="imageUrl && !isLoading"
+            [src]="imageUrl"
+            [alt]="attachment.original_filename"
+            class="full-image"
+          />
+        </ng-container>
+
+        <!-- PDF preview (includes DOCX/PPTX/XLSX/ODS converted to PDF) -->
+        <ng-container *ngIf="isDisplayablePdf()">
+          <div *ngIf="isPdfLoading" class="loading-container">
+            <div class="spinner"></div>
+            <p>{{ 'attachments.viewer.loadingDocument' | translate }}</p>
+          </div>
+          <object
+            *ngIf="!isPdfLoading"
+            [data]="getSafePdfUrl()"
+            type="application/pdf"
+            class="pdf-object"
+          >
+            <p class="preview-message">{{ 'attachments.viewer.pdfUnsupported' | translate }}</p>
+          </object>
+        </ng-container>
+
+        <!-- Text file preview -->
+        <ng-container *ngIf="isTextFile()">
+          <div *ngIf="isTextLoading" class="loading-container">
+            <div class="spinner"></div>
+            <p>{{ 'attachments.viewer.loadingFile' | translate }}</p>
+          </div>
+
+          <!-- Markdown preview (rendered) -->
+          <div
+            *ngIf="!isTextLoading && markdownHtml"
+            class="text-content markdown-content"
+            [innerHTML]="markdownHtml"
+          ></div>
+
+          <!-- Plain text preview -->
+          <div *ngIf="!isTextLoading && !markdownHtml && textContent" class="text-content">
+            <pre>{{ textContent }}</pre>
+          </div>
+        </ng-container>
+
+        <!-- Non-previewable file -->
+        <div
+          *ngIf="!attachment.is_image && !isDisplayablePdf() && !isTextFile()"
+          class="loading-container"
+        >
+          <rte-icon [name]="getFileIcon(attachment.content_type)" [size]="64"></rte-icon>
+          <p class="preview-message">{{ 'attachments.viewer.previewUnavailable' | translate }}</p>
+        </div>
+      </div>
+
+      <!-- Metadata -->
+      <ul class="metadata">
+        <li>
+          <rte-icon name="clock" [size]="20"></rte-icon>
+          <span>{{
+            'attachments.viewer.addedOn'
+              | translate
+                : {
+                    date: attachment.uploaded_at | date: 'dd/MM/yyyy',
+                    time: attachment.uploaded_at | date: 'HH:mm'
+                  }
+          }}</span>
+        </li>
+        <li>
+          <rte-icon name="category" [size]="20"></rte-icon>
+          <span>{{
+            'attachments.viewer.format' | translate: { format: attachment.content_type }
+          }}</span>
+        </li>
+        <li *ngIf="attachment.uploaded_by">
+          <rte-icon name="user" [size]="20"></rte-icon>
+          <span>{{
+            'attachments.viewer.uploadedBy' | translate: { user: attachment.uploaded_by }
+          }}</span>
+        </li>
+        <li>
+          <rte-icon name="fit-screen" [size]="20"></rte-icon>
+          <span>{{
+            'attachments.viewer.size' | translate: { size: formatFileSize(attachment.file_size) }
+          }}</span>
+        </li>
+      </ul>
+    </div>
+  </ng-template>
+
+  <ng-template #primaryButton>
+    <app-split-button
+      #actionsSplitButton
+      icon="download"
+      menuPosition="top-end"
+      [label]="'attachments.download' | translate"
+      [items]="actionsMenuItems"
+      [menuAriaLabel]="'attachments.viewer.moreActions' | translate"
+      (mainClick)="downloadAttachment()"
+      (itemSelected)="onActionsMenuItem($event)"
+    />
+  </ng-template>
+
+  <ng-template #secondaryButton>
+    <button rteButton rteButtonVariant="text" (click)="modalHost.close()">
+      {{ 'attachments.viewer.close' | translate }}
     </button>
-  </div>
+  </ng-template>
+</div>
 
-  <!-- Content -->
-  <div class="dialog-content" mat-dialog-content>
-    <!-- Image preview -->
-    <div *ngIf="attachment.is_image" class="image-container">
-      <div *ngIf="isLoading" class="loading-container">
-        <mat-spinner diameter="50"></mat-spinner>
-        <p>{{ 'attachments.viewer.loadingImage' | translate }}</p>
-      </div>
-      <img
-        *ngIf="imageUrl && !isLoading"
-        [src]="imageUrl"
-        [alt]="attachment.original_filename"
-        class="full-image"
-      />
+<!-- Delete confirmation, opened on top of the viewer -->
+<div
+  rteModal
+  #confirmDeleteModal="rteModal"
+  rteModalId="attachment-delete-confirm"
+  [rteModalTitle]="'attachments.viewer.confirmDeleteTitle' | translate"
+  rteModalSize="xs"
+>
+  <ng-template #customContent>
+    <div class="confirm-delete-content">
+      <p>{{ 'attachments.viewer.confirmDeleteMessage' | translate }}</p>
+      <p class="confirm-delete-warning">
+        {{ 'attachments.viewer.confirmDeleteWarning' | translate }}
+      </p>
     </div>
+  </ng-template>
 
-    <!-- PDF preview (includes DOCX/PPTX converted to PDF) -->
-    <div *ngIf="isDisplayablePdf()" class="pdf-container">
-      <div *ngIf="isPdfLoading" class="loading-container">
-        <mat-spinner diameter="50"></mat-spinner>
-        <p>{{ 'attachments.viewer.loadingDocument' | translate }}</p>
-      </div>
-      <object
-        *ngIf="!isPdfLoading"
-        [data]="getSafePdfUrl()"
-        type="application/pdf"
-        class="pdf-object"
-      >
-        <p class="pdf-fallback-message">
-          {{ 'attachments.viewer.pdfUnsupported' | translate }}
-        </p>
-      </object>
-    </div>
-
-    <!-- Text file preview -->
-    <div *ngIf="isTextFile()" class="text-container">
-      <div *ngIf="isTextLoading" class="loading-container">
-        <mat-spinner diameter="50"></mat-spinner>
-        <p>{{ 'attachments.viewer.loadingFile' | translate }}</p>
-      </div>
-
-      <!-- Markdown preview (rendered) -->
-      <div
-        *ngIf="!isTextLoading && markdownHtml"
-        class="markdown-content"
-        [innerHTML]="markdownHtml"
-      ></div>
-
-      <!-- Plain text preview -->
-      <div *ngIf="!isTextLoading && !markdownHtml && textContent" class="text-content">
-        <pre>{{ textContent }}</pre>
-      </div>
-    </div>
-
-    <!-- Non-image file preview -->
-    <div
-      *ngIf="!attachment.is_image && !isDisplayablePdf() && !isTextFile()"
-      class="file-preview-unavailable"
-    >
-      <div class="file-icon-large">
-        <mat-icon>{{ getFileIcon(attachment.content_type) }}</mat-icon>
-      </div>
-      <p class="file-message">{{ 'attachments.viewer.previewUnavailable' | translate }}</p>
-    </div>
-
-    <!-- Metadata -->
-    <div class="metadata-section">
-      <div class="metadata-grid">
-        <div class="metadata-item">
-          <mat-icon>storage</mat-icon>
-          <div class="metadata-content">
-            <span class="metadata-label">{{ 'attachments.viewer.size' | translate }}</span>
-            <span class="metadata-value">{{ formatFileSize(attachment.file_size) }}</span>
-          </div>
-        </div>
-
-        <div class="metadata-item">
-          <mat-icon>category</mat-icon>
-          <div class="metadata-content">
-            <span class="metadata-label">{{ 'attachments.viewer.type' | translate }}</span>
-            <span class="metadata-value">{{ attachment.content_type }}</span>
-          </div>
-        </div>
-
-        <div class="metadata-item" *ngIf="attachment.uploaded_by">
-          <mat-icon>person</mat-icon>
-          <div class="metadata-content">
-            <span class="metadata-label">{{ 'attachments.viewer.author' | translate }}</span>
-            <span class="metadata-value">{{ attachment.uploaded_by }}</span>
-          </div>
-        </div>
-
-        <div class="metadata-item">
-          <mat-icon>schedule</mat-icon>
-          <div class="metadata-content">
-            <span class="metadata-label">{{ 'attachments.viewer.uploadedAt' | translate }}</span>
-            <span class="metadata-value">{{
-              attachment.uploaded_at | date: 'dd/MM/yy, HH:mm'
-            }}</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Actions -->
-  <div class="dialog-actions" mat-dialog-actions>
-    <button mat-raised-button color="primary" (click)="downloadAttachment()">
-      <mat-icon>download</mat-icon>
-      {{ 'attachments.download' | translate }}
-    </button>
-    <button mat-raised-button color="warn" (click)="deleteAttachment()">
-      <mat-icon>delete</mat-icon>
+  <ng-template #primaryButton>
+    <button rteButton rteButtonVariant="danger" (click)="confirmDelete()">
       {{ 'attachments.delete' | translate }}
     </button>
-  </div>
+  </ng-template>
+
+  <ng-template #secondaryButton>
+    <button rteButton rteButtonVariant="text" (click)="confirmDeleteModal.close()">
+      {{ 'common.cancel' | translate }}
+    </button>
+  </ng-template>
 </div>

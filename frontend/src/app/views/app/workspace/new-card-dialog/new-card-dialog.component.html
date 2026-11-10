@@ -1,79 +1,306 @@
-<h2 mat-dialog-title>{{ 'newCardDialog.title' | translate }}</h2>
+<div
+  rteModal
+  #modalHost="rteModal"
+  rteModalId="new-card-dialog"
+  [rteModalTitle]="'newCardDialog.title' | translate"
+  rteModalSize="s"
+  rteModalIcon="subtitles"
+>
+  <ng-template #customContent>
+    @if (allowPaste) {
+      <rte-tab
+        [options]="tabOptions"
+        [selectedTabId]="selectedTabId()"
+        (change)="onTabChange($event)"
+        style="width: 100%"
+      />
+    }
 
-<div class="container">
-  <mat-tab-group class="tab-group">
+    <p class="required-hint">{{ 'newCardDialog.requiredFieldsHint' | translate }}</p>
+
     <!-- Tab 1: Create Single Card -->
-    <mat-tab [label]="'newCardDialog.createTab' | translate">
-      <div (keydown)="handleKeydown($event)" class="tab-content">
-        <mat-dialog-content>
-          <mat-form-field>
-            <mat-label>{{ 'newCardDialog.contentLabel' | translate }}</mat-label>
-            <input matInput [(ngModel)]="title" cdkFocusInitial />
-          </mat-form-field>
+    @if (selectedTabId() === 'create') {
+      <div class="tab-content">
+        <!-- Card type -->
+        <div class="type-selector">
+          <span class="section-label">{{ 'newCardDialog.typeLabel' | translate }}</span>
+          <rte-segmented-control
+            [options]="typeOptions"
+            [selectedSegment]="type()"
+            [compactSpacing]="true"
+            [ariaLabel]="'newCardDialog.typeLabel' | translate"
+            (change)="onTypeChange($event)"
+          ></rte-segmented-control>
+        </div>
 
-          <mat-form-field>
-            <mat-label>Tags</mat-label>
-            <mat-chip-grid #chipGrid aria-label="Tag selection">
-              <mat-chip-row (removed)="removeTag(tag)" *ngFor="let tag of tags()">
-                {{ tag }}
-                <button matChipRemove aria-label="Remove tag">
-                  <mat-icon>cancel</mat-icon>
-                </button>
-              </mat-chip-row>
-              <input
-                [placeholder]="'newCardDialog.addTag' | translate"
-                [matChipInputFor]="chipGrid"
-                [matChipInputSeparatorKeyCodes]="separatorKeysCodes"
-                (matChipInputTokenEnd)="addTag($event)"
-                [(ngModel)]="newTag"
+        <rte-textarea
+          #contentTextarea
+          [label]="'newCardDialog.titleLabel' | translate"
+          [value]="title()"
+          [maxLength]="200"
+          [showCounter]="true"
+          [required]="false"
+          [rows]="1"
+          [width]="'100%'"
+          (change)="onTitleInput($event)"
+        ></rte-textarea>
+
+        <rte-textarea
+          [label]="'newCardDialog.descriptionLabel' | translate"
+          [value]="description()"
+          [maxLength]="2000"
+          [showCounter]="true"
+          [required]="false"
+          [rows]="4"
+          [width]="'100%'"
+          (change)="onDescriptionInput($event)"
+        ></rte-textarea>
+
+        <!-- Planification (todo cards only) -->
+        @if (isTodo()) {
+          <div class="planification-section">
+            <span class="section-title">{{ 'newCardDialog.planificationTitle' | translate }}</span>
+
+            <div class="field-block">
+              <span class="field-label"
+                >{{ 'newCardDialog.echeanceLabel' | translate
+                }}<span class="required-asterisk">*</span></span
+              >
+              <rte-radio-button-group
+                [groupName]="'echeance'"
+                [items]="echeanceOptions"
+                [selectedValue]="echeance()"
+                [direction]="'vertical'"
+                (changeEvent)="onEcheanceChange($event)"
               />
-            </mat-chip-grid>
-          </mat-form-field>
+            </div>
 
-          <!-- Attachment Manager -->
-          <div class="attachment-section">
+            @if (echeance() === 'precise') {
+              <div class="datetime-row">
+                <rte-datepicker
+                  [labelText]="'newCardDialog.deadlineDateLabel' | translate"
+                  [required]="true"
+                  [ngModel]="deadlineDate()"
+                  (ngModelChange)="onDeadlineDateChange($event)"
+                />
+                <rte-time-picker
+                  [id]="'deadline-time'"
+                  [label]="'deadlines.time' | translate"
+                  [required]="true"
+                  [value]="deadlineTime()"
+                  (valueChange)="deadlineTime.set($event)"
+                />
+              </div>
+              <div class="quick-presets">
+                <button
+                  type="button"
+                  rteButton
+                  rteButtonVariant="neutral"
+                  rteButtonSize="s"
+                  (click)="setDeadlineIn(10)"
+                >
+                  {{ 'newCardDialog.quickIn10Min' | translate }}
+                </button>
+                <button
+                  type="button"
+                  rteButton
+                  rteButtonVariant="neutral"
+                  rteButtonSize="s"
+                  (click)="setDeadlineIn(30)"
+                >
+                  {{ 'newCardDialog.quickIn30Min' | translate }}
+                </button>
+                <button
+                  type="button"
+                  rteButton
+                  rteButtonVariant="neutral"
+                  rteButtonSize="s"
+                  (click)="setDeadlineIn(60)"
+                >
+                  {{ 'newCardDialog.quickIn1Hour' | translate }}
+                </button>
+                <button
+                  type="button"
+                  rteButton
+                  rteButtonVariant="neutral"
+                  rteButtonSize="s"
+                  (click)="setDeadlineIn(180)"
+                >
+                  {{ 'newCardDialog.quickIn3Hours' | translate }}
+                </button>
+              </div>
+            }
+
+            <rte-switch
+              [label]="'reminders.add' | translate"
+              [checked]="addReminder()"
+              (stateChange)="onReminderToggle($event)"
+            />
+
+            @if (addReminder()) {
+              <div class="datetime-row">
+                <rte-datepicker
+                  [labelText]="'newCardDialog.reminderDateLabel' | translate"
+                  [required]="true"
+                  [ngModel]="reminderDate()"
+                  (ngModelChange)="onReminderDateChange($event)"
+                />
+                <rte-time-picker
+                  [id]="'reminder-time'"
+                  [label]="'deadlines.time' | translate"
+                  [required]="true"
+                  [value]="reminderTime()"
+                  (valueChange)="reminderTime.set($event)"
+                />
+              </div>
+              <div class="quick-presets">
+                <button
+                  type="button"
+                  rteButton
+                  rteButtonVariant="neutral"
+                  rteButtonSize="s"
+                  [disabled]="!canUseDeadlineForReminder()"
+                  (click)="setReminderAtDeadline()"
+                >
+                  {{ 'newCardDialog.quickAtDeadline' | translate }}
+                </button>
+                <button
+                  type="button"
+                  rteButton
+                  rteButtonVariant="neutral"
+                  rteButtonSize="s"
+                  (click)="setReminderIn(10)"
+                >
+                  {{ 'newCardDialog.quickIn10Min' | translate }}
+                </button>
+                <button
+                  type="button"
+                  rteButton
+                  rteButtonVariant="neutral"
+                  rteButtonSize="s"
+                  (click)="setReminderIn(30)"
+                >
+                  {{ 'newCardDialog.quickIn30Min' | translate }}
+                </button>
+                <button
+                  type="button"
+                  rteButton
+                  rteButtonVariant="neutral"
+                  rteButtonSize="s"
+                  (click)="setReminderIn(60)"
+                >
+                  {{ 'newCardDialog.quickIn1Hour' | translate }}
+                </button>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- Other elements -->
+        <div class="other-elements-section">
+          <span class="section-title">{{ 'newCardDialog.otherElementsTitle' | translate }}</span>
+
+          <div class="field-block">
+            <!-- Same tag menu as the card detail dialog -->
+            <div class="field-header">
+              <span class="field-label">{{ 'newCardDialog.tagsTitle' | translate }}</span>
+              <rte-icon-button
+                name="edit"
+                appearance="filled"
+                variant="transparent"
+                [matTooltip]="'cards.detail.editTags' | translate"
+                [matMenuTriggerFor]="tagMenu"
+                #tagMenuTrigger="matMenuTrigger"
+                (click)="openTagMenu()"
+                (menuOpened)="setOverlaysAboveModal(true)"
+                (menuClosed)="setOverlaysAboveModal(false)"
+              ></rte-icon-button>
+            </div>
+
+            <mat-menu #tagMenu="matMenu">
+              <div (click)="$event.stopPropagation()" (keydown)="onTagMenuKeydown($event)">
+                <app-item-selector
+                  [items]="tagItems()"
+                  [selectedIds]="tagSelectedIds()"
+                  [itemType]="'tag'"
+                  [allowMultiple]="true"
+                  [allowCreate]="true"
+                  [createItemLabel]="'cards.detail.createTag' | translate"
+                  [selectorTitle]="'cards.detail.selectTags' | translate"
+                  (selectionChanged)="onTagsSelected($event)"
+                  (itemCreated)="onTagCreated($event)"
+                ></app-item-selector>
+              </div>
+            </mat-menu>
+
+            <div class="tags-list">
+              @for (tag of tags(); track tag) {
+                <rte-chip [type]="'input'" [label]="tag" (close)="removeTag(tag)" />
+              }
+            </div>
+          </div>
+
+          <div class="field-block">
+            <span class="field-label">{{ 'newCardDialog.attachmentsTitle' | translate }}</span>
             <app-pending-attachment-manager (attachmentsChange)="onAttachmentsChange($event)">
             </app-pending-attachment-manager>
           </div>
-        </mat-dialog-content>
-
-        <mat-dialog-actions fxLayout="row" fxLayoutAlign="end center">
-          <button mat-button (click)="onNoClick()">{{ 'common.cancel' | translate }}</button>
-          <button mat-button (click)="createCard()" [disabled]="!isNewCardValid()">
-            {{
-              hasAttachments()
-                ? ('newCardDialog.createWithAttachments'
-                  | translate: { count: pendingAttachments.length })
-                : ('common.create' | translate)
-            }}
-          </button>
-        </mat-dialog-actions>
+        </div>
       </div>
-    </mat-tab>
+    }
 
     <!-- Tab 2: Paste Cards -->
-    <mat-tab [label]="'newCardDialog.pasteTab' | translate">
+    @if (selectedTabId() === 'paste') {
       <div class="tab-content">
-        <mat-dialog-content>
-          <mat-form-field class="textarea-field">
-            <mat-label>{{ 'newCardDialog.pasteLabel' | translate }}</mat-label>
-            <textarea
-              matInput
-              [(ngModel)]="pastedText"
-              (keydown)="handlePastedKeydown($event)"
-              [placeholder]="'newCardDialog.pastePlaceholder' | translate"
-              rows="10"
-            ></textarea>
-          </mat-form-field>
-        </mat-dialog-content>
-
-        <mat-dialog-actions fxLayout="row" fxLayoutAlign="end center">
-          <button mat-button (click)="onNoClick()">{{ 'common.cancel' | translate }}</button>
-          <button mat-button (click)="handlePastedText()" [disabled]="!pastedText.trim()">
-            {{ 'newCardDialog.previewCreate' | translate }}
-          </button>
-        </mat-dialog-actions>
+        <rte-textarea
+          [label]="'newCardDialog.pasteLabel' | translate"
+          [value]="pastedText"
+          (change)="onPasteInput($event)"
+          (keydown)="handlePastedKeydown($event)"
+          [rows]="10"
+          [width]="'100%'"
+        ></rte-textarea>
       </div>
-    </mat-tab>
-  </mat-tab-group>
+    }
+  </ng-template>
+
+  <ng-template #primaryButton>
+    @if (selectedTabId() === 'create') {
+      <button
+        rteButton
+        rteButtonVariant="primary"
+        [disabled]="!isNewCardValid()"
+        (click)="createCard(); modalHost.close()"
+      >
+        {{
+          hasAttachments()
+            ? ('newCardDialog.createWithAttachments'
+              | translate: { count: pendingAttachments.length })
+            : ('common.create' | translate)
+        }}
+      </button>
+    } @else {
+      <button
+        rteButton
+        rteButtonVariant="primary"
+        [disabled]="!pastedText.trim()"
+        (click)="handlePastedText()"
+      >
+        {{ 'newCardDialog.previewCreate' | translate }}
+      </button>
+    }
+  </ng-template>
+
+  <ng-template #secondaryButton>
+    <button rteButton rteButtonVariant="neutral" (click)="onCancel(); modalHost.close()">
+      {{ 'common.cancel' | translate }}
+    </button>
+  </ng-template>
 </div>
+
+<app-paste-preview-dialog
+  *ngIf="pastePreviewCards"
+  [cards]="pastePreviewCards"
+  (created)="onPastePreviewCreated()"
+  (cancelled)="onPastePreviewCancelled()"
+></app-paste-preview-dialog>

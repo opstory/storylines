@@ -8,34 +8,76 @@
 >
   <!-- Display collections -->
   <div id="collections">
-    <div class="collection" *ngFor="let collection of collections">
+    <div
+      class="collection"
+      [class.dynamic-collection]="collection.is_dynamic"
+      [class.collapsed]="isCollectionCollapsed(collection._id)"
+      [class.disabled]="(draggedCardDynamicCollectionIds$ | async)?.has(collection._id)"
+      *ngFor="let collection of collections"
+    >
+      <div
+        class="drop-zone-overlay"
+        *ngIf="
+          collection.is_dynamic &&
+          (isDragging$ | async) &&
+          !(draggedCardDynamicCollectionIds$ | async)?.has(collection._id)
+        "
+      >
+        <rte-icon name="bolt" [size]="24"></rte-icon>
+        <span>{{ 'collections.dynamicTooltip' | translate }}</span>
+      </div>
+
       <!-- Name, counter & menu -->
       <div class="name">
-        <span>
-          {{ collection.name }}
-        </span>
+        <button class="collapse-toggle" (click)="toggleCollectionCollapse(collection._id)">
+          <mat-icon class="chevron">
+            {{ isCollectionCollapsed(collection._id) ? 'chevron_right' : 'expand_more' }}
+          </mat-icon>
+          <mat-icon
+            *ngIf="collection.is_dynamic"
+            class="dynamic-icon"
+            [matTooltip]="'collections.dynamicTooltip' | translate"
+          >
+            bolt
+          </mat-icon>
+          <span>
+            {{ collection.name }}
+          </span>
+        </button>
+        <div class="spacer" style="flex-grow: 1"></div>
         <app-counter
           *ngIf="getCardFromCollection(collection) as cards"
           [count]="cards.length"
           [clearBackground]="true"
         />
-        <div class="spacer" style="flex-grow: 1"></div>
-        <button
-          mat-icon-button
-          [matMenuTriggerFor]="collectionMenu"
-          (click)="setSelectedCollection(collection)"
+        <div
+          rteDropdown
+          rteDropdownPosition="left"
+          [rteDropdownAutoOpen]="false"
+          [rteDropdownIsOpen]="openCollectionMenuId === collection._id"
+          (menuEvent)="onCollectionMenuEvent($event, collection)"
+          (closedDropdown)="onCollectionMenuClosed()"
           class="collection-menu-btn"
         >
-          <mat-icon>more_vert</mat-icon>
-        </button>
+          <rte-icon-button
+            rteDropdownTrigger
+            name="more-vert"
+            [ariaLabel]="'collections.actions' | translate"
+            variant="neutral"
+            size="m"
+            (dropdownTriggered)="toggleCollectionMenu(collection)"
+          ></rte-icon-button>
+          <rte-dropdown-menu [items]="getCollectionMenuItems(collection)" />
+        </div>
       </div>
 
       <!-- Cards -->
       <div
+        *ngIf="!isCollectionCollapsed(collection._id)"
         [attr.data-collection]="collection"
         class="card-list"
-        (dragenter)="onDragEnter($event)"
-        (dragover)="onDragOver($event)"
+        (dragenter)="onDragEnter($event, collection)"
+        (dragover)="onDragOver($event, collection)"
         (drop)="onDropInCollection($event, collection)"
         (dragleave)="onDragLeave($event)"
       >
@@ -45,8 +87,12 @@
           [class.active]="dragOverPosition === collection._id + '-0'"
           (dragover)="onDragOverPosition($event, collection, 0)"
           (drop)="onDropAtPosition($event, collection, 0)"
-          *ngIf="getCardFromCollection(collection).length > 0"
+          *ngIf="!collection.is_dynamic && getCardFromCollection(collection).length > 0"
         ></div>
+
+        <div *ngIf="getCardFromCollection(collection).length === 0" class="no-cards">
+          <p>{{ 'collections.empty' | translate }}</p>
+        </div>
 
         <ng-container
           *ngFor="
@@ -55,30 +101,21 @@
             trackBy: trackByCardId
           "
         >
-          <app-card [card]="card" [noMargin]="true" />
-
+          <app-card
+            [card]="card"
+            [noMargin]="true"
+            [sourceCollectionId]="collection._id"
+          ></app-card>
           <!-- Drop zone after each card, except the last one -->
           <div
             class="drop-zone"
             [class.active]="dragOverPosition === collection._id + '-' + (i + 1)"
             (dragover)="onDragOverPosition($event, collection, i + 1)"
             (drop)="onDropAtPosition($event, collection, i + 1)"
-            *ngIf="i < getCardFromCollection(collection).length - 1"
+            *ngIf="!collection.is_dynamic && i < getCardFromCollection(collection).length - 1"
           ></div>
         </ng-container>
       </div>
     </div>
   </div>
 </app-collapsible-panel>
-
-<!-- Collection context menu -->
-<mat-menu #collectionMenu="matMenu">
-  <button mat-menu-item (click)="renameCollection(selectedCollection)" *ngIf="selectedCollection">
-    <mat-icon>edit</mat-icon>
-    <span>{{ 'collections.renameAction' | translate }}</span>
-  </button>
-  <button mat-menu-item (click)="deleteCollection(selectedCollection)" *ngIf="selectedCollection">
-    <mat-icon color="warn">delete</mat-icon>
-    <span>{{ 'collections.deleteAction' | translate }}</span>
-  </button>
-</mat-menu>

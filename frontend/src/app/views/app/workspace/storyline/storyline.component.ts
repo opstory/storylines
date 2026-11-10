@@ -6,6 +6,7 @@ import {
   Output,
   EventEmitter,
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Observable, map, combineLatest, take, BehaviorSubject, Subscription } from 'rxjs';
@@ -14,7 +15,8 @@ import { StorylineService } from '../../../../services/storyline.service';
 import { CardsService } from '../../../../services/cards.service';
 
 import { Storyline } from '../../../../models/storyline';
-import { Card } from '../../../../models/card';
+import { Card, CardCreationWithAttachments } from '../../../../models/card';
+import { copyTextToClipboard } from '../../../../utils/clipboard';
 import { BacklogFilterService } from '../../../../services/backlog-filter.service';
 import { CardComponent } from '../../../../components/card/card.component';
 import { CounterComponent } from '../../../../components/counter/counter.component';
@@ -22,11 +24,11 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AddStorylineDialogComponent } from './add-storyline-dialog/add-storyline-dialog.component';
 import { RenameStorylineDialogComponent } from '../../../../components/rename-storyline-dialog/rename-storyline-dialog.component';
+import { NewCardDialogComponent } from '../new-card-dialog/new-card-dialog.component';
+import { StorylineSummaryComponent } from '../../../../components/storyline-summary/storyline-summary.component';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { CollapsiblePanelComponent } from '../../../../components/collapsible-panel/collapsible-panel.component';
 import { WorkspacePanelsService } from '../../../../services/resizable-panels.service';
-import { NewCardDialogComponent } from '../new-card-dialog/new-card-dialog.component';
-import { CardCreation } from '../../../../models/card';
 import {
   IconButtonComponent,
   IconComponent,
@@ -37,6 +39,8 @@ import {
   DropdownItemConfig,
 } from '@design-system-rte/angular';
 import { StorylineVisibilityService } from '../../../../services/storyline-visibility.service';
+import { TimelineFilterService } from '../../../../services/timeline-filter.service';
+import { DragStateService } from '../../../../services/drag-state.service';
 import { TranslateService } from '@ngx-translate/core';
 
 // Filter state for storylines (only search text)
@@ -60,6 +64,9 @@ const defaultStorylineFilter: StorylineFilter = { searchText: '' };
     DropdownDirective,
     DropdownTriggerDirective,
     DropdownMenuComponent,
+    RenameStorylineDialogComponent,
+    NewCardDialogComponent,
+    StorylineSummaryComponent,
   ],
   templateUrl: './storyline.component.html',
   styleUrl: './storyline.component.scss',
@@ -72,6 +79,17 @@ export class StorylineComponent implements OnInit, OnDestroy {
   public filteredCards$: Observable<Card[]>;
   public isCardListDragOver = false;
   panelCollapsed = false;
+
+  // Shown as a full-size overlay on each storyline while dragging any card, so it
+  // can be dropped anywhere on the storyline to add it, mirroring the backlog's
+  // "remove from storyline" drop zone.
+  isDragging$: Observable<boolean>;
+
+  // Ids of storylines that already contain every one of the currently dragged
+  // cards. Their drop zone overlay is shown disabled, since dropping there again
+  // wouldn't do anything. A storyline containing only some of the dragged cards
+  // stays available, since the drop would still add the missing ones.
+  draggedCardStorylineIds$: Observable<Set<string>>;
 
   // Cache for menu items to prevent infinite change detection
   private menuItemsCache = new Map<string, any[]>();
@@ -91,10 +109,29 @@ export class StorylineComponent implements OnInit, OnDestroy {
   // Event emitters
   @Output() collapseChange = new EventEmitter<boolean>();
 
+  // Storyline currently being renamed, drives the rename dialog's *ngIf
+  renamingStoryline: Storyline | null = null;
+  renamingStorylineExisting: Storyline[] = [];
+
+  // Storyline a new card is being created from, drives the new-card dialog's *ngIf
+  creatingCardInStoryline: Storyline | null = null;
+
+  // Ids of the storylines showing their summary instead of their cards. Kept by
+  // id because filteredStorylines$ rebuilds the Storyline objects on every emission.
+  private summaryStorylineIds = new Set<string>();
+
+  // Id of the storyline whose kebab menu is currently open. The dropdown is
+  // driven in controlled mode (rteDropdownAutoOpen="false") so that clicking
+  // the trigger again toggles it closed instead of just reopening it.
+  openStorylineMenuId: string | null = null;
+
   private dialog = inject(MatDialog);
   private snackBar = inject(MatSnackBar);
   private visibilityService = inject(StorylineVisibilityService);
+  private timelineFilterService = inject(TimelineFilterService);
+  private dragStateService = inject(DragStateService);
   private translate = inject(TranslateService);
+  private cdr = inject(ChangeDetectorRef);
 
   constructor(
     public storylineService: StorylineService,
@@ -102,6 +139,28 @@ export class StorylineComponent implements OnInit, OnDestroy {
     private backlogFilterService: BacklogFilterService
   ) {
     this.storylines$ = this.storylineService.getAllStorylines();
+
+    this.isDragging$ = this.dragStateService.isDragging$;
+
+    this.draggedCardStorylineIds$ = combineLatest([
+      this.storylines$,
+      this.dragStateService.draggedCardIds$,
+    ]).pipe(
+      map(([storylines, draggedCardIds]) => {
+        const storylineIds = new Set<string>();
+        if (draggedCardIds.size === 0) return storylineIds;
+        storylines.forEach(storyline => {
+          const storylineCardIds = new Set(storyline.cards.map(card => card._id));
+          const allDraggedCardsAlreadyIn = Array.from(draggedCardIds).every(id =>
+            storylineCardIds.has(id)
+          );
+          if (allDraggedCardsAlreadyIn) {
+            storylineIds.add(storyline.id);
+          }
+        });
+        return storylineIds;
+      })
+    );
 
     // Get all cards from all storylines for the filter
     this.allCards$ = this.storylines$.pipe(map(storylines => storylines.flatMap(s => s.cards)));
@@ -161,7 +220,9 @@ export class StorylineComponent implements OnInit, OnDestroy {
               storyline.index,
               storyline.name,
               filteredCards,
-              storyline.closed
+              storyline.closed,
+              storyline.colorIndex,
+              storyline.content
             );
             storylineObj.color = storyline.color;
             storylineObj.totalCardsCount = storyline.cards.length;
@@ -192,6 +253,11 @@ export class StorylineComponent implements OnInit, OnDestroy {
   private panelsService = inject(WorkspacePanelsService);
   private panelStateSubscription?: Subscription;
   private searchTextSubscription?: Subscription;
+  private draggedCardStorylineIdsSubscription?: Subscription;
+
+  // Kept in sync with draggedCardStorylineIds$ for synchronous reads from the
+  // native drag event handlers below.
+  private draggedCardStorylineIdsSnapshot = new Set<string>();
 
   ngOnInit(): void {
     // Subscribe to panel state changes
@@ -205,21 +271,30 @@ export class StorylineComponent implements OnInit, OnDestroy {
     this.searchTextSubscription = this.backlogFilterService.searchText$.subscribe(searchText => {
       this.filterSubject.next({ searchText });
     });
+
+    this.draggedCardStorylineIdsSubscription = this.draggedCardStorylineIds$.subscribe(
+      storylineIds => {
+        this.draggedCardStorylineIdsSnapshot = storylineIds;
+      }
+    );
   }
 
   ngOnDestroy(): void {
     this.panelStateSubscription?.unsubscribe();
     this.searchTextSubscription?.unsubscribe();
+    this.draggedCardStorylineIdsSubscription?.unsubscribe();
     this.menuItemsCache.clear();
   }
 
   // Handle Drag and Drop
-  onDragOver(event: DragEvent): void {
+  onDragOver(event: DragEvent, storyline: Storyline): void {
+    if (this.draggedCardStorylineIdsSnapshot.has(storyline.id)) return;
     event.preventDefault();
     event.dataTransfer!.dropEffect = 'move';
   }
 
   onDragEnter(event: DragEvent, storyline: Storyline): void {
+    if (this.draggedCardStorylineIdsSnapshot.has(storyline.id)) return;
     event.preventDefault();
     (event.target as HTMLElement).classList.add('drag-over');
   }
@@ -230,6 +305,7 @@ export class StorylineComponent implements OnInit, OnDestroy {
   }
 
   onDrop(event: DragEvent, storyline: Storyline): void {
+    if (this.draggedCardStorylineIdsSnapshot.has(storyline.id)) return;
     event.preventDefault();
     (event.target as HTMLElement).classList.remove('drag-over');
 
@@ -272,6 +348,17 @@ export class StorylineComponent implements OnInit, OnDestroy {
 
   // Controls
   openAddStorylineModal(title: string = '', description: string = ''): void {
+    if (!this.storylineService.hasCapacityForNewStoryline()) {
+      this.snackBar.open(
+        this.translate.instant('storylinePanel.maxReachedTooltip', {
+          max: this.storylineService.maxStorylines,
+        }),
+        this.translate.instant('common.close'),
+        { duration: 3000 }
+      );
+      return;
+    }
+
     const dialogRef = this.dialog.open(AddStorylineDialogComponent, {
       data: { title: title, description: description },
       width: '500px',
@@ -280,47 +367,59 @@ export class StorylineComponent implements OnInit, OnDestroy {
     dialogRef.afterClosed().subscribe(result => {
       if (result) {
         // Handle the creation of the storyline
-        this.storylineService.addStoryline(result);
-      }
-    });
-  }
-
-  // Open new card dialog for a specific storyline
-  openCardDialogForStoryline(storyline: Storyline): void {
-    const dialogRef = this.dialog.open(NewCardDialogComponent, {
-      data: { title: '', tags: [] } as CardCreation,
-      width: '500px',
-    });
-
-    dialogRef.afterClosed().subscribe(result => {
-      if (result) {
-        // Add the new card to the workspace first
-        this.cardsService.addCardWithCallback(
-          {
-            title: result.title,
-            tags: result.tags || [],
-          },
-          (card: Card) => {
-            // Once card is created, add it to the storyline
-            this.storylineService.addCardToStoryline(storyline.id, card, this.cardsService);
-          }
-        );
+        this.storylineService.addStoryline(result.name, result.colorIndex, undefined, message => {
+          this.snackBar.open(message, this.translate.instant('common.close'), { duration: 3000 });
+        });
       }
     });
   }
 
   // Context menu methods
   getStorylineMenuItems(storyline: Storyline): DropdownItemConfig[] {
+    // Cache key includes the closed state so that closing/reopening a storyline
+    // (which happens asynchronously, after this getter may already have re-run
+    // and re-cached the pre-change items) always resolves to the right items
+    // instead of a stale cached entry from before the change.
+    const cacheKey = this.menuItemsCacheKey(storyline);
+
     // Return cached items if available
-    if (this.menuItemsCache.has(storyline.id)) {
-      return this.menuItemsCache.get(storyline.id)!;
+    if (this.menuItemsCache.has(cacheKey)) {
+      return this.menuItemsCache.get(cacheKey)!;
     }
 
+    const showingSummary = this.isShowingSummary(storyline);
     const items: DropdownItemConfig[] = [
+      {
+        id: `timeline-${storyline.id}`,
+        label: this.translate.instant('storylinePanel.seeInTimeline'),
+        leftIcon: 'view-timeline',
+        disabled: storyline.cards.length === 0,
+      },
+      {
+        id: `summary-${storyline.id}`,
+        label: this.translate.instant(
+          showingSummary ? 'storylinePanel.showCards' : 'storylinePanel.showSummary'
+        ),
+        leftIcon: 'article',
+        disabled: !storyline.hasSummary(),
+        hasSeparator: true,
+      },
+      {
+        id: `create-card-${storyline.id}`,
+        label: this.translate.instant('storylinePanel.createCardAction'),
+        leftIcon: 'add',
+        hasSeparator: true,
+      },
       {
         id: `rename-${storyline.id}`,
         label: this.translate.instant('storylinePanel.renameAction'),
         leftIcon: 'edit',
+      },
+      {
+        id: `copy-content-${storyline.id}`,
+        label: this.translate.instant('storylinePanel.copyContentAction'),
+        leftIcon: 'copy',
+        disabled: storyline.cards.length === 0,
       },
     ];
 
@@ -347,59 +446,196 @@ export class StorylineComponent implements OnInit, OnDestroy {
     });
 
     // Cache the items
-    this.menuItemsCache.set(storyline.id, items);
+    this.menuItemsCache.set(cacheKey, items);
     return items;
+  }
+
+  // Includes every state the menu items depend on, so a change to any of them
+  // resolves to freshly built items rather than a stale cached entry
+  private menuItemsCacheKey(storyline: Storyline): string {
+    return [
+      storyline.id,
+      storyline.closed,
+      storyline.cards.length > 0,
+      storyline.hasSummary(),
+      this.isShowingSummary(storyline),
+    ].join(':');
   }
 
   onStorylineMenuEvent(event: any, storyline: Storyline): void {
     const itemId = event?.id || event?.item?.id;
     if (!itemId) return;
 
-    if (itemId.startsWith('rename-')) this.renameStoryline(storyline);
+    if (itemId.startsWith('create-card-')) this.openCreateCardDialog(storyline);
+    else if (itemId.startsWith('rename-')) this.renameStoryline(storyline);
+    else if (itemId.startsWith('copy-content-')) this.copyStorylineContent(storyline);
+    else if (itemId.startsWith('timeline-')) this.seeStorylineInTimeline(storyline);
+    else if (itemId.startsWith('summary-')) this.toggleSummary(storyline);
     else if (itemId.startsWith('close-')) this.closeStoryline(storyline);
     else if (itemId.startsWith('reopen-')) this.reopenStoryline(storyline);
     else if (itemId.startsWith('delete-')) this.deleteStoryline(storyline);
   }
 
+  toggleStorylineMenu(storyline: Storyline): void {
+    this.openStorylineMenuId = this.openStorylineMenuId === storyline.id ? null : storyline.id;
+  }
+
+  onStorylineMenuClosed(): void {
+    this.openStorylineMenuId = null;
+  }
+
+  // Kanban columns for the "Copy content" action, in display order. Only todo
+  // cards carry a meaningful status (see Card.isPastDeadline) — info cards get
+  // their own column instead of being lumped into "Ongoing".
+  private readonly kanbanColumns: {
+    id: string;
+    labelKey: string;
+    matches: (card: Card) => boolean;
+  }[] = [
+    {
+      id: 'ongoing',
+      labelKey: 'cards.menu.statusOngoing',
+      matches: card => card.type === 'todo' && card.status === 'ongoing',
+    },
+    {
+      id: 'done',
+      labelKey: 'cards.menu.statusDone',
+      matches: card => card.type === 'todo' && card.status === 'done',
+    },
+    {
+      id: 'info',
+      labelKey: 'cards.menu.typeInfo',
+      matches: card => card.type === 'info',
+    },
+  ];
+
+  // Copy the storyline's cards to the clipboard as Mermaid kanban diagram text
+  // (https://mermaid.js.org/syntax/kanban.html), grouped by card status.
+  // Uses the unfiltered storyline data, same reasoning as seeStorylineInTimeline.
+  copyStorylineContent(storyline: Storyline): void {
+    if (!storyline) return;
+
+    this.storylines$.pipe(take(1)).subscribe(async storylines => {
+      const current = storylines.find(s => s.id === storyline.id);
+      if (!current || current.cards.length === 0) return;
+
+      const mermaidKanban = this.buildMermaidKanban(current);
+      const success = await copyTextToClipboard(mermaidKanban);
+      this.snackBar.open(
+        this.translate.instant(success ? 'storylinePanel.copyContentSuccess' : 'common.copyError'),
+        this.translate.instant('common.close'),
+        { duration: success ? 2000 : 3000 }
+      );
+    });
+  }
+
+  private buildMermaidKanban(storyline: Storyline): string {
+    const lines = [`%% Storyline: ${storyline.name}`, 'kanban'];
+    let taskIndex = 0;
+
+    for (const column of this.kanbanColumns) {
+      const cards = storyline.cards.filter(column.matches);
+      if (cards.length === 0) continue;
+
+      lines.push(`  ${column.id}${this.mermaidLabel(this.translate.instant(column.labelKey))}`);
+      for (const card of cards) {
+        lines.push(`    task${++taskIndex}${this.mermaidLabel(this.cardLabelText(card))}`);
+      }
+    }
+
+    return lines.join('\n');
+  }
+
+  // Card label as "[@tag1, @tag2] Title", matching the tag notation already
+  // used by CardContentFormatterService so it also parses as plain tags elsewhere
+  private cardLabelText(card: Card): string {
+    if (card.tags.length === 0) return card.title;
+    return `[${card.tags.map(tag => `@${tag}`).join(', ')}] ${card.title}`;
+  }
+
+  // Mermaid node text: collapse whitespace/newlines and quote to safely allow special characters
+  private mermaidLabel(text: string): string {
+    const sanitized = text.replace(/\s+/g, ' ').trim().replace(/"/g, "'");
+    return `["${sanitized}"]`;
+  }
+
   renameStoryline(storyline: Storyline): void {
     if (!storyline) return;
-    this.menuItemsCache.delete(storyline.id);
 
-    this.storylines$.pipe(take(1)).subscribe(storylines => {
-      const dialogRef = this.dialog.open(RenameStorylineDialogComponent, {
-        width: '400px',
-      });
-
-      // Set component inputs
-      const componentInstance = dialogRef.componentInstance;
-      componentInstance.currentName = storyline.name;
-      componentInstance.existingStorylines = storylines.filter(s => s.id !== storyline.id);
-
-      // Listen to output events
-      componentInstance.confirm.subscribe((newName: string) => {
-        if (newName && newName !== storyline.name) {
-          this.storylineService.renameStoryline(storyline.id, newName);
-          this.snackBar.open(
-            this.translate.instant('storylinePanel.renameSuccess', {
-              oldName: storyline.name,
-              newName,
-            }),
-            this.translate.instant('common.close'),
-            { duration: 3000 }
-          );
-        }
-        dialogRef.close();
-      });
-
-      componentInstance.cancel.subscribe(() => {
-        dialogRef.close();
+    // Force-destroy any stale instance first: the DS modal has no output for
+    // closes it triggers itself (Escape, click outside), so renamingStoryline
+    // can be left non-null after such a close, otherwise blocking reopening.
+    this.renamingStoryline = null;
+    setTimeout(() => {
+      this.storylines$.pipe(take(1)).subscribe(storylines => {
+        this.renamingStorylineExisting = storylines.filter(s => s.id !== storyline.id);
+        this.renamingStoryline = storyline;
+        // This component is OnPush: a property set from inside a manual
+        // subscribe callback (as opposed to a template-bound event or an async
+        // pipe emission) doesn't mark it dirty on its own, so the *ngIf gating
+        // the rename dialog would otherwise sit unrendered until some unrelated
+        // event elsewhere in the app happened to trigger the next check.
+        this.cdr.markForCheck();
       });
     });
   }
 
+  onRenameConfirm(newName: string): void {
+    const storyline = this.renamingStoryline;
+    this.renamingStoryline = null;
+    if (!storyline || !newName || newName === storyline.name) return;
+
+    this.storylineService.renameStoryline(storyline.id, newName);
+    this.snackBar.open(
+      this.translate.instant('storylinePanel.renameSuccess', {
+        oldName: storyline.name,
+        newName,
+      }),
+      this.translate.instant('common.close'),
+      { duration: 3000 }
+    );
+  }
+
+  onRenameCancel(): void {
+    this.renamingStoryline = null;
+  }
+
+  openCreateCardDialog(storyline: Storyline): void {
+    // Force-destroy any stale instance first, same as renameStoryline
+    this.creatingCardInStoryline = null;
+    setTimeout(() => {
+      this.creatingCardInStoryline = storyline;
+      this.cdr.markForCheck();
+    });
+  }
+
+  // Create the card, then add it to the storyline the dialog was opened from
+  onNewCardConfirm(result: CardCreationWithAttachments): void {
+    const storyline = this.creatingCardInStoryline;
+    this.creatingCardInStoryline = null;
+    if (!storyline) return;
+
+    this.cardsService.addCardWithAttachments(result, card =>
+      this.storylineService.addCardToStoryline(storyline.id, card, this.cardsService)
+    );
+  }
+
+  onNewCardDialogCancel(): void {
+    this.creatingCardInStoryline = null;
+  }
+
+  // A storyline whose summary was cleared falls back to its cards
+  isShowingSummary(storyline: Storyline): boolean {
+    return this.summaryStorylineIds.has(storyline.id) && storyline.hasSummary();
+  }
+
+  toggleSummary(storyline: Storyline): void {
+    if (this.isShowingSummary(storyline)) this.summaryStorylineIds.delete(storyline.id);
+    else if (storyline.hasSummary()) this.summaryStorylineIds.add(storyline.id);
+  }
+
   closeStoryline(storyline: Storyline): void {
     if (!storyline) return;
-    this.menuItemsCache.delete(storyline.id);
 
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
       data: {
@@ -426,7 +662,17 @@ export class StorylineComponent implements OnInit, OnDestroy {
 
   reopenStoryline(storyline: Storyline): void {
     if (!storyline) return;
-    this.menuItemsCache.delete(storyline.id);
+
+    if (!this.storylineService.hasCapacityForNewStoryline()) {
+      this.snackBar.open(
+        this.translate.instant('storylinePanel.maxReachedReopenTooltip', {
+          max: this.storylineService.maxStorylines,
+        }),
+        this.translate.instant('common.close'),
+        { duration: 3000 }
+      );
+      return;
+    }
 
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
       data: {
@@ -439,15 +685,48 @@ export class StorylineComponent implements OnInit, OnDestroy {
 
     dialogRef.afterClosed().subscribe((confirmed: boolean) => {
       if (confirmed) {
-        this.storylineService.reopenStoryline(storyline.id);
-        this.snackBar.open(
-          this.translate.instant('storylinePanel.reopenSuccess', { name: storyline.name }),
-          this.translate.instant('common.close'),
-          {
-            duration: 3000,
+        this.storylineService.reopenStoryline(
+          storyline.id,
+          () => {
+            this.snackBar.open(
+              this.translate.instant('storylinePanel.reopenSuccess', { name: storyline.name }),
+              this.translate.instant('common.close'),
+              { duration: 3000 }
+            );
+          },
+          message => {
+            this.snackBar.open(message, this.translate.instant('common.close'), {
+              duration: 3000,
+            });
           }
         );
       }
+    });
+  }
+
+  // Set the timeline's visible range to span this storyline's earliest to latest card,
+  // using the unfiltered storyline data since the search/visibility filters shouldn't
+  // narrow what "start and end of the storyline" means.
+  seeStorylineInTimeline(storyline: Storyline): void {
+    this.storylines$.pipe(take(1)).subscribe(storylines => {
+      const cards = storylines.find(s => s.id === storyline.id)?.cards ?? [];
+      if (cards.length === 0) return;
+
+      const timestamps = cards.map(card => card.timestamp.getTime());
+      const minTimestamp = Math.min(...timestamps) - 3000000;
+      const maxTimestamp = Math.max(...timestamps);
+
+      // Pad 10% above and below so the first/last cards aren't flush against the timeline edges
+      const padding = (maxTimestamp - minTimestamp) * 0.3;
+      const fromDate = new Date(minTimestamp - padding);
+      const toDate = new Date(maxTimestamp + padding);
+
+      const minRangeMs = 7 * 60 * 60 * 1000;
+      if (toDate.getTime() - fromDate.getTime() < minRangeMs) {
+        toDate.setTime(fromDate.getTime() + minRangeMs);
+      }
+
+      this.timelineFilterService.requestTimelineRange(fromDate, toDate);
     });
   }
 
@@ -458,7 +737,7 @@ export class StorylineComponent implements OnInit, OnDestroy {
 
   deleteStoryline(storyline: Storyline): void {
     if (!storyline) return;
-    this.menuItemsCache.delete(storyline.id);
+    this.menuItemsCache.delete(this.menuItemsCacheKey(storyline));
 
     let confirmMessage = this.translate.instant('storylinePanel.deleteConfirm', {
       name: storyline.name,

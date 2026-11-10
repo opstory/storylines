@@ -1,6 +1,7 @@
 :host {
   display: block;
   width: 100%;
+  box-sizing: border-box;
   padding-right: 16px;
   color: var(--content-secondary, #3e3e3d);
 }
@@ -130,4 +131,9 @@
       }
     }
   }
+}
+
+.empty-message {
+  font-size: 0.9em;
+  color: var(--content-tertiary);
 }

@@ -32,7 +32,7 @@ In this mode the app logs in automatically as `user@storylines.com` and Keycloak
 Other services:
 - Keycloak: http://localhost:8085 (default admin/admin)
 - MongoDB: mongodb://admin:password@localhost:27018
-- MinIO: http://localhost:9000 (default minioadmin/minioadmin)
+- SeaweedFS (S3): http://localhost:8333 (default minioadmin/minioadmin)
 
 :::
 

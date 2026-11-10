@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { environment } from '../../environments/environment';
 import { Organization } from '../models/organizations';
@@ -71,5 +72,53 @@ export class OrganizationStoreService {
     if (this.userOrganizationLoaded) return this.userOrganization.name;
     await this.userOrganizationSubject;
     return this.userOrganization.name;
+  }
+
+  async getUserOrganizations(): Promise<Organization[]> {
+    const apiUrl = environment.apiBaseUrl;
+    return firstValueFrom(this.http.get<Organization[]>(`${apiUrl}/userOrganizations`));
+  }
+
+  /** User IDs of everyone with access to the active organization (used for @-mentions). */
+  async getOrganizationUsers(): Promise<string[]> {
+    const organizationId = await this.getUserOrganizationId();
+    if (!organizationId) return [];
+    const apiUrl = environment.apiBaseUrl;
+    return firstValueFrom(this.http.get<string[]>(`${apiUrl}/organizations/${organizationId}/users`));
+  }
+
+  /**
+   * Resolve the organization a workspace belongs to and make it the active one.
+   *
+   * Workspace links carry no organization (/workspaces/:id/cards/:id), so a link
+   * shared between organizations would otherwise be requested under whichever
+   * organization happens to be active and come back 404. Returns the id of the
+   * organization that owns the workspace.
+   */
+  async activateOrganizationForWorkspace(workspaceId: string): Promise<string> {
+    const apiUrl = environment.apiBaseUrl;
+    const activeOrganizationId = await this.getUserOrganizationId();
+
+    const organization = await firstValueFrom(
+      this.http.get<Organization>(`${apiUrl}/workspaces/${workspaceId}/organization`)
+    );
+
+    if (organization._id !== activeOrganizationId) {
+      await this.switchActiveOrganization(organization);
+    }
+
+    return organization._id;
+  }
+
+  async switchActiveOrganization(organization: Organization): Promise<void> {
+    const apiUrl = environment.apiBaseUrl;
+    await firstValueFrom(
+      this.http.patch(`${apiUrl}/auth/me/active-organization`, { organization_id: organization._id })
+    );
+    // Update the cache directly (rather than a forced refetch) so callers see
+    // the new active organization immediately, with no round trip or race
+    // against the promise-once-resolved pattern used by getUserOrganizationId.
+    this.userOrganization = organization;
+    this.userOrganizationLoaded = true;
   }
 }

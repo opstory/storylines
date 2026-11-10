@@ -1,32 +1,80 @@
-import { Component, Input, OnInit, inject } from '@angular/core';
+import {
+  Component,
+  EventEmitter,
+  Input,
+  OnInit,
+  OnDestroy,
+  Output,
+  inject,
+  Injector,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Overlay } from '@angular/cdk/overlay';
 import { SharedMaterialModule } from '../../shared/shared-material.module';
-import { Observable, EMPTY, BehaviorSubject, of } from 'rxjs';
-import { switchMap, tap, mergeMap, startWith, catchError, finalize } from 'rxjs/operators';
+import { BehaviorSubject, Observable, Subject, combineLatest } from 'rxjs';
+import { filter, map, takeUntil } from 'rxjs/operators';
 import { AuditService } from '../../services/audit.service';
 import { AuditLog, AuditActionType } from '../../models/audit-log';
+import { WebsocketService } from '../../services/websocket.service';
+import { OrganizationStoreService } from '../../services/organization-store.service';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { NgxJdenticonModule } from 'ngx-jdenticon';
 import { TranslateService } from '@ngx-translate/core';
+import { MentionController } from '../../shared/mention/mention.controller';
+import { MentionHighlightPipe } from '../../shared/mention/mention-highlight.pipe';
+import { UserNamePipe } from '../../shared/user-name.pipe';
+
+export type AuditTrailMode = 'all' | 'comments' | 'history';
 
 @Component({
   selector: 'app-audit-trail',
   standalone: true,
-  imports: [CommonModule, FormsModule, SharedMaterialModule, NgxJdenticonModule],
+  imports: [
+    CommonModule,
+    FormsModule,
+    SharedMaterialModule,
+    NgxJdenticonModule,
+    MentionHighlightPipe,
+    UserNamePipe,
+  ],
   templateUrl: './audit-trail.component.html',
   styleUrl: './audit-trail.component.scss',
 })
-export class AuditTrailComponent implements OnInit {
+export class AuditTrailComponent implements OnInit, OnDestroy {
   @Input() cardId!: string;
   @Input() workspaceId!: string;
+  // 'comments': the comment input and the comments only; 'history': every other entry
+  @Input() set mode(mode: AuditTrailMode) {
+    this.modeSubject.next(mode);
+  }
+  get mode(): AuditTrailMode {
+    return this.modeSubject.value;
+  }
+  @Output() commentCountChange = new EventEmitter<number>();
 
   private auditService = inject(AuditService);
+  private websocketService = inject(WebsocketService);
+  private organizationStore = inject(OrganizationStoreService);
   private snackBar = inject(MatSnackBar);
   private translate = inject(TranslateService);
+  private overlay = inject(Overlay);
+  private injector = inject(Injector);
+  private destroy$ = new Subject<void>();
 
-  auditLogs$: Observable<AuditLog[]> = EMPTY;
-  private refreshSubject = new BehaviorSubject<void>(undefined);
+  private auditLogsSubject = new BehaviorSubject<AuditLog[]>([]);
+  private modeSubject = new BehaviorSubject<AuditTrailMode>('all');
+  auditLogs$: Observable<AuditLog[]> = combineLatest([
+    this.auditLogsSubject,
+    this.modeSubject,
+  ]).pipe(
+    map(([logs, mode]) => {
+      if (mode === 'all') return logs;
+      return logs.filter(
+        log => (log.actionType === AuditActionType.COMMENT_ADDED) === (mode === 'comments')
+      );
+    })
+  );
 
   // Loading state
   isLoading = false;
@@ -35,22 +83,63 @@ export class AuditTrailComponent implements OnInit {
   newComment = '';
   isSubmittingComment = false;
 
+  // "@" mentions in the comment input
+  organizationUserIds: string[] = [];
+  readonly commentMention = new MentionController(
+    this.overlay,
+    this.injector,
+    () => this.organizationUserIds
+  );
+
   async ngOnInit() {
-    if (this.cardId && this.workspaceId) {
-      // Set up reactive audit logs that refresh when refreshSubject emits
-      this.auditLogs$ = this.refreshSubject.pipe(
-        tap(() => (this.isLoading = true)),
-        mergeMap(
-          async () => await this.auditService.getCardAuditLogs(this.workspaceId, this.cardId)
-        ),
-        switchMap(obs => obs),
-        tap(() => (this.isLoading = false)),
-        catchError(error => {
-          console.error('Error loading audit logs:', error);
-          this.isLoading = false;
-          return of([]);
-        })
+    this.organizationStore.getOrganizationUsers().then(userIds => {
+      this.organizationUserIds = userIds;
+    });
+
+    this.auditLogsSubject.pipe(takeUntil(this.destroy$)).subscribe(logs => {
+      this.commentCountChange.emit(
+        logs.filter(log => log.actionType === AuditActionType.COMMENT_ADDED).length
       );
+    });
+
+    if (this.cardId && this.workspaceId) {
+      await this.loadAuditLogs();
+
+      // Listen for live comment additions via WebSocket
+      this.websocketService
+        .onMessage('commentAdded')
+        .pipe(
+          takeUntil(this.destroy$),
+          filter((data: any) => data.card_id === this.cardId)
+        )
+        .subscribe((data: any) => {
+          const newLog = new AuditLog(data.audit_log);
+          this.auditLogsSubject.next([newLog, ...this.auditLogsSubject.value]);
+        });
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+    this.commentMention.close();
+  }
+
+  private async loadAuditLogs(): Promise<void> {
+    this.isLoading = true;
+    try {
+      const obs = await this.auditService.getCardAuditLogs(this.workspaceId, this.cardId);
+      obs.pipe(takeUntil(this.destroy$)).subscribe({
+        next: (logs: AuditLog[]) => {
+          this.auditLogsSubject.next(logs);
+          this.isLoading = false;
+        },
+        error: () => {
+          this.isLoading = false;
+        },
+      });
+    } catch {
+      this.isLoading = false;
     }
   }
 
@@ -72,8 +161,18 @@ export class AuditTrailComponent implements OnInit {
         return 'check-circle';
       case AuditActionType.MARKED_UNDONE:
         return 'checkbox-empty';
+      case AuditActionType.MARKED_OBSOLETE:
+        return 'cancel';
       case AuditActionType.COMMENT_ADDED:
         return 'comment';
+      case AuditActionType.CARD_COPIED:
+        return 'copy';
+      case AuditActionType.COLLECTION_CHANGED:
+        return 'folder-move';
+      case AuditActionType.STORYLINE_ASSIGNED:
+        return 'route';
+      case AuditActionType.STORYLINE_UNASSIGNED:
+        return 'alt-route';
       default:
         return 'info';
     }
@@ -92,9 +191,17 @@ export class AuditTrailComponent implements OnInit {
         return 'reminder-icon';
       case AuditActionType.MARKED_DONE:
       case AuditActionType.MARKED_UNDONE:
+      case AuditActionType.MARKED_OBSOLETE:
         return 'completion-icon';
       case AuditActionType.COMMENT_ADDED:
         return 'comment-icon';
+      case AuditActionType.CARD_COPIED:
+        return 'copy-icon';
+      case AuditActionType.COLLECTION_CHANGED:
+        return 'collection-icon';
+      case AuditActionType.STORYLINE_ASSIGNED:
+      case AuditActionType.STORYLINE_UNASSIGNED:
+        return 'storyline-icon';
       default:
         return '';
     }
@@ -122,8 +229,7 @@ export class AuditTrailComponent implements OnInit {
               duration: 3000,
             }
           );
-          // Refresh the audit logs to show the new comment
-          this.refreshSubject.next();
+          // The WS 'commentAdded' event will prepend the new entry to the list
         },
         error: error => {
           console.error('Error adding comment:', error);
@@ -153,9 +259,19 @@ export class AuditTrailComponent implements OnInit {
   }
 
   onCommentKeyDown(event: KeyboardEvent): void {
+    if (this.commentMention.handleKeydown(event)) return;
+
     if (event.key === 'Enter') {
       event.preventDefault();
       this.submitComment();
     }
+  }
+
+  onCommentRawInput(event: Event): void {
+    this.commentMention.handleInput(event);
+  }
+
+  onCommentBlur(): void {
+    this.commentMention.close();
   }
 }

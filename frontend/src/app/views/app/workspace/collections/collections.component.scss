@@ -26,7 +26,9 @@
   display: flex;
   flex-wrap: wrap;
   overflow-y: auto;
-  flex: 1;
+  align-content: flex-start;
+  justify-content: flex-start;  
+  // flex: 1;
 
   .collection {
     display: flex;
@@ -36,19 +38,44 @@
     padding: 8px;
     padding-top: 0px;
     border-radius: 6px;
-    background-color: var(--mat-sys-surface-container);
+    background-color: var(--background-hover);
     min-width: 300px;
 
     .name {
-      margin-bottom: 8px;
+      margin-top: 4px;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 4px;
+
+      .collapse-toggle {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        background: none;
+        border: none;
+        padding: 0;
+        cursor: pointer;
+        color: inherit;
+        min-width: 0;
+
+        .chevron {
+          font-size: 18px;
+          height: 18px;
+          width: 18px;
+          opacity: 0.7;
+        }
+      }
 
       span {
-        font-weight: 50;
+        font-weight: 500;
         font-size: 0.8em;
         font-style: italic;
+      }
+
+      .dynamic-icon {
+        font-size: 16px;
+        height: 16px;
+        width: 16px;
       }
 
       .collection-menu-btn {
@@ -58,6 +85,46 @@
         &:hover {
           opacity: 1;
         }
+      }
+    }
+
+    &.collapsed {
+      flex: 0 1 auto !important;
+      min-width: 220px;
+    }
+
+    &.dynamic-collection {
+      position: relative;
+      background-color: var(--background-brand-unselected-default);
+      .card-list {
+        gap: 8px;
+        min-height: 0px;
+      }
+    }
+
+    &.disabled {
+      opacity: 0.4;
+    }
+
+    .drop-zone-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      opacity: 0.9;
+      border-radius: 8px;
+      background-color: var(--background-brand-unselected-hover);
+      font-size: 14px;
+      font-weight: 500;
+      text-align: center;
+      transition: box-shadow 0.2s ease;
+
+      &.drag-over {
+        box-shadow: inset 0 0 50px var(--background-brand-default);
       }
     }
 
@@ -72,7 +139,13 @@
 
       // Drag and drop styles
       &.drag-over {
-        background-color: var(--mat-sys-surface-variant);
+        background-color: var(--background-brand-unselected-hover);
+      }
+
+      .no-cards {
+        font-size: 12px;
+        font-style: italic;
+        opacity: 0.5;
       }
 
       // Drop zone styles
@@ -90,8 +163,8 @@
         &.active {
           opacity: 1 !important;
           height: 16px !important;
-          background-color: var(--mat-sys-primary) !important;
-          box-shadow: 0 0 6px rgba(var(--mat-sys-primary-rgb), 0.4);
+          background-color: var(--background-brand-default) !important;
+          box-shadow: 0 0 6px var(--background-brand-default);
         }
       }
     }
@@ -103,18 +176,21 @@
   // Show all drop zones when dragging
   .drop-zone {
     opacity: 0.3 !important;
-    background-color: var(--mat-sys-outline) !important;
+    background-color: var(--border-brand-default) !important;
   }
 
   // Enhance collections visibility
   .collection {
     .card-list {
-      background-color: var(--mat-sys-surface-variant);
+      background-color: var(--background-brand-unselected-hover);
 
       &.drag-over {
-        box-shadow: inset 0 0 50px var(--mat-sys-primary-container);
-        background-color: var(--mat-sys-surface) !important;
+        box-shadow: inset 0 0 50px var(--background-brand-default);
       }
+    }
+
+    &.dynamic-collection {
+      opacity: 0.4;
     }
   }
 }

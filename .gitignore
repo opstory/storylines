@@ -23,6 +23,7 @@ venv/
 .env/
 .env
 __pycache__/
+*.egg-info/
 config.ini
 config_dev.ini
 /setup.cfg
@@ -41,6 +42,8 @@ frontend/.angular/cache
 *.sublime-workspace
 .continue/
 .github/instructions/
+CLAUDE.md
+.claude/
 
 # Visual Studio Code
 .vscode/

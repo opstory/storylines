@@ -1,3 +1,182 @@
+1.45.0:
+  date: '2026-10-28'
+  features:
+    - title: "Nouvelle page d'accueil"
+      description: "Les espaces de travail sont regroupés par organisation. Ils peuvent être recherchés et filtrés et la date de dernière consultation et modification sont visibles. L'espace de travail par défaut se définit directement depuis cette page."
+    - title: "Déplacement d'un espace de travail vers une autre organisation"
+      description: "Une fenêtre dédiée du panneau d'administration permet de déplacer un espace de travail."
+  improvements:
+    - title: 'Nouvelle navigation latérale'
+    - title: "Affichage des tags existants lors de la création d'une carte"
+    - title: 'Refonte du détail des cartes'
+      description: "Le détail des cartes est réorganisé en onglets Aperçu, Commentaires et Historique."
+    - title: 'Refonte du visualiseur de pièces jointes'
+    - title: "Recherche et pagination des utilisateurs dans le panneau d'administration"
+    - title: 'Remplacement de MinIO par SeaweedFS pour le stockage des pièces jointes'
+  bugFixes:
+    - title: 'Le bouton permetant de désélectionner toutes les cartes du backlog fonctionne correctement'
+1.44.1:
+  date: '2026-10-23'
+  features:
+    - title: 'La timeline dispose de plus de fonctionnalités'
+      description: "Les cartes de la timeline affichent l'icône de leur type, un clic droit sur une carte ouvre le menu contextuelle de lacarte, un clic gauche ouvre le détail de la carte. Les rappels et échéances sont affichés dans la timeline et la date de clocture des storylines est indiquée."
+    - title: 'Résumé des storylines'
+      description: "Une storyline peut désormais avoir un résumé qui peut s'afficher à la place des cartes"
+    - title: 'Clés API administrateur'
+      description: "Une clé API de niveau administrateur donne accès aux routes d'administration."
+  improvements:
+    - title: 'Les tags des cartes sont modifiables depuis leur menu, y compris pour plusieurs cartes à la fois'
+    - title: 'Harmonisation de la gestion des rappels'
+    - title: '« Voir dans la timeline » est aussi disponible dans le menu des storylines'
+  bugFixes:
+    - title: 'La position du menu contextuel des cartes dans les storylines est maintenant correcte'
+    - title: "Deux espaces de travail d'une même organisation ne peuvent plus porter le même nom"
+1.43.0:
+  date: '2026-10-16'
+  features:
+    - title: "Création d'une carte depuis une storyline"
+      description: 'La carte est automatiquement ajoutée à la storyline.'
+  improvements:
+    - title: 'Nouvelle sélection des indicateurs'
+      description: 'La liste est désormais filtrable'
+    - title: 'Le titre des cartes supporte désormais les mentions @utilisateur'
+    - title: "Le titre d'une carte s'agrandit automatiquement lors de son édition"
+  bugFixes:
+    - title: 'Storylines en double'
+      description: "Correction d'un problème où une storyline nouvellement créée pouvait apparaître deux fois."
+    - title: 'Cartes supprimées dans les storylines'
+      description: 'Les cartes supprimées sont désormais retirées des storylines, ce qui empêchait auparavant toute modification de ces storylines.'
+1.42.2:
+  date: '2026-09-17'
+  features:
+    - title: 'Mention des utilisateurs'
+      description: "Écrire @ dans un commentaire ou une description de carte affiche le nom des utilisateurs de l'organisation et aide dans leur sélection."
+1.42.0:
+  date: '2026-09-09'
+  features:
+    - title: 'Titre et description des cartes'
+      description: "Les cartes disposent désormais d'un titre et d'une description distincte."
+  improvements:
+    - title: 'Édition des espaces de travail'
+      description: "Les espaces de travail peuvent désormais être renommés et réassignés à une autre organisation depuis le panneau d'administration."
+    - title: "Ajout d'un raccourci vers l'administration de l'organisation"
+  bugFixes:
+    - title: 'Indicateurs (KPI) propres à chaque espace de travail'
+      description: 'La configuration des indicateurs affichés est désormais sauvegardée séparément pour chaque espace de travail.'
+1.41.0:
+  date: '2026-09-04'
+  features:
+    - title: "Retrait des cartes d'une collection par glisser-déposer"
+      description: "Les cartes peuvent désormais être retirées d'une collection en les glissant vers le backlog."
+  improvements:
+    - title: "Amélioration de l'édition des rappels"
+      description: 'Un rappel existant peut désormais être modifié directement, sans avoir à le supprimer pour en recréer un. Le détail des cartes affiche maintenant le rappel et permet de le modifier.'
+    - title: 'Synchronisation temps réel des collections'
+      description: "Les créations, modifications et suppressions de collections sont désormais propagées en temps réel aux autres utilisateurs de l'espace de travail."
+    - title: "Les indicateurs (KPI) s'adaptent désormais à la taille de l'écran"
+    - title: 'Les changements de collection et de storylines sont désormais tracés'
+  bugFixes:
+    - title: "Les raccourcis clavier ne s'appliquent plus par erreur en arrière-plan lorsqu'une fenêtre est ouverte."
+    - title: 'Les indicateurs affichent correctement la valeur zéro'
+    - title: "Le menu des storylines et collections peut se fermer en recliquant sur le bouton d'ouverture"
+1.40.0:
+  date: '2026-08-28'
+  features:
+    - title: 'Rappel à la création des cartes tâches'
+      description: "Le nouveau paneau de création de carte permet d'ajouter un rappel directement lors de la création d'une carte tâche."
+  improvements:
+    - title: 'Pièce jointe principale modifiable'
+      description: 'La pièce jointe définie comme principale sur une carte peut désormais être retirée.'
+    - title: 'Nouveau style des cartes non lues et prioritaires'
+    - title: "Amélioration de l'affichage des cartes dans un grand backlog"
+    - title: "Amélioration de l'affichage des storylines lors d'un glisser-déposer de cartes"
+  bugFixes:
+    - title: 'Synchronisation temps réel à la création des storylines'
+      description: "La création d'une storyline est désormais propagée en temps réel aux autres utilisateurs de l'espace de travail."
+    - title: 'Fenêtre de renommage des storylines'
+      description: "Correction d'un problème empêchant l'ouverture de la fenêtre de renommage d'une storyline."
+1.39.0:
+  date: '2026-08-19'
+  features:
+    - title: 'Copie et import de storylines'
+      description: "Le contenu d'une storyline peut être copié depuis son menu, puis collé (Ctrl+V) pour recréer la storyline et ses cartes, y compris dans un autre espace de travail."
+    - title: 'Copie de cartes vers un autre espace de travail'
+      description: "Une ou plusieurs cartes peuvent désormais être copiées vers un autre espace de travail, y compris d'une autre organisation. Les copies sont indépendantes des cartes d'origine."
+    - title: 'Support des fichiers XLSX et ODS en pièce jointe'
+  improvements:
+    - title: 'Refonte du panneau de recherche'
+      description: "La recherche de cartes est désormais accessible depuis un panneau global dans l'en-tête de l'application (raccourci CTRL+F)."
+    - title: "Ajout d'un onglet d'aperçu Markdown dans le détail des cartes"
+    - title: "Un bouton permet de sélectionner toutes les cartes du backlog ou d'une collection"
+    - title: "Les filtres du backlog sont maintenant conservés dans l'URL"
+      description: 'Recharger ou partager une vue filtrée du backlog conserve les filtres appliqués.'
+    - title: 'Les listes déroulantes des filtres sont maintenant filtrables.'
+    - title: 'Un bouton permet de centrer la timeline sur une storyline.'
+    - title: 'Amélioration de la zone de dépôt des cartes'
+    - title: "Amélioration du style de l'indicateur des cartes non lues"
+    - title: "Les clés d'API ont désommais un niveau d'accès configurable."
+      description: "Le niveau 'Utilisateur', 'Organisation' et 'Espace de travail' permet de limiter l'accès aux données selon le niveau choisi."
+  bugFixes:
+    - title: 'Les storylines clôturées ne comptent plus dans la limite du nombre maximum de storylines'
+    - title: 'Empilement des fenêtres de détail de carte'
+      description: "Correction d'un problème où plusieurs fenêtres de détail de carte pouvaient s'ouvrir en cascade lors de clics rapides et répétés."
+    - title: 'Cache des traductions'
+      description: "Correction d'un problème où certains textes pouvaient rester non traduits ou obsolètes après une mise à jour de l'application."
+1.38.0:
+  date: '2026-07-30'
+  features:
+    - title: 'Vignettes de cartes'
+      description: 'Les pièces jointes des cartes sont maintenant affichées sous forme de vignettes dans les cartes. La pièce jointe affichée peut être changée via le menu contextuel des pièces jointes.'
+    - title: 'Les users peuvent maintenant appartenir à plusieurs organisations'
+      description: 'Les administrateurs peuvent maintenant assigner plusieurs organisations à un utilisateur et les utilisateurs peuvent basculer entre elles.'
+  improvements:
+    - title: "Les cartes peuvent être enlevées d'une storyline avec le drag and drop vers le backlog"
+    - title: 'CTRL+F met le focus sur la bar de de recherche des cartes'
+  fix:
+    - title: 'Problème de cache résolu'
+      description: "L'application devrait s'afficher correctement après une mise à jour sans nécessiter de rechargement forcé du navigateur."
+    - title: 'Copier du texte devrait fonctionner de nouveau'
+1.37.0:
+  date: '2026-07-28'
+  features:
+    - title: 'Cartes tâches (todo)'
+      description: "Les cartes peuvent désormais être de type tâche, elles peuvent être cochées et peuvent avoir une date d'échéance et sont compatibles avec les collections dynamiques."
+  bugFixes:
+    - title: 'Correction du problème de copie dans le presse-papiers pour certains navigateurs'
+  improvements:
+    - title: "Affichage de l'heure des rappels sur les cartes"
+    - title: "Il est désormais possible de choisir la couleur que l'on donne à une storyline lors de sa création"
+
+1.36.0:
+  date: '2026-07-22'
+  features:
+    - title: "Support de l'affichage des NER (Name entity recognition) dans les cartes"
+    - title: 'Collections dynamiques'
+      description: 'Possibilité de créer des collections dynamiques à partir de filtres (tags, statut, source, utilisateur, rappel, lecture, plage de dates). Les cartes correspondant aux filtres y apparaissent et en disparaissent automatiquement.'
+  improvements:
+    - title: 'Menu des cartes groupées réorganisé'
+      description: "Les actions similaires (priorité, statut de lecture, épinglage) sont désormais regroupées dans des sous-menus. Ajout d'une action pour changer le statut des cartes sélectionnées. Le menu d'actions groupées permet maintenant aussi de retirer les cartes sélectionnées d'une ou plusieurs storylines, une case à cocher indique les storylines déjà associées au groupe."
+    - title: 'Les collections peuvent êtres repliées'
+1.35.0:
+  date: '2026-07-08'
+  features:
+    - title: "Ajout d'un status 'Obsolète' pour les cartes"
+    - title: 'Le filtre des cartes par status est maintenant possible'
+  improvements:
+    - title: "Extension de l'authentification par clé API"
+      description: "Les clés API permettent désormais d'accéder aux storylines, espaces de travail, collections, passations de service et connexions WebSocket, facilitant l'intégration d'applications tierces comme Companion."
+    - title: 'Synchronisation temps réel des storylines'
+      description: "Les créations, modifications et suppressions de storylines sont désormais propagées en temps réel à tous les utilisateurs de l'organisation."
+    - title: "Fluidification du chargement de l'espace de travail avec des animations"
+    - title: 'Limitation du nombre maximum de storylines'
+      description: 'Le nombre maximum de storylines dans un espace de travail est maintenant configurable dans les paramètres.'
+  bugFixes:
+    - title: 'Export et import des données au format ZIP'
+      description: "Correction de l'export et l'import de données depuis le panneau d'administration pour utiliser un ZIP plutôt qu'un JSON."
+    - title: 'Couleurs des storylines'
+      description: "Les couleurs des storylines sont désormais assignées et conservées de façon stable dès leur création. La suppression d'une storyline ne modifie plus les couleurs des autres."
+    - title: 'Mise à jour des cartes ouvertes'
+      description: 'Les cartes modifiées et leurs commentaires sont maintenant mis à jour en temps réel quand le détail est ouvert.'
 1.33.0:
   date: '2026-05-07'
   features:

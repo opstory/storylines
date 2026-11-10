@@ -1,0 +1,130 @@
+<div class="dynamic-filters-fields" [formGroup]="filtersForm">
+  <mat-form-field appearance="outline" class="filters-field">
+    <mat-label>{{ 'collectionDialogs.titleContainsLabel' | translate }}</mat-label>
+    <input
+      matInput
+      formControlName="titleContains"
+      [placeholder]="'collectionDialogs.titleContainsPlaceholder' | translate"
+    />
+    <mat-icon matSuffix>search</mat-icon>
+  </mat-form-field>
+
+  <app-filterable-select
+    class="filters-field"
+    [label]="'backlogFilter.tags' | translate"
+    [control]="filtersForm.controls['tags']"
+    [options]="tagOptions"
+    [multiple]="true"
+    icon="label"
+    [searchPlaceholder]="'backlogFilter.searchPlaceholder' | translate"
+    [noResultsLabel]="'backlogFilter.noResults' | translate"
+  ></app-filterable-select>
+
+  <mat-form-field appearance="outline" class="filters-field">
+    <mat-label>{{ 'backlogFilter.type' | translate }}</mat-label>
+    <mat-select formControlName="types" multiple>
+      <mat-option *ngFor="let option of typeOptions" [value]="option.value">
+        {{ option.labelKey | translate }}
+      </mat-option>
+    </mat-select>
+    <mat-icon matSuffix>checklist</mat-icon>
+  </mat-form-field>
+
+  <!-- Status is only for todo cards -->
+  <mat-form-field appearance="outline" class="filters-field">
+    <mat-label>{{ 'backlogFilter.status' | translate }}</mat-label>
+    <mat-select formControlName="status" multiple>
+      <mat-option *ngFor="let option of statusOptions" [value]="option.value">
+        {{ option.labelKey | translate }}
+      </mat-option>
+    </mat-select>
+    <mat-icon matSuffix>task_alt</mat-icon>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" class="filters-field">
+    <mat-label>{{ 'backlogFilter.source' | translate }}</mat-label>
+    <mat-select formControlName="source" multiple>
+      <mat-option *ngFor="let option of sourceOptions" [value]="option.value">
+        {{ option.labelKey | translate }}
+      </mat-option>
+    </mat-select>
+    <mat-icon matSuffix>info</mat-icon>
+  </mat-form-field>
+
+  <app-filterable-select
+    class="filters-field"
+    [label]="'backlogFilter.user' | translate"
+    [control]="filtersForm.controls['user']"
+    [options]="userOptions"
+    [allOptionLabel]="'backlogFilter.allUsers' | translate"
+    icon="person"
+    [searchPlaceholder]="'backlogFilter.searchPlaceholder' | translate"
+    [noResultsLabel]="'backlogFilter.noResults' | translate"
+  ></app-filterable-select>
+
+  <mat-form-field appearance="outline" class="filters-field">
+    <mat-label>{{ 'backlogFilter.reminder' | translate }}</mat-label>
+    <mat-select formControlName="withReminder">
+      <mat-option [value]="null">{{ 'backlogFilter.allCards' | translate }}</mat-option>
+      <mat-option [value]="true">{{ 'backlogFilter.withReminder' | translate }}</mat-option>
+      <mat-option [value]="false">{{ 'backlogFilter.withoutReminder' | translate }}</mat-option>
+    </mat-select>
+    <mat-icon matSuffix>notifications</mat-icon>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" class="filters-field">
+    <mat-label>{{ 'backlogFilter.readStatus' | translate }}</mat-label>
+    <mat-select formControlName="isUnread">
+      <mat-option [value]="null">{{ 'backlogFilter.all' | translate }}</mat-option>
+      <mat-option [value]="true">{{ 'backlogFilter.unread' | translate }}</mat-option>
+      <mat-option [value]="false">{{ 'backlogFilter.read' | translate }}</mat-option>
+    </mat-select>
+    <mat-icon matSuffix>mail</mat-icon>
+  </mat-form-field>
+
+  <div class="date-range">
+    <mat-form-field appearance="outline" class="filters-field">
+      <mat-label>{{ 'backlogFilter.startDate' | translate }}</mat-label>
+      <input matInput [matDatepicker]="startPicker" formControlName="dateStart" />
+      <mat-datepicker-toggle matSuffix [for]="startPicker"></mat-datepicker-toggle>
+      <mat-datepicker #startPicker></mat-datepicker>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="filters-field">
+      <mat-label>{{ 'backlogFilter.endDate' | translate }}</mat-label>
+      <input matInput [matDatepicker]="endPicker" formControlName="dateEnd" />
+      <mat-datepicker-toggle matSuffix [for]="endPicker"></mat-datepicker-toggle>
+      <mat-datepicker #endPicker></mat-datepicker>
+    </mat-form-field>
+  </div>
+
+  <!-- Display order of the collection: not a membership rule -->
+  <p class="sort-hint">{{ 'collectionDialogs.sortHint' | translate }}</p>
+
+  <div class="sort-row">
+    <mat-form-field appearance="outline" class="filters-field">
+      <mat-label>{{ 'backlogFilter.sortBy' | translate }}</mat-label>
+      <mat-select formControlName="sortBy">
+        <mat-option *ngFor="let option of sortOptions" [value]="option.value">
+          {{ option.labelKey | translate }}
+        </mat-option>
+      </mat-select>
+      <mat-icon matSuffix>sort</mat-icon>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="filters-field">
+      <mat-label>{{ 'backlogFilter.direction' | translate }}</mat-label>
+      <mat-select formControlName="sortDirection">
+        <mat-option value="asc">{{ ascendingLabelKey | translate }}</mat-option>
+        <mat-option value="desc">{{ descendingLabelKey | translate }}</mat-option>
+      </mat-select>
+      <mat-icon matSuffix>swap_vert</mat-icon>
+    </mat-form-field>
+  </div>
+
+  <!-- Undated cards can't be ranked by urgency, so they always come last -->
+  <p class="deadline-hint" *ngIf="filtersForm.value.sortBy === 'deadline'">
+    <mat-icon>info</mat-icon>
+    <span>{{ 'backlogFilter.deadlineSortHint' | translate }}</span>
+  </p>
+</div>

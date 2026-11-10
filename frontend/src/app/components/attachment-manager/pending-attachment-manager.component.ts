@@ -1,21 +1,12 @@
-import {
-  Component,
-  Output,
-  EventEmitter,
-  HostListener,
-  OnDestroy,
-  inject,
-  ViewChild,
-} from '@angular/core';
+import { Component, Output, EventEmitter, HostListener, OnDestroy, inject, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { SharedMaterialModule } from '../../shared/shared-material.module';
-import { FormsModule } from '@angular/forms';
+import { ButtonComponent, IconButtonComponent, IconComponent } from '@design-system-rte/angular';
 import { AttachmentService, UploadProgress } from '../../services/attachment.service';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { MatMenuTrigger } from '@angular/material/menu';
 import { Subscription } from 'rxjs';
-import { CounterComponent } from '../counter/counter.component';
-import { TranslateService } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { generatePastedImageFilename } from '../../utils/clipboard';
+
+const MAX_ATTACHMENT_SIZE_BYTES = 2 * 1024 * 1024; // 2 Mo
 
 export interface PendingAttachment {
   id: string;
@@ -31,19 +22,14 @@ export interface PendingAttachment {
   templateUrl: './pending-attachment-manager.component.html',
   styleUrls: ['./pending-attachment-manager.component.scss'],
   standalone: true,
-  imports: [CommonModule, SharedMaterialModule, FormsModule, CounterComponent],
+  imports: [CommonModule, TranslateModule, ButtonComponent, IconButtonComponent, IconComponent],
 })
 export class PendingAttachmentManagerComponent implements OnDestroy {
   @Output() attachmentsChange = new EventEmitter<PendingAttachment[]>();
 
-  // Context menu properties
-  @ViewChild('menuTrigger', { read: MatMenuTrigger })
-  menuTrigger!: MatMenuTrigger;
-  public contextMenuPosition = { x: 0, y: 0 };
-  selectedAttachment: PendingAttachment | null = null;
+  @ViewChild('fileInput') fileInput!: { nativeElement: HTMLInputElement };
 
   private readonly attachmentService = inject(AttachmentService);
-  private readonly snackBar = inject(MatSnackBar);
   private readonly translate = inject(TranslateService);
 
   pendingAttachments: PendingAttachment[] = [];
@@ -63,11 +49,11 @@ export class PendingAttachmentManagerComponent implements OnDestroy {
   }
 
   // File input handler
-  onFileSelected(event: any) {
-    const files = event.target.files;
-    if (files) this.handleFiles(Array.from(files));
+  onFileSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    if (input.files) this.handleFiles(Array.from(input.files));
     // Reset the input value so the same file can be selected again
-    event.target.value = '';
+    input.value = '';
   }
 
   // Copy/paste handler
@@ -80,9 +66,7 @@ export class PendingAttachmentManagerComponent implements OnDestroy {
       if (item.type.includes('image')) {
         const file = item.getAsFile();
         if (file) {
-          // Generate filename for pasted image
-          const timestamp = new Date().toISOString().replaceAll(/[:.]/g, '-');
-          const renamedFile = new File([file], `pasted-image-${timestamp}.png`, {
+          const renamedFile = new File([file], generatePastedImageFilename(), {
             type: file.type,
           });
           this.handleFiles([renamedFile]);
@@ -130,19 +114,14 @@ export class PendingAttachmentManagerComponent implements OnDestroy {
       uploadProgress: 0,
     };
 
-    // Create preview URL for images
-    if (file.type.startsWith('image/')) pendingAttachment.previewUrl = URL.createObjectURL(file);
+    if (file.size > MAX_ATTACHMENT_SIZE_BYTES) {
+      pendingAttachment.error = this.translate.instant('attachments.pending.tooLarge');
+    } else if (file.type.startsWith('image/')) {
+      pendingAttachment.previewUrl = URL.createObjectURL(file);
+    }
 
     this.pendingAttachments.push(pendingAttachment);
     this.emitAttachmentsChange();
-
-    this.snackBar.open(
-      this.translate.instant('attachments.pending.fileAdded', { name: file.name }),
-      this.translate.instant('common.close'),
-      {
-        duration: 2000,
-      }
-    );
   }
 
   public removePendingAttachment(attachment: PendingAttachment) {
@@ -159,28 +138,13 @@ export class PendingAttachmentManagerComponent implements OnDestroy {
 
   // Upload pending attachments to a specific card after it's created
   public async uploadPendingAttachments(cardId: string): Promise<void> {
-    const uploadPromises = this.pendingAttachments.map(attachment =>
-      this.uploadAttachment(cardId, attachment)
-    );
+    const validAttachments = this.pendingAttachments.filter(a => !a.error);
+    const uploadPromises = validAttachments.map(attachment => this.uploadAttachment(cardId, attachment));
 
     try {
       await Promise.all(uploadPromises);
-      this.snackBar.open(
-        this.translate.instant('attachments.pending.allUploaded'),
-        this.translate.instant('common.close'),
-        {
-          duration: 3000,
-        }
-      );
     } catch (error) {
       console.error('Error uploading some attachments:', error);
-      this.snackBar.open(
-        this.translate.instant('attachments.pending.partialUploadError'),
-        this.translate.instant('common.close'),
-        {
-          duration: 5000,
-        }
-      );
     }
   }
 
@@ -222,27 +186,7 @@ export class PendingAttachmentManagerComponent implements OnDestroy {
   }
 
   openFileSelector() {
-    const fileInput = document.createElement('input');
-    fileInput.type = 'file';
-    fileInput.multiple = true;
-    fileInput.accept =
-      '.jpg,.jpeg,.png,.gif,.bmp,.webp,.pdf,.doc,.docx,.txt,.zip,.rar,.md,.mp4,.mov,.avi';
-    fileInput.addEventListener('change', event => {
-      this.onFileSelected(event);
-    });
-    fileInput.click();
-  }
-
-  // Context menu methods
-  onAttachmentRightClick(event: MouseEvent, attachment: PendingAttachment): void {
-    event.preventDefault();
-    event.stopPropagation();
-
-    this.contextMenuPosition.x = event.clientX;
-    this.contextMenuPosition.y = event.clientY;
-    this.selectedAttachment = attachment;
-
-    this.menuTrigger.openMenu();
+    this.fileInput.nativeElement.click();
   }
 
   public hasAttachments(): boolean {

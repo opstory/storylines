@@ -1,0 +1,71 @@
+<mat-menu #menu="matMenu" [hasBackdrop]="true" xPosition="before" yPosition="below">
+  <!-- Lazy content: without this the calendar is built eagerly for every card
+       that renders this menu, which is expensive and never needed until opened -->
+  <ng-template matMenuContent>
+    <!-- Current deadline -->
+    <div class="current-deadline-info" *ngIf="card.deadline" mat-menu-item disabled>
+      <mat-icon>event</mat-icon>
+      <span>{{
+        'deadlines.dueOn' | translate: { date: card.deadline | date: 'dd/MM/yyyy HH:mm' }
+      }}</span>
+    </div>
+
+    <mat-divider *ngIf="card.deadline"></mat-divider>
+
+    <div class="menu-section-header" mat-menu-item disabled>
+      <span>{{
+        (card.deadline ? 'deadlines.editDeadline' : 'deadlines.setDeadline') | translate
+      }}</span>
+    </div>
+
+    <!-- Quick presets: next minute / hour / day / month / year -->
+    <button
+      mat-menu-item
+      *ngFor="let preset of presets"
+      (click)="onSelectPreset(preset)"
+      class="deadline-option"
+    >
+      <mat-icon>schedule</mat-icon>
+      <span class="deadline-label">{{ preset.labelKey | translate }}</span>
+      <span class="deadline-date">({{ preset.date | date: 'dd/MM HH:mm' }})</span>
+    </button>
+
+    <mat-divider></mat-divider>
+
+    <!-- Any other date and time -->
+    <div class="deadline-custom" (click)="$event.stopPropagation()">
+      <div class="custom-header">
+        <mat-icon>edit_calendar</mat-icon>
+        <span>{{ 'deadlines.pickDateTime' | translate }}</span>
+      </div>
+
+      <mat-calendar
+        [selected]="customDate"
+        (selectedChange)="onCustomDateChange($event)"
+      ></mat-calendar>
+
+      <mat-form-field appearance="outline" class="time-field">
+        <mat-label>{{ 'deadlines.time' | translate }}</mat-label>
+        <input matInput type="time" [(ngModel)]="customTime" />
+        <mat-icon matSuffix>schedule</mat-icon>
+      </mat-form-field>
+
+      <div class="custom-actions">
+        <div class="custom-preview">
+          {{ 'deadlines.dueOn' | translate: { date: customPreview | date: 'dd/MM/yyyy HH:mm' } }}
+        </div>
+        <button mat-button color="primary" [disabled]="!customDate" (click)="onSetCustom()">
+          {{ 'deadlines.set' | translate }}
+        </button>
+      </div>
+    </div>
+
+    <mat-divider *ngIf="card.deadline"></mat-divider>
+
+    <!-- Clear -->
+    <button mat-menu-item *ngIf="card.deadline" (click)="onClearDeadline()">
+      <mat-icon>event_busy</mat-icon>
+      <span>{{ 'deadlines.clear' | translate }}</span>
+    </button>
+  </ng-template>
+</mat-menu>

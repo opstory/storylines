@@ -27,6 +27,12 @@
     "**.txt"
   ],
   "words": [
+    "datepicker",
+    "haspopup",
+    "foret",
+    "jaune",
+    "ocre",
+    "searchbar",
     "adoc",
     "ascii",
     "asyncio",
@@ -62,7 +68,6 @@
     "jdbc",
     "jdenticon",
     "jiix",
-    "jwcrypto",
     "keycloakdb",
     "kube",
     "kubernetes",
@@ -117,6 +122,7 @@
     "reranked",
     "reranking",
     "Scripto",
+    "seaweedfs",
     "selfsigned",
     "shellenv",
     "smartpen",

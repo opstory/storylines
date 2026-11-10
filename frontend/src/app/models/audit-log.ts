@@ -7,7 +7,14 @@ export enum AuditActionType {
   REMINDER_ACKNOWLEDGED = 'reminder_acknowledged',
   MARKED_DONE = 'marked_done',
   MARKED_UNDONE = 'marked_undone',
+  MARKED_EXPIRED = 'marked_expired',
+  // Kept so audit logs written before the obsolete -> expired rename stay readable
+  MARKED_OBSOLETE = 'marked_obsolete',
   COMMENT_ADDED = 'comment_added',
+  CARD_COPIED = 'card_copied',
+  COLLECTION_CHANGED = 'collection_changed',
+  STORYLINE_ASSIGNED = 'storyline_assigned',
+  STORYLINE_UNASSIGNED = 'storyline_unassigned',
 }
 
 export interface AuditLogResponse {
@@ -64,13 +71,13 @@ export class AuditLog {
         return `removed the attachment "${this.details['attachment_name']}"`;
 
       case AuditActionType.REMINDER_SET:
-        return 'enabled the reminder';
+        return 'added a reminder';
 
       case AuditActionType.REMINDER_UNSET:
-        return 'disabled the reminder';
+        return 'removed the reminder';
 
       case AuditActionType.REMINDER_ACKNOWLEDGED:
-        return 'marked the reminder as read';
+        return 'acknowledged the reminder';
 
       case AuditActionType.MARKED_DONE:
         return 'marked as done';
@@ -78,8 +85,38 @@ export class AuditLog {
       case AuditActionType.MARKED_UNDONE:
         return 'marked as ongoing';
 
+      case AuditActionType.MARKED_EXPIRED:
+      case AuditActionType.MARKED_OBSOLETE:
+        return 'marked as expired';
+
       case AuditActionType.COMMENT_ADDED:
         return '';
+
+      case AuditActionType.CARD_COPIED: {
+        const workspaceName = this.details['other_workspace_name'];
+        const organizationName = this.details['other_organization_name'];
+        return this.details['direction'] === 'copied_from'
+          ? `copied from "${workspaceName}" (${organizationName})`
+          : `copied to "${workspaceName}" (${organizationName})`;
+      }
+
+      case AuditActionType.COLLECTION_CHANGED: {
+        const previousName = this.details['previous_collection_name'];
+        const newName = this.details['new_collection_name'];
+        if (!previousName && newName) {
+          return `moved to the collection "${newName}"`;
+        }
+        if (previousName && !newName) {
+          return `removed from the collection "${previousName}"`;
+        }
+        return `moved from the collection "${previousName}" to "${newName}"`;
+      }
+
+      case AuditActionType.STORYLINE_ASSIGNED:
+        return `assigned to the storyline "${this.details['storyline_name']}"`;
+
+      case AuditActionType.STORYLINE_UNASSIGNED:
+        return `removed from the storyline "${this.details['storyline_name']}"`;
 
       default:
         return 'performed an action';
@@ -88,9 +125,12 @@ export class AuditLog {
 
   private getFieldDisplayName(field: string): string {
     const fieldNames: { [key: string]: string } = {
-      title: 'content',
+      title: 'title',
+      description: 'description',
       tags: 'tags',
       collection_id: 'collection',
+      type: 'type',
+      deadline: 'deadline',
     };
     return fieldNames[field] || field;
   }
@@ -122,6 +162,11 @@ export class AuditLog {
           } else {
             details.push(`${fieldName}: [${oldTags.join(', ')}] → [${newTags.join(', ')}]`);
           }
+        } else if (field === 'description') {
+          // Descriptions are long and multi-line: report the change, not the diff
+          if (!oldValue && newValue) details.push(`${fieldName}: added`);
+          else if (oldValue && !newValue) details.push(`${fieldName}: removed`);
+          else details.push(`${fieldName}: updated`);
         } else {
           details.push(`${fieldName}: "${oldValue}" → "${newValue}"`);
         }
