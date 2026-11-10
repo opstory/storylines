@@ -35,6 +35,7 @@ import { AuthService } from '../services/auth.service';
 import { UserInfo } from '../models/user';
 import { UserNamePipe } from '../shared/user-name.pipe';
 import { environment } from '../../environments/environment';
+import { EDITION } from '@edition';
 
 const HOME_NAV_ITEM_ID = 'app-nav-home';
 const PROFILE_NAV_ITEM_ID = 'app-nav-profile';
@@ -69,6 +70,7 @@ const REOPEN_GUARD_MS = 300;
 })
 export class AppComponent implements OnInit, OnDestroy {
   appVersion = environment.appVersion || '1.0.0';
+  appName = ['Storylines', EDITION.label].filter(Boolean).join(' ');
   showNotificationPanel$: Observable<boolean>;
   showChangingPanel$: Observable<boolean>;
   showGlobalSearchPanel$: Observable<boolean>;
@@ -77,7 +79,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   sideNavHeader: SideNavHeaderConfig = {
     identifier: 'ST',
-    title: 'Storylines',
+    title: this.appName,
     version: this.appVersion,
     onClick: () => this.navigateToWorkspaceList(),
   };

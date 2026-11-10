@@ -410,6 +410,8 @@
     "lastModifiedOn": "on {{date}}",
     "open": "Open",
     "moreActions": "More actions",
+    "shiftSchedule": "Shift schedule",
+    "availableInRte": "Available in Storylines RTE, click to learn more",
     "setDefault": "Set as default workspace",
     "unsetDefault": "Remove as default workspace",
     "defaultSet": "“{{workspace}}” is now your default workspace",

@@ -33,6 +33,8 @@ import { UserInfo } from '../../../models/user';
 import { ErrorMessageComponent } from '../../../components/error-message/error-message.component';
 import { SplitButtonComponent } from '../../../components/split-button/split-button.component';
 import { UserNamePipe } from '../../../shared/user-name.pipe';
+import { WorkspaceAction } from '../../../edition/edition.model';
+import { EDITION } from '@edition';
 
 type WorkspaceSort = 'lastModified' | 'lastVisited' | 'nameAsc' | 'nameDesc';
 
@@ -111,6 +113,7 @@ export class WorkspacesComponent implements OnInit, AfterViewInit, OnDestroy {
   searchTerm = '';
   private expandedOrganizationIds = new Set<string>();
 
+  workspaceActions = EDITION.workspaceActions;
   setDefaultMenuItems: DropdownItemConfig[] = [];
   unsetDefaultMenuItems: DropdownItemConfig[] = [];
 
@@ -373,6 +376,11 @@ export class WorkspacesComponent implements OnInit, AfterViewInit, OnDestroy {
 
   openWorkspace(workspace: Workspace) {
     this.router.navigate(['/workspaces', workspace._id]);
+  }
+
+  onWorkspaceAction(workspace: Workspace, action: WorkspaceAction) {
+    if (action.path) this.router.navigate(['/workspaces', workspace._id, action.path]);
+    else if (action.unavailableUrl) window.open(action.unavailableUrl, '_blank', 'noopener');
   }
 
   onWorkspaceMenuItem(workspace: Workspace, itemId: string) {

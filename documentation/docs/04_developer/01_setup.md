@@ -73,13 +73,13 @@ Skip this section when auth is disabled.
 
 ```bash
 cd backend
-pip install -r requirements.txt
+pip install -e .
 uvicorn dev:app --reload --port 8080
 ```
 
 API documentation: http://localhost:8080/docs
 
-Health check: http://localhost:8080/api/health (returns the app name, version and status)
+Health check: http://localhost:8080/api/health (returns the app name, version, edition and status)
 
 ### Frontend
 

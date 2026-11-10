@@ -57,11 +57,7 @@ RUN pip3 install --break-system-packages --trusted-host pypi.python.org -r requi
 
 COPY --from=build /app/dist/storylines-app/browser /app/dist
 
-COPY backend/models /app/models
-COPY backend/routes /app/routes
-COPY backend/services /app/services
-COPY backend/utils /app/utils
-COPY backend/config /app/config
+COPY backend/storylines /app/storylines
 COPY backend/app.py /app/app.py
 
 ARG KEYCLOAK_URL='http://keycloak:8085'

@@ -120,6 +120,31 @@
     text-align: center;
   }
 
+  .workspace-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+
+  // Action not available in this edition: muted, with a small lock in the corner
+  .workspace-action {
+    position: relative;
+    display: inline-flex;
+
+    &.locked {
+      --content-primary: var(--content-tertiary);
+
+      .lock {
+        position: absolute;
+        right: -4px;
+        bottom: -4px;
+        pointer-events: none;
+        color: var(--content-secondary);
+      }
+    }
+  }
+
   .organization-group {
     border-bottom: 1px solid var(--border-secondary);
 

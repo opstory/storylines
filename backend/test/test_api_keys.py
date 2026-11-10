@@ -8,8 +8,8 @@ Pure functions - NO database calls:
 - validate_api_key_payload()
 """
 import pytest
-from models.user import ApiKeyBase
-from utils.api_keys import (
+from storylines.models.user import ApiKeyBase
+from storylines.utils.api_keys import (
     generate_structured_token,
     parse_structured_token,
     validate_api_key_payload,

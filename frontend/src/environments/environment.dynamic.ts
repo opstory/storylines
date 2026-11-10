@@ -8,5 +8,5 @@ export interface DynamicEnvironmentOverrides {
 }
 
 export const runtimeEnvironment: DynamicEnvironmentOverrides = {
-
+  authEnabled: false,
 };

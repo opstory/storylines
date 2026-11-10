@@ -14,11 +14,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 RUN pip3 install --break-system-packages --trusted-host pypi.python.org -r requirements.txt
 
-COPY models /app/models
-COPY routes /app/routes
-COPY services /app/services
-COPY utils /app/utils
-COPY config /app/config
+COPY storylines /app/storylines
 COPY app.py /app/app.py
 
 ARG KEYCLOAK_URL='http://keycloak:8085'

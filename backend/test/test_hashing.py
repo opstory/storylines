@@ -5,7 +5,7 @@ Location: backend/utils/hashing.py
 No external dependencies needed - only bcrypt
 """
 import pytest
-from utils.hashing import hash_key, verify_hash
+from storylines.utils.hashing import hash_key, verify_hash
 
 
 class TestHashingUtilities:

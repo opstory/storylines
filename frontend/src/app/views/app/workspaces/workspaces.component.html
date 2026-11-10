@@ -217,20 +217,42 @@
                     />
                   </td>
                   <td class="actions-column">
-                    <app-split-button
-                      variant="secondary"
-                      size="s"
-                      menuPosition="bottom-end"
-                      [label]="'workspaces.open' | translate"
-                      [items]="
-                        workspace._id === preferredWorkspaceId
-                          ? unsetDefaultMenuItems
-                          : setDefaultMenuItems
-                      "
-                      [menuAriaLabel]="'workspaces.moreActions' | translate"
-                      (mainClick)="openWorkspace(workspace)"
-                      (itemSelected)="onWorkspaceMenuItem(workspace, $event)"
-                    />
+                    <div class="workspace-actions">
+                      <!-- Actions provided by the edition (see src/app/edition) -->
+                      @for (action of workspaceActions; track action.id) {
+                        <span class="workspace-action" [class.locked]="!action.path">
+                          <rte-icon-button
+                            [name]="action.icon"
+                            variant="neutral"
+                            size="s"
+                            [ariaLabel]="action.labelKey | translate"
+                            [matTooltip]="
+                              action.path
+                                ? (action.labelKey | translate)
+                                : (action.labelKey | translate) +
+                                  ' · ' +
+                                  ('workspaces.availableInRte' | translate)
+                            "
+                            (click)="onWorkspaceAction(workspace, action)"
+                          ></rte-icon-button>
+                          <rte-icon *ngIf="!action.path" class="lock" name="lock" [size]="12" />
+                        </span>
+                      }
+                      <app-split-button
+                        variant="secondary"
+                        size="s"
+                        menuPosition="bottom-end"
+                        [label]="'workspaces.open' | translate"
+                        [items]="
+                          workspace._id === preferredWorkspaceId
+                            ? unsetDefaultMenuItems
+                            : setDefaultMenuItems
+                        "
+                        [menuAriaLabel]="'workspaces.moreActions' | translate"
+                        (mainClick)="openWorkspace(workspace)"
+                        (itemSelected)="onWorkspaceMenuItem(workspace, $event)"
+                      />
+                    </div>
                   </td>
                 </tr>
               }

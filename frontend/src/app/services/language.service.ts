@@ -1,8 +1,10 @@
 import { DOCUMENT } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { TranslateService } from '@ngx-translate/core';
+import { TranslateService, TranslationObject } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { BehaviorSubject } from 'rxjs';
+import { EDITION } from '@edition';
 
 export type AppLanguage = 'en' | 'fr';
 
@@ -20,6 +22,8 @@ const LOCALES: Record<AppLanguage, string> = {
 export class LanguageService {
   private readonly document = inject(DOCUMENT);
   private readonly translate = inject(TranslateService);
+  private readonly http = inject(HttpClient);
+  private readonly editionTranslationsLoaded = new Set<AppLanguage>();
   private readonly currentLanguageSubject = new BehaviorSubject<AppLanguage>(DEFAULT_LANGUAGE);
 
   readonly currentLanguage$ = this.currentLanguageSubject.asObservable();
@@ -50,9 +54,23 @@ export class LanguageService {
 
   private async useLanguage(language: AppLanguage): Promise<void> {
     await firstValueFrom(this.translate.use(language));
+    await this.loadEditionTranslations(language);
     localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
     this.document.documentElement.lang = language;
     this.currentLanguageSubject.next(language);
+  }
+
+  // Merges the translation files the edition adds (/i18n/<lang>/<name>.json) on top of the core ones
+  private async loadEditionTranslations(language: AppLanguage): Promise<void> {
+    if (this.editionTranslationsLoaded.has(language)) return;
+
+    for (const name of EDITION.extraTranslations) {
+      const translations = await firstValueFrom(
+        this.http.get<TranslationObject>(`/i18n/${language}/${name}.json`)
+      );
+      this.translate.setTranslation(language, translations, true);
+    }
+    this.editionTranslationsLoaded.add(language);
   }
 
   private resolveInitialLanguage(): AppLanguage {

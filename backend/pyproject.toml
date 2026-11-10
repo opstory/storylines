@@ -1,3 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "storylines"
+version = "1.45.0"
+description = "Storylines backend (open source core)"
+requires-python = ">=3.10"
+dynamic = ["dependencies"]
+
+[project.scripts]
+storylines = "storylines.cli:main"
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.setuptools.packages.find]
+include = ["storylines*"]
+
+[tool.setuptools.package-data]
+storylines = ["config/*.yaml"]
+
 [tool.black]
 line-length = 110
 target-version = ['py310']

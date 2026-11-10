@@ -410,6 +410,8 @@
     "lastModifiedOn": "le {{date}}",
     "open": "Consulter",
     "moreActions": "Plus d'actions",
+    "shiftSchedule": "Schéma de quart",
+    "availableInRte": "Disponible dans Storylines RTE, cliquez pour en savoir plus",
     "setDefault": "Définir comme espace par défaut",
     "unsetDefault": "Retirer l'espace par défaut",
     "defaultSet": "« {{workspace}} » est maintenant votre espace de travail par défaut",

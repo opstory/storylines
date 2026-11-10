@@ -23,6 +23,7 @@ venv/
 .env/
 .env
 __pycache__/
+*.egg-info/
 config.ini
 config_dev.ini
 /setup.cfg

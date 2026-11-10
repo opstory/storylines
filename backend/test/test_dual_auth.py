@@ -11,8 +11,8 @@ integration tests instead).
 import asyncio
 import pytest
 from fastapi import HTTPException
-from models.user import ApiKey, DualAuthUserInfo
-from utils.dual_auth import (
+from storylines.models.user import ApiKey, DualAuthUserInfo
+from storylines.utils.dual_auth import (
     build_dual_auth_user_info_for_api_key,
     get_organization_id_for_user,
     verify_admin_access,

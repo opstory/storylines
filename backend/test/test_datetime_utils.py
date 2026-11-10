@@ -8,7 +8,7 @@ Tests timezone conversions and formatting
 import pytest
 from datetime import datetime
 import pytz
-from utils.datetime_utils import (
+from storylines.utils.datetime_utils import (
     convert_utc_to_paris,
     convert_utc_to_paris_iso_not_none,
     convert_utc_to_paris_iso,

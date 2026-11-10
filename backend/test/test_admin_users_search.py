@@ -1,6 +1,6 @@
 import re
 
-from routes.admin import build_user_search_query
+from storylines.routes.admin import build_user_search_query
 
 
 class TestBuildUserSearchQuery:
