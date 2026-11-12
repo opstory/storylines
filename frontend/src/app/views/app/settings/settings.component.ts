@@ -40,6 +40,8 @@ import { AdminDataComponent } from './admin/data/admin-data.component';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AppLanguage, LanguageService } from '../../../services/language.service';
 import { Subscription } from 'rxjs';
+import { EDITION } from '@edition';
+import { AdminSection } from '../../../edition/edition.model';
 
 @Component({
   selector: 'app-settings',
@@ -61,6 +63,8 @@ export class SettingsComponent implements OnInit, OnDestroy {
   // Page navigation
   selectedSection: string = 'profile';
   sections: SidebarSection[] = [];
+  // Administration pages the edition adds, at /settings?section=admin-<id>
+  readonly editionAdminSections: AdminSection[] = EDITION.adminSections ?? [];
   readonly availableLanguages: AppLanguage[] = ['en', 'fr'];
   selectedLanguage: AppLanguage = 'en';
   canEditProfile: boolean;
@@ -196,6 +200,11 @@ export class SettingsComponent implements OnInit, OnDestroy {
     });
   }
 
+  // The edition's administration page shown, if the selected section is one
+  editionAdminSection(sectionId: string): AdminSection | null {
+    return this.editionAdminSections.find(section => `admin-${section.id}` === sectionId) ?? null;
+  }
+
   private updateSections(): void {
     this.sections = [
       {
@@ -236,6 +245,11 @@ export class SettingsComponent implements OnInit, OnDestroy {
             icon: 'business',
           },
           { id: 'admin-data', label: this.translate.instant('settings.nav.data'), icon: 'storage' },
+          ...this.editionAdminSections.map(section => ({
+            id: `admin-${section.id}`,
+            label: this.translate.instant(section.labelKey),
+            icon: section.icon,
+          })),
         ],
       },
     ];
@@ -462,7 +476,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
 export class NewApiKeyDialog {
   readonly dialogRef = inject(MatDialogRef<NewApiKeyDialog>);
   readonly data = inject<{ title: string }>(MAT_DIALOG_DATA);
-  title: string = "";
+  title: string = '';
 
   level: ApiKeyLevel | null = null;
   organizationId: string | null = null;

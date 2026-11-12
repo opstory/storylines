@@ -33,6 +33,9 @@ Core code imports the active edition from the `@edition` path alias (`tsconfig.j
   gets a toggle button in the storyline header and a menu item, disabled while `available(storyline)` is false. Its
   `component` gets the input `storyline`. `busyIds` (optional, called in an injection context) gives the ids of the
   storylines whose view is being updated: a spinner replaces their button meanwhile;
+- `adminSections`: extra pages of the Administration part of the settings, shown to admins only, at
+  `/settings?section=admin-<id>` (`id`, Material `icon`, `labelKey`, `component`). Their API must check admin
+  rights itself (`Depends(verify_admin_access)`);
 - `cardTextViews`: other renderings of a card's title and description in the card preview (e.g. highlighted
   keywords), each with an on/off switch, on when the card opens unless `enabledByDefault` is false. The first view
   turned on and `available` for a field renders it, with the inputs `card`, `field` and `text`.

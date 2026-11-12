@@ -61,6 +61,19 @@ export interface CardTextView {
 }
 
 /**
+ * A page of the Administration part of the settings, shown to admins only, at /settings?section=admin-<id>.
+ */
+export interface AdminSection {
+  id: string;
+  /** Material icon name, like the core administration pages. */
+  icon: string;
+  /** Translation key of its link in the settings navigation. */
+  labelKey: string;
+  /** The page's content, below the "Administration" title. */
+  component: Type<unknown>;
+}
+
+/**
  * Describes what a build of Storylines adds on top of the core app.
  * Core code imports the active edition through the `@edition` path alias (see tsconfig.json);
  * other editions (e.g. storylines-rte) remap that alias to their own file at build time.
@@ -88,6 +101,8 @@ export interface Edition {
   extraTranslations: string[];
   /** Other views of a storyline, shown instead of its cards. */
   storylineViews?: StorylineView[];
+  /** Extra pages of the Administration part of the settings (admins only). */
+  adminSections?: AdminSection[];
   /** Other renderings of a card's title and description in the card preview. The first available one is used. */
   cardTextViews?: CardTextView[];
 }

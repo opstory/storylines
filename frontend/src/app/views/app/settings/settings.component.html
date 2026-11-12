@@ -160,7 +160,10 @@
                 ></tr>
                 <tr
                   mat-row
-                  *matRowDef="let row; columns: ['title', 'keyPreview', 'level', 'scope', 'actions']"
+                  *matRowDef="
+                    let row;
+                    columns: ['title', 'keyPreview', 'level', 'scope', 'actions']
+                  "
                 ></tr>
                 <tr *ngIf="apiKeys.length === 0">
                   <td colspan="5" style="text-align: center">No API Keys</td>
@@ -350,6 +353,14 @@
     <!-- Admin Data Section -->
     <section *ngIf="selectedSection === 'admin-data'" class="settings-section">
       <app-admin-data></app-admin-data>
+    </section>
+
+    <!-- Administration pages of the edition (admins only) -->
+    <section
+      *ngIf="userInfo?.is_admin && editionAdminSection(selectedSection) as section"
+      class="settings-section"
+    >
+      <ng-container *ngComponentOutlet="section.component" />
     </section>
   </main>
 </div>
