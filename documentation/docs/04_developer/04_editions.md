@@ -25,7 +25,7 @@ Core code imports the active edition from the `@edition` path alias (`tsconfig.j
   and opens `unavailableUrl` (the documentation) in a new tab;
 - `label`: appended to the app name ("Storylines RTE");
 - `logo`: optional image URL shown in the side nav, above the profile item;
-- `version`: the edition's own version, shown in place of the core one, with "Based on Storylines <core version>";
+- `version`: the edition's own version, shown in place of the core one, with "Based on Storylines `<core version>`";
 - `releaseNotes`: URL of the edition's release notes (same format as `release_notes.yaml`), shown with the core
   release notes, sorted by date;
 - `extraTranslations`: extra `/i18n/<lang>/<name>.json` files merged on top of the core translations.
