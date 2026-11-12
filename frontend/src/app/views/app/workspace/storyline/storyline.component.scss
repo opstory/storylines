@@ -55,7 +55,7 @@
   }
 
   // Same footprint as the size "m" icon button it replaces, so nothing shifts
-  .summary-loader {
+  .view-loader {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -63,7 +63,7 @@
     height: 32px;
   }
 
-  .summary-spinner {
+  .view-spinner {
     width: 16px;
     height: 16px;
     border: 2px solid var(--border-tertiary);
@@ -191,14 +191,14 @@
           overflow-y: auto;
         }
 
-        .storyline-summary {
+        .storyline-view {
           margin-top: 16px;
           flex: 1;
           overflow-y: auto;
           font-size: 14px;
         }
 
-        // Played when the summary/cards toggle swaps one view for the other
+        // Played when a view toggle swaps the cards for another view of the storyline
         .fade-in {
           animation: storyline-fade-in 0.25s ease-out;
         }

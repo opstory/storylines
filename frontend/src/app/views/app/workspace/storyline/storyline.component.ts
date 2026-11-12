@@ -25,7 +25,6 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { AddStorylineDialogComponent } from './add-storyline-dialog/add-storyline-dialog.component';
 import { RenameStorylineDialogComponent } from '../../../../components/rename-storyline-dialog/rename-storyline-dialog.component';
 import { NewCardDialogComponent } from '../new-card-dialog/new-card-dialog.component';
-import { StorylineSummaryComponent } from '../../../../components/storyline-summary/storyline-summary.component';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { CollapsiblePanelComponent } from '../../../../components/collapsible-panel/collapsible-panel.component';
 import { WorkspacePanelsService } from '../../../../services/resizable-panels.service';
@@ -42,6 +41,8 @@ import { StorylineVisibilityService } from '../../../../services/storyline-visib
 import { TimelineFilterService } from '../../../../services/timeline-filter.service';
 import { DragStateService } from '../../../../services/drag-state.service';
 import { TranslateService } from '@ngx-translate/core';
+import { EDITION } from '@edition';
+import { StorylineView } from '../../../../edition/edition.model';
 
 // Filter state for storylines (only search text)
 interface StorylineFilter {
@@ -66,7 +67,6 @@ const defaultStorylineFilter: StorylineFilter = { searchText: '' };
     DropdownMenuComponent,
     RenameStorylineDialogComponent,
     NewCardDialogComponent,
-    StorylineSummaryComponent,
   ],
   templateUrl: './storyline.component.html',
   styleUrl: './storyline.component.scss',
@@ -116,9 +116,15 @@ export class StorylineComponent implements OnInit, OnDestroy {
   // Storyline a new card is being created from, drives the new-card dialog's *ngIf
   creatingCardInStoryline: Storyline | null = null;
 
-  // Ids of the storylines showing their summary instead of their cards. Kept by
-  // id because filteredStorylines$ rebuilds the Storyline objects on every emission.
-  private summaryStorylineIds = new Set<string>();
+  // Other views of a storyline the edition provides (e.g. a summary), shown instead of its cards
+  readonly storylineViews: StorylineView[] = EDITION.storylineViews ?? [];
+  // Per view, the ids of the storylines whose view is being updated
+  readonly viewBusyIds: Record<string, Observable<ReadonlySet<string>>> = Object.fromEntries(
+    this.storylineViews.filter(view => view.busyIds).map(view => [view.id, view.busyIds!()])
+  );
+  // Id of the view each storyline shows instead of its cards. Kept by storyline id
+  // because filteredStorylines$ rebuilds the Storyline objects on every emission.
+  private activeViewIds = new Map<string, string>();
 
   // Id of the storyline whose kebab menu is currently open. The dropdown is
   // driven in controlled mode (rteDropdownAutoOpen="false") so that clicking
@@ -387,7 +393,7 @@ export class StorylineComponent implements OnInit, OnDestroy {
       return this.menuItemsCache.get(cacheKey)!;
     }
 
-    const showingSummary = this.isShowingSummary(storyline);
+    const activeView = this.activeView(storyline);
     const items: DropdownItemConfig[] = [
       {
         id: `timeline-${storyline.id}`,
@@ -395,15 +401,17 @@ export class StorylineComponent implements OnInit, OnDestroy {
         leftIcon: 'view-timeline',
         disabled: storyline.cards.length === 0,
       },
-      {
-        id: `summary-${storyline.id}`,
-        label: this.translate.instant(
-          showingSummary ? 'storylinePanel.showCards' : 'storylinePanel.showSummary'
-        ),
-        leftIcon: 'article',
-        disabled: !storyline.hasSummary(),
-        hasSeparator: true,
-      },
+      ...this.storylineViews.map(
+        (view, index): DropdownItemConfig => ({
+          id: `view:${view.id}:${storyline.id}`,
+          label: this.translate.instant(
+            view === activeView ? 'storylinePanel.showCards' : view.labelKey
+          ),
+          leftIcon: view.icon,
+          disabled: !view.available(storyline),
+          hasSeparator: index === 0,
+        })
+      ),
       {
         id: `create-card-${storyline.id}`,
         label: this.translate.instant('storylinePanel.createCardAction'),
@@ -457,8 +465,8 @@ export class StorylineComponent implements OnInit, OnDestroy {
       storyline.id,
       storyline.closed,
       storyline.cards.length > 0,
-      storyline.hasSummary(),
-      this.isShowingSummary(storyline),
+      ...this.storylineViews.map(view => view.available(storyline)),
+      this.activeView(storyline)?.id,
     ].join(':');
   }
 
@@ -470,8 +478,10 @@ export class StorylineComponent implements OnInit, OnDestroy {
     else if (itemId.startsWith('rename-')) this.renameStoryline(storyline);
     else if (itemId.startsWith('copy-content-')) this.copyStorylineContent(storyline);
     else if (itemId.startsWith('timeline-')) this.seeStorylineInTimeline(storyline);
-    else if (itemId.startsWith('summary-')) this.toggleSummary(storyline);
-    else if (itemId.startsWith('close-')) this.closeStoryline(storyline);
+    else if (itemId.startsWith('view:')) {
+      const view = this.storylineViews.find(v => v.id === itemId.split(':')[1]);
+      if (view) this.toggleView(storyline, view);
+    } else if (itemId.startsWith('close-')) this.closeStoryline(storyline);
     else if (itemId.startsWith('reopen-')) this.reopenStoryline(storyline);
     else if (itemId.startsWith('delete-')) this.deleteStoryline(storyline);
   }
@@ -624,14 +634,15 @@ export class StorylineComponent implements OnInit, OnDestroy {
     this.creatingCardInStoryline = null;
   }
 
-  // A storyline whose summary was cleared falls back to its cards
-  isShowingSummary(storyline: Storyline): boolean {
-    return this.summaryStorylineIds.has(storyline.id) && storyline.hasSummary();
+  // A storyline whose view has nothing to show any more (e.g. its summary was cleared) falls back to its cards
+  activeView(storyline: Storyline): StorylineView | null {
+    const view = this.storylineViews.find(v => v.id === this.activeViewIds.get(storyline.id));
+    return view && view.available(storyline) ? view : null;
   }
 
-  toggleSummary(storyline: Storyline): void {
-    if (this.isShowingSummary(storyline)) this.summaryStorylineIds.delete(storyline.id);
-    else if (storyline.hasSummary()) this.summaryStorylineIds.add(storyline.id);
+  toggleView(storyline: Storyline, view: StorylineView): void {
+    if (this.activeView(storyline) === view) this.activeViewIds.delete(storyline.id);
+    else if (view.available(storyline)) this.activeViewIds.set(storyline.id, view.id);
   }
 
   closeStoryline(storyline: Storyline): void {

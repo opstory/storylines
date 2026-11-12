@@ -133,42 +133,37 @@
                 [customStyle]="{ transform: 'rotate(90deg)' }"
                 (clickEvent)="seeStorylineInTimeline(storyline)"
               ></rte-icon-button>
-              <!-- Spinner while the summary is being regenerated after a card change -->
-              <span
-                *ngIf="
-                  (storylineService.summaryPendingIds$ | async)?.has(storyline.id);
-                  else summaryToggle
-                "
-                class="summary-loader"
-                role="status"
-                [attr.aria-label]="'storylinePanel.summaryUpdating' | translate"
-                [title]="'storylinePanel.summaryUpdating' | translate"
-              >
-                <!-- Not rte-loader: Firefox doesn't draw its gradient (an HTML foreignObject in an SVG clip) -->
-                <span class="summary-spinner"></span>
-              </span>
-              <ng-template #summaryToggle>
-                <rte-icon-button
-                  name="article"
-                  [ariaLabel]="
-                    (isShowingSummary(storyline)
-                      ? 'storylinePanel.showCards'
-                      : 'storylinePanel.showSummary'
-                    ) | translate
-                  "
-                  [title]="
-                    (isShowingSummary(storyline)
-                      ? 'storylinePanel.showCards'
-                      : 'storylinePanel.showSummary'
-                    ) | translate
-                  "
-                  [variant]="isShowingSummary(storyline) ? 'primary' : 'neutral'"
-                  [appearance]="isShowingSummary(storyline) ? 'filled' : 'outlined'"
-                  size="m"
-                  [disabled]="!storyline.hasSummary()"
-                  (clickEvent)="toggleSummary(storyline)"
-                ></rte-icon-button>
-              </ng-template>
+              <!-- Other views of the storyline (edition), each with a spinner while it is being updated -->
+              <ng-container *ngFor="let view of storylineViews">
+                <span
+                  *ngIf="(viewBusyIds[view.id] | async)?.has(storyline.id); else viewToggle"
+                  class="view-loader"
+                  role="status"
+                  [attr.aria-label]="view.busyLabelKey ?? '' | translate"
+                  [title]="view.busyLabelKey ?? '' | translate"
+                >
+                  <!-- Not rte-loader: Firefox doesn't draw its gradient (an HTML foreignObject in an SVG clip) -->
+                  <span class="view-spinner"></span>
+                </span>
+                <ng-template #viewToggle>
+                  <rte-icon-button
+                    [name]="view.icon"
+                    [ariaLabel]="
+                      (activeView(storyline) === view ? 'storylinePanel.showCards' : view.labelKey)
+                        | translate
+                    "
+                    [title]="
+                      (activeView(storyline) === view ? 'storylinePanel.showCards' : view.labelKey)
+                        | translate
+                    "
+                    [variant]="activeView(storyline) === view ? 'primary' : 'neutral'"
+                    [appearance]="activeView(storyline) === view ? 'filled' : 'outlined'"
+                    size="m"
+                    [disabled]="!view.available(storyline)"
+                    (clickEvent)="toggleView(storyline, view)"
+                  ></rte-icon-button>
+                </ng-template>
+              </ng-container>
               <div
                 rteDropdown
                 rteDropdownPosition="left"
@@ -209,9 +204,9 @@
               <span>{{ 'storylinePanel.closedSingular' | translate }}</span>
             </div>
 
-            <!-- Summary, shown instead of the cards while toggled on -->
-            <div class="storyline-summary fade-in" *ngIf="isShowingSummary(storyline); else cards">
-              <app-storyline-summary [summary]="storyline.summary" />
+            <!-- Another view of the storyline (edition), shown instead of the cards while toggled on -->
+            <div class="storyline-view fade-in" *ngIf="activeView(storyline) as view; else cards">
+              <ng-container *ngComponentOutlet="view.component; inputs: { storyline: storyline }" />
             </div>
 
             <ng-template #cards>

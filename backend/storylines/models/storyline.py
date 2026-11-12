@@ -10,7 +10,7 @@ class StorylineBase(BaseModel):
     name: str
     card_ids: List[str] = Field(default_factory=list)
     closed: bool = False
-    content: Dict[str, Any] = Field(default_factory=dict)  # Free-form, "text" is the Markdown summary
+    content: Dict[str, Any] = Field(default_factory=dict)  # Free-form, for editions and integrations
 
 
 class StorylineCreation(BaseModel):

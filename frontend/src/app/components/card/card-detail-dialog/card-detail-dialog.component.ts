@@ -63,7 +63,8 @@ import {
   TagComponent as RteTagComponent,
 } from '@design-system-rte/angular';
 import { TabItemProps } from '@design-system-rte/core/components/tab/tab.interface';
-import { NerDisplayComponent, NerEntity } from '../ner-display/ner-display.component';
+import { EDITION } from '@edition';
+import { CardTextField, CardTextView } from '../../../edition/edition.model';
 import { MentionController } from '../../../shared/mention/mention.controller';
 import { highlightMentions } from '../../../shared/mention/mention.util';
 import { MentionHighlightPipe } from '../../../shared/mention/mention-highlight.pipe';
@@ -102,7 +103,6 @@ interface CardDetailDialogData {
     RteSwitchComponent,
     RteTabComponent,
     RteTagComponent,
-    NerDisplayComponent,
     MentionHighlightPipe,
     TodoStatusToggleComponent,
     UserNamePipe,
@@ -214,8 +214,11 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
   tabOptions: TabItemProps[] = [];
   commentCount = 0;
 
-  // Highlight the NER keywords in the preview, when the card has any
-  showNer = true;
+  // Other renderings of the title and description the edition provides (e.g. highlighted keywords), each
+  // with an on/off switch in the preview
+  readonly cardTextViews: CardTextView[] = EDITION.cardTextViews ?? [];
+  // Switch state of the text views turned on or off in this dialog; the others keep their default
+  private textViewSwitches = new Map<string, boolean>();
 
   // Featured attachment full-size preview
   featuredAttachment: Attachment | null = null;
@@ -364,21 +367,26 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     this.location.go(`/workspaces/${this.card.workspace_id}`);
   }
 
-  hasNerContent(): boolean {
-    return this.nerEntities('title').length > 0 || this.hasDescriptionNer();
+  // The text views with something to show for this card, each getting a switch
+  switchableTextViews(): CardTextView[] {
+    return this.cardTextViews.filter(
+      view =>
+        view.available(this.card, 'title') ||
+        (!!this.card.description && view.available(this.card, 'description'))
+    );
   }
 
-  hasDescriptionNer(): boolean {
-    return !!this.card.description && this.nerEntities('description').length > 0;
+  isTextViewEnabled(view: CardTextView): boolean {
+    return this.textViewSwitches.get(view.id) ?? view.enabledByDefault ?? true;
   }
 
-  // content.ner is either the legacy flat list of title entities, or { title, description }
-  nerEntities(field: 'title' | 'description'): NerEntity[] {
-    const ner = this.card.content?.['ner'];
-    const NO_NER_ENTITIES: NerEntity[] = [];
-    if (Array.isArray(ner)) return field === 'title' ? ner : NO_NER_ENTITIES;
-    const entities = ner?.[field];
-    return Array.isArray(entities) ? entities : NO_NER_ENTITIES;
+  // The text view rendering this field, or null for the default Markdown
+  textView(field: CardTextField): CardTextView | null {
+    return (
+      this.cardTextViews.find(
+        view => this.isTextViewEnabled(view) && view.available(this.card, field)
+      ) ?? null
+    );
   }
 
   private buildTabOptions(): TabItemProps[] {
@@ -414,8 +422,8 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
     this.tabOptions = this.buildTabOptions();
   }
 
-  onNerToggle(event: Event): void {
-    this.showNer = (event.target as HTMLInputElement).checked;
+  onTextViewToggle(view: CardTextView, event: Event): void {
+    this.textViewSwitches.set(view.id, (event.target as HTMLInputElement).checked);
   }
 
   onTabChange(tabId: string): void {

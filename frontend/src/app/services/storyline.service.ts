@@ -13,6 +13,22 @@ interface StorylineUpdatedPayload extends StorylineApi {
   workspace_id: string;
 }
 
+/**
+ * What happened to the storylines of the current workspace, for editions reacting to it (see `storylineEvents$`):
+ * - updated: the server sent a new state of a storyline (`cardsChanged`: cards were added or removed);
+ * - deleted: a storyline was deleted;
+ * - cleared: the storylines were reset, e.g. when switching workspaces.
+ */
+export type StorylineEvent =
+  | {
+      type: 'updated';
+      storyline: Storyline;
+      previousContent: { [key: string]: any };
+      cardsChanged: boolean;
+    }
+  | { type: 'deleted'; storylineId: string }
+  | { type: 'cleared' };
+
 @Injectable({
   providedIn: 'root',
 })
@@ -21,12 +37,8 @@ export class StorylineService implements OnDestroy {
   public storylines$ = this.storylinesSubject.asObservable();
   private destroy$ = new Subject<void>();
 
-  // Ids of the storylines whose summary is expected to be regenerated after a card
-  // was added or removed; cleared when the new summary arrives, or after a timeout
-  private summaryPendingIdsSubject = new BehaviorSubject<Set<string>>(new Set());
-  public summaryPendingIds$ = this.summaryPendingIdsSubject.asObservable();
-  private summaryPendingTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
-  private readonly summaryPendingTimeoutMs = 90000;
+  private storylineEventsSubject = new Subject<StorylineEvent>();
+  public storylineEvents$ = this.storylineEventsSubject.asObservable();
 
   // Card ids last received from the server for each storyline. Local changes update
   // storyline.cards before the server confirms them, so those can't tell whether
@@ -148,14 +160,18 @@ export class StorylineService implements OnDestroy {
         if (storyline) {
           storyline.name = data.name;
           storyline.cards = cards;
-          const previousSummary = storyline.summary;
+          const previousContent = storyline.content;
           storyline.content = data.content ?? {};
-          if (storyline.summary !== previousSummary) this.setSummaryPending(data._id, false);
-          else if (cardsChanged) this.setSummaryPending(data._id, true);
           if (data.closed && !storyline.closed) storyline.close();
           else if (!data.closed && storyline.closed) storyline.open();
           storyline.closedAt = data.closed_at ? new Date(data.closed_at) : null;
           this.storylinesSubject.next([...currentStorylines]);
+          this.storylineEventsSubject.next({
+            type: 'updated',
+            storyline,
+            previousContent,
+            cardsChanged,
+          });
         } else {
           // Storyline was created in another session after this one loaded
           // the workspace; add it so it shows up without a manual refresh.
@@ -184,7 +200,7 @@ export class StorylineService implements OnDestroy {
         const updatedStorylines = currentStorylines.filter(s => s.id !== data.storyline_id);
 
         this.serverCardIds.delete(data.storyline_id);
-        this.setSummaryPending(data.storyline_id, false);
+        this.storylineEventsSubject.next({ type: 'deleted', storylineId: data.storyline_id });
 
         if (updatedStorylines.length !== currentStorylines.length) {
           this.storylinesSubject.next(updatedStorylines);
@@ -199,7 +215,7 @@ export class StorylineService implements OnDestroy {
   public initializeFromWorkspace(workspace: Workspace, cardsService: CardsService): void {
     this.workspaceId = workspace._id;
     this.maxStorylinesSubject.next(workspace.max_storylines);
-    this.resetSummaryTracking();
+    this.resetStorylineTracking();
     workspace.storylines.forEach(storyline =>
       this.serverCardIds.set(storyline._id, this.cardIdsKey(storyline.card_ids))
     );
@@ -230,7 +246,7 @@ export class StorylineService implements OnDestroy {
    */
   public clear(): void {
     this.storylinesSubject.next([]);
-    this.resetSummaryTracking();
+    this.resetStorylineTracking();
   }
 
   // Order-independent, so reordering cards isn't mistaken for adding or removing one
@@ -238,27 +254,9 @@ export class StorylineService implements OnDestroy {
     return [...cardIds].sort().join(',');
   }
 
-  private setSummaryPending(storylineId: string, pending: boolean): void {
-    clearTimeout(this.summaryPendingTimeouts.get(storylineId));
-    this.summaryPendingTimeouts.delete(storylineId);
-
-    const pendingIds = new Set(this.summaryPendingIdsSubject.value);
-    if (pending) {
-      pendingIds.add(storylineId);
-      // Give up waiting if no new summary arrives
-      this.summaryPendingTimeouts.set(
-        storylineId,
-        setTimeout(() => this.setSummaryPending(storylineId, false), this.summaryPendingTimeoutMs)
-      );
-    } else if (!pendingIds.delete(storylineId)) return;
-    this.summaryPendingIdsSubject.next(pendingIds);
-  }
-
-  private resetSummaryTracking(): void {
-    this.summaryPendingTimeouts.forEach(timeout => clearTimeout(timeout));
-    this.summaryPendingTimeouts.clear();
+  private resetStorylineTracking(): void {
     this.serverCardIds.clear();
-    if (this.summaryPendingIdsSubject.value.size > 0) this.summaryPendingIdsSubject.next(new Set());
+    this.storylineEventsSubject.next({ type: 'cleared' });
   }
 
   private async waitForCards(cardsService: CardsService): Promise<void> {
@@ -659,6 +657,28 @@ export class StorylineService implements OnDestroy {
       .catch(error => {
         console.error('Error renaming storyline:', error);
       });
+  }
+
+  /**
+   * Replaces the free-form content of a storyline (used by editions, e.g. to store metadata). Resolves once the
+   * server has saved it, then updates the local storyline.
+   */
+  public async updateStorylineContent(
+    storylineId: string,
+    content: { [key: string]: any }
+  ): Promise<void> {
+    if (!this.workspaceId) throw new Error('Cannot update storyline: workspace ID is not set');
+
+    const currentStorylines = this.storylinesSubject.value;
+    const storyline = currentStorylines.find(s => s.id === storylineId);
+    if (!storyline) throw new Error('Storyline not found');
+
+    const updateObservable = await this.apiService.updateStoryline(this.workspaceId, storylineId, {
+      content,
+    });
+    await firstValueFrom(updateObservable);
+    storyline.content = content;
+    this.storylinesSubject.next([...currentStorylines]);
   }
 
   public closeStoryline(storylineId: string): void {

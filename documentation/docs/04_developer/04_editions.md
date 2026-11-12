@@ -28,6 +28,17 @@ Core code imports the active edition from the `@edition` path alias (`tsconfig.j
 - `version`: the edition's own version, shown in place of the core one, with "Based on Storylines `<core version>`";
 - `releaseNotes`: URL of the edition's release notes (same format as `release_notes.yaml`), shown with the core
   release notes, sorted by date;
-- `extraTranslations`: extra `/i18n/<lang>/<name>.json` files merged on top of the core translations.
+- `extraTranslations`: extra `/i18n/<lang>/<name>.json` files merged on top of the core translations;
+- `storylineViews`: other views of a storyline, shown in its panel instead of its cards (e.g. a summary). Each view
+  gets a toggle button in the storyline header and a menu item, disabled while `available(storyline)` is false. Its
+  `component` gets the input `storyline`. `busyIds` (optional, called in an injection context) gives the ids of the
+  storylines whose view is being updated: a spinner replaces their button meanwhile;
+- `cardTextViews`: other renderings of a card's title and description in the card preview (e.g. highlighted
+  keywords), each with an on/off switch, on when the card opens unless `enabledByDefault` is false. The first view
+  turned on and `available` for a field renders it, with the inputs `card`, `field` and `text`.
+
+Editions often build on the free-form `content` of storylines and cards. `StorylineService.storylineEvents$` tells
+them when a storyline is updated by the server (with its previous content and whether cards were added or removed),
+deleted, or when the storylines are reset; `StorylineService.updateStorylineContent()` saves a storyline's content.
 
 Keep these extension points backward compatible: editions depend on them.

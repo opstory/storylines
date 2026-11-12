@@ -21,7 +21,7 @@ export interface StorylineApi {
   closed: boolean;
   closed_at?: string | null;
   color_index: number;
-  content?: { [key: string]: any }; // Free-form, `text` is the Markdown summary
+  content?: { [key: string]: any }; // Free-form, for editions and integrations
 }
 
 export class Storyline {
@@ -35,7 +35,7 @@ export class Storyline {
   closed: boolean = false;
   closedAt: Date | null = null;
   totalCardsCount?: number;
-  content: { [key: string]: any } = {}; // Free-form, `text` is the Markdown summary
+  content: { [key: string]: any } = {}; // Free-form, for editions and integrations
 
   constructor(
     id: string,
@@ -60,15 +60,6 @@ export class Storyline {
     // Get a color based on the persisted color index, or neutral if closed
     if (closed) this.color = 'var(--chart-neutral)';
     else this.color = colors[colorIndex % colors.length];
-  }
-
-  get summary(): string {
-    const text = this.content?.['text'];
-    return typeof text === 'string' ? text : '';
-  }
-
-  hasSummary(): boolean {
-    return !!this.summary.trim();
   }
 
   addCard(card: Card): void {

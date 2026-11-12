@@ -88,10 +88,10 @@
         {{ 'cards.detail.edit' | translate }}
       </button>
       <rte-switch
-        *ngIf="hasNerContent()"
-        [label]="'cards.detail.nerToggle' | translate"
-        [checked]="showNer"
-        (stateChange)="onNerToggle($event)"
+        *ngFor="let view of switchableTextViews()"
+        [label]="view.toggleLabelKey | translate"
+        [checked]="isTextViewEnabled(view)"
+        (stateChange)="onTextViewToggle(view, $event)"
       />
     </div>
 
@@ -167,31 +167,36 @@
       </div>
     </div>
 
-    <!-- Title & description, with their NER keywords highlighted when enabled -->
+    <!-- Title & description, rendered by the edition's text view when it has one for them -->
     <div class="markdown-preview" *ngIf="!isEditing">
-      <div class="title-row" [class.with-ner]="showNer && nerEntities('title').length">
+      <div class="title-row">
         <app-todo-status-toggle
           *ngIf="card.isTodo()"
           [status]="card.status"
           (statusChange)="setStatus($event)"
         />
-        <app-ner-display
-          *ngIf="showNer && nerEntities('title').length; else plainTitle"
-          class="title"
-          [text]="card.title"
-          [entities]="nerEntities('title')"
-        ></app-ner-display>
+        <div class="title" *ngIf="textView('title') as view; else plainTitle">
+          <ng-container
+            *ngComponentOutlet="
+              view.component;
+              inputs: { card: card, field: 'title', text: card.title }
+            "
+          />
+        </div>
         <ng-template #plainTitle>
           <div class="title" [innerHTML]="card.title | mentionHighlight"></div>
         </ng-template>
       </div>
 
       <ng-container *ngIf="card.description">
-        <app-ner-display
-          *ngIf="showNer && hasDescriptionNer(); else plainDescription"
-          [text]="card.description"
-          [entities]="nerEntities('description')"
-        ></app-ner-display>
+        <div class="text-view" *ngIf="textView('description') as view; else plainDescription">
+          <ng-container
+            *ngComponentOutlet="
+              view.component;
+              inputs: { card: card, field: 'description', text: card.description }
+            "
+          />
+        </div>
         <ng-template #plainDescription>
           <div class="description-preview" [innerHTML]="renderedDescription"></div>
         </ng-template>

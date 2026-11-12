@@ -179,11 +179,6 @@
       font-weight: 600;
       line-height: 1.3;
 
-      // NER keywords are padded pills that need taller lines
-      &.with-ner {
-        line-height: 2;
-      }
-
       // As tall as one line of the title (1lh), so it stays centred on the first line
       // whatever the line height
       app-todo-status-toggle {
@@ -195,18 +190,14 @@
       .title {
         flex: 1;
         min-width: 0;
-
-        ::ng-deep .ner-body {
-          line-height: inherit;
-        }
       }
     }
 
     // Markdown output: no outer margins, the flex gap already spaces the sections
-    ::ng-deep :is(.title, .description-preview, .ner-display) > :first-child {
+    ::ng-deep :is(.title, .description-preview) > :first-child {
       margin-top: 0;
     }
-    ::ng-deep :is(.title, .description-preview, .ner-display) > :last-child {
+    ::ng-deep :is(.title, .description-preview) > :last-child {
       margin-bottom: 0;
     }
   }

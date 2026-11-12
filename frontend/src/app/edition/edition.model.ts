@@ -1,5 +1,9 @@
+import { Type } from '@angular/core';
 import { Routes } from '@angular/router';
 import { IconButtonComponent } from '@design-system-rte/angular';
+import { Observable } from 'rxjs';
+import { Card } from '../models/card';
+import { Storyline } from '../models/storyline';
 
 export type ActionIcon = ReturnType<IconButtonComponent['name']>;
 
@@ -14,6 +18,46 @@ export interface WorkspaceAction {
   labelKey: string;
   path?: string;
   unavailableUrl?: string;
+}
+
+/**
+ * Another view of a storyline, shown in its panel instead of its cards (e.g. a summary). Each view gets a toggle
+ * button in the storyline header and an item in its menu.
+ */
+export interface StorylineView {
+  id: string;
+  icon: ActionIcon;
+  /** Translation key of the button that shows the view ("Show cards" brings the cards back). */
+  labelKey: string;
+  /** Whether the storyline has something to show in this view; the button is disabled otherwise. */
+  available: (storyline: Storyline) => boolean;
+  /** Rendered instead of the cards, with the input `storyline`. */
+  component: Type<unknown>;
+  /**
+   * Optional ids of the storylines whose view is being updated: a spinner replaces their button meanwhile.
+   * Called once per storyline panel, in an injection context, so it can `inject()` services.
+   */
+  busyIds?: () => Observable<ReadonlySet<string>>;
+  /** Translation key of the spinner's label. */
+  busyLabelKey?: string;
+}
+
+export type CardTextField = 'title' | 'description';
+
+/**
+ * Another rendering of a card's title or description in the card preview, in place of the plain Markdown (e.g.
+ * highlighted keywords). A switch in the preview turns it on and off.
+ */
+export interface CardTextView {
+  id: string;
+  /** Translation key of the switch's label. */
+  toggleLabelKey: string;
+  /** Whether the switch starts on when a card is opened (default: true). */
+  enabledByDefault?: boolean;
+  /** Whether the view has something to show for this field of the card. */
+  available: (card: Card, field: CardTextField) => boolean;
+  /** Rendered in place of the field, with the inputs `card`, `field` and `text`. */
+  component: Type<unknown>;
 }
 
 /**
@@ -42,4 +86,8 @@ export interface Edition {
   workspaceActions: WorkspaceAction[];
   /** Extra translation files merged on top of the core ones: /i18n/<lang>/<name>.json */
   extraTranslations: string[];
+  /** Other views of a storyline, shown instead of its cards. */
+  storylineViews?: StorylineView[];
+  /** Other renderings of a card's title and description in the card preview. The first available one is used. */
+  cardTextViews?: CardTextView[];
 }

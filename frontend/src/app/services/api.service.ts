@@ -238,7 +238,12 @@ export class ApiService {
   async updateStoryline(
     workspaceId: string,
     storylineId: string,
-    storylineUpdate: { name?: string; card_ids?: string[]; closed?: boolean }
+    storylineUpdate: {
+      name?: string;
+      card_ids?: string[];
+      closed?: boolean;
+      content?: { [key: string]: any };
+    }
   ): Promise<Observable<any>> {
     const userOrganizationId = await this.organizationStore.getUserOrganizationId();
     return this.http.put<any>(

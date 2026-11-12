@@ -43,8 +43,8 @@ async def update_storyline(
 ):
     """Update a storyline.
 
-    Only the fields that are sent are changed. `content` is free-form and replaced as a
-    whole; its `text` is the Markdown summary the storyline can show instead of its cards.
+    Only the fields that are sent are changed. `content` is free-form (for editions and
+    integrations) and replaced as a whole.
     """
     validated_org_id = await get_organization_id_for_user(user_info, organization_id)
     await verify_user_workspace_access(user_info, validated_org_id, workspace_id)
