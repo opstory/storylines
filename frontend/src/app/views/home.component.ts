@@ -70,7 +70,9 @@ const REOPEN_GUARD_MS = 300;
   styleUrl: './home.component.scss',
 })
 export class AppComponent implements OnInit, OnDestroy {
-  appVersion = environment.appVersion || '1.0.0';
+  // An edition with its own version shows it, and the core version it is built on next to it
+  appVersion = EDITION.version || environment.appVersion || '1.0.0';
+  coreVersion = EDITION.version ? environment.appVersion : null;
   appName = ['Storylines', EDITION.label].filter(Boolean).join(' ');
   // Read by home.component.scss to draw the edition's logo above the profile item
   editionLogo = EDITION.logo ? `url("${EDITION.logo}")` : null;

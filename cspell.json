@@ -112,6 +112,7 @@
     "powerpoint",
     "presentationml",
     "promtail",
+    "pyproject",
     "pycache",
     "pydantic",
     "pymongo",

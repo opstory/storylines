@@ -2,232 +2,72 @@
 sidebar_position: 3
 ---
 
-# Release process
+# Versions and releases
 
 ## Version numbers
 
-We work with three types of versions:
+Storylines follows [semantic versioning](https://semver.org/), `X.Y.Z`:
 
-* X.Y.Z.RELEASE versions are stable versions
-* X.Y.Z-RC.RELEASE versions are release candidates for the next stable version
-* SNAPSHOT version represents the current state of merged developments
+- `X`, major: breaking changes (an API, a configuration or an edition extension point that is removed or behaves
+  differently, a data migration that can't be undone...);
+- `Y`, minor: new features, compatible with the previous minor versions of the same major version;
+- `Z`, patch: bug fixes only.
 
-Version numbers for X.Y.Z.RELEASE should be understood like this:
+The version is written in several files, which must always agree:
 
-* X: Major version, a major version adds new features and breaks compatibility with previous major and minor versions.
-* Y: Minor version, a minor version adds new features and does not break compatibility with previous minor versions for
-the same major version.
-* Z: Patch, a patch version only contains bug fixes of current minor version
+- `frontend/package.json` and `frontend/package-lock.json`: shown in the app (side nav and profile menu);
+- `documentation/package.json`;
+- `backend/pyproject.toml` and `VERSION` in `backend/storylines/utils/server.py`: reported by `/api/health`.
 
-## Releasing a Release Candidate 
+Never edit them by hand: `scripts/version.py` changes them all at once.
 
-Before releasing a version, you need to prepare the release.
-
-=== Creating a release branch and preparing the release candidate
-
-Create a branch off the `develop` branch named `X.X.release` if it does not exist  (note the lowercase `release` to distinguish it from `X.X.X.RELEASE` tags).
-```
-git checkout -b X.X.release
-git push --set-upstream origin X.X.release
-```
-
-Create a working branch for the release candidate. This branch will be used to prepare the release candidate :
-```
-git checkout -b X.X.X-RC.release.draft
+```bash
+python3 scripts/version.py                 # current version (fails if the files disagree)
+python3 scripts/version.py bump patch      # 1.45.0 -> 1.45.1
+python3 scripts/version.py bump minor      # 1.45.0 -> 1.46.0
+python3 scripts/version.py bump major      # 1.45.0 -> 2.0.0
+python3 scripts/version.py set 1.50.0      # explicit version, higher than the current one
+python3 scripts/version.py check           # ready to release? (files agree, release notes filled in)
 ```
 
-Use the ./bin/prepare_release_version.sh script to automatically perform all the necessary changes:
-```
-./bin/prepare_release_version.sh -v X.X.X-RC.RELEASE
-```
+The script only needs Python 3.10, without dependencies.
 
-You should get the following output:
-```
-Current version is SNAPSHOT (based on VERSION file)
-Preparing X.X.X-RC.RELEASE
-Updating version for pipeline in VERSION file
-Replacing SNAPSHOT with X.X.X-RC.RELEASE in swagger.yaml files
-Using X.X.X-RC.RELEASE for lfeOperatorFabric images in dev and docker environment docker compose files
-The following files have been updated:
- M VERSION
- M config/dev/docker-compose.yml
- M config/docker/docker-compose.yml
-```
+## Release notes
 
-This script performs the following changes:
-* Replace SNAPSHOT with X.X.X-RC.RELEASE in swagger.yaml files and the VERSION file at the root operator-fabric folder
-* Change the version from SNAPSHOT to X.X.X-RC.RELEASE in the docker compose files for dev and docker deployments
+Users see the release notes in the app: the "Latest features" dialog opens by itself when a version they haven't
+seen yet is deployed. They are written in `frontend/public/release_notes.yaml`, newest version first, in French:
 
-Commit the changes with the template message:
-```
-git add .
-git commit -s -m "[RELEASE] X.X.X-RC.RELEASE"
+```yaml
+1.46.0:
+  date: '2026-11-20'
+  features:
+    - title: 'Short title'
+      description: 'Optional description'
+  improvements:
+    - title: '...'
+  bugFixes:
+    - title: '...'
 ```
 
-Push the commit
-```
-git push --set-upstream origin X.X.X-RC.release.draft
-```
+`bump` and `set` add an empty entry for the new version, dated today. Fill it in, and set the date of the release.
+`check` fails as long as that entry lists no change.
 
-Create a pull request from the `X.X.X-RC.release.draft` branch to the `X.X.release` branch and ask for a review.
+## Releasing
 
-Once the pull request is approved and merged, create the tag for the release candidate:
-```
-git checkout X.X.release
-git pull
-git tag X.X.X-RC.RELEASE
-git push origin X.X.X-RC.RELEASE
-```
+All changes are merged into the `dev` branch. A release is the change that bumps the version on `dev`. There are
+no release tags.
 
-## Publish the release candidate on docker hub and documentation
+1. Bump the version, in the merge request of the release's last change or in one of its own:
+   `python3 scripts/version.py bump minor` (or `patch`, `major`).
+2. Fill in its release notes entry with every change since the previous release, and set the release date.
+3. Check: `python3 scripts/version.py check`.
+4. Merge it into `dev`.
 
-Once the release branch build is passing, you should trigger the CI-CD tasks associated with a release candidate (Docker images for DockerHub and
-documentation).
+Editions pin a commit of `dev`, normally the release's. A release is what they upgrade to, so every change an
+edition needs must be released first.
 
-To do so, launch the workflow on X.X.release branch with the following options :
-- Build : true 
-- Karate tests : false
-- Cypress tests : false 
-- Build and publish documentation : true
-- Build and publish documentation - Latest : false
-- Docker Push : true
-- Docker Push - Latest : false
+## Editions
 
-Wait for the build to complete and check that all jobs have been successful.
-
-Check that the `X.X.X-RC.RELEASE` images have been generated and pushed to DockerHub.
-
-Check that the documentation has been generated and pushed to the GitHub pages website : check the version and revision date at the top of the documents in the current documentation.
-
-### Publishing the release on GitHub
-
-Draft a new release:
-- Select the existing X.X.X-RC.RELEASE tag
-- The title should be X.X.X-RC.RELEASE
-- In the description field, paste the content from the release_notes_X.X.X.md file RELEASE_NOTE
-- Reformat and correct the content as needed.
-- Check if there is a migration guide for this version, if so, check if the corresponding file has been included in
-docs/asciidoc/resources/index.adoc and include a link to it at the top of the release notes.
-- Click "Publish release"
-
-Create a new release_notes.Y.Y.Y.md file with next version number.
-
-### Updating the version list on the website
-
-Edit versions.yml[/_data/versions.yml] file to add the version being released 
-
-For example:
-
-.Before
-[source,yaml]
-----
-- id: SNAPSHOT
-  type: SNAPSHOT
-  new_api_documentation: true
-- id: D.E.F.RELEASE
-  badge: current
-  new_api_documentation: true
-- id: A.B.C.RELEASE
-  #... end of file omitted
-----
-
-.After
-[source,yaml]
-----
-- id: SNAPSHOT
-  type: SNAPSHOT
-  new_api_documentation: true
-- id: X.X.X-RC.RELEASE
-  new_api_documentation: true
-- id: D.E.F.RELEASE
-  new_api_documentation: true
-  badge: current
-- id: A.B.C.RELEASE
-  #... end of file omitted
-----
-
-NOTE: The `new_api_documentation` property should be set to true for all new versions, so the new API documentation is displayed on the website.
-
-
-### Advertising the new release 
-
-* Advertising on the LFE mailing list via an email to the mailing list with a link to the release notes on GitHub.
-
-* Send a message on slack channel.
-
-
-## Releasing a Major or Minor Version
-
-Before releasing a version, you need to prepare the release.
-
-### Prepare the release branch
-
-Create a branch to prepare the release from the release candidate branch:
-```
-git checkout X.X.release
-git checkout -b X.X.X.release.draft
-```
-
-If there was no release candidate, you need to create the branch first:
-```
-git checkout -b X.X.release
-git push --set-upstream origin X.X.release
-git checkout -b X.X.X.release.draft
-```
-
-Use the ./bin/prepare_release_version.sh script to automatically perform all the necessary changes:
-```
-./bin/prepare_release_version.sh -v X.X.X.RELEASE
-```
-
-You should get the following output:
-```
-Current version is SNAPSHOT (based on VERSION file)
-Preparing X.X.X.RELEASE
-Updating version for pipeline in VERSION file
-
-The following files have been updated:
- M VERSION
- M config/docker-compose.yml
- M src/doc/api/openapi.yml
-```
-
-This script performs the following changes:
-* Change the version to  X.X.X.RELEASE in swagger.yaml files and the VERSION file at the root operator-fabric folder
-* Change the version to X.X.X.RELEASE in the docker compose files for dev and docker deployments
-* Change the version to X.X.X.RELEASE in the package.json for opfab-cli and web-ui
-
-Commit the changes with the template message:
-```
-git add .
-git commit -s -m "[RELEASE] X.X.X.RELEASE"
-```
-
-Push the commit
-```
-git push --set-upstream origin X.X.X.release.draft
-```
-
-Create a pull request from the 'X.X.X.release.draft` branch to the `X.X.release` branch and ask for a review.
-Once the pull request is approved and merged, create the tag for the release :
-```
-git checkout X.X.release
-git pull  
-git tag X.X.X.RELEASE
-git push origin X.X.X.RELEASE
-```
-
-### Checking the docker compose files
-
-While the docker compose files should always point to the SNAPSHOT images while on the `develop` branch, on the `X.X.release`
-branch they should rely on the latest RELEASE version available on DockerHub. Once the CI pipeline triggered by the
-previous steps has completed successfully, and you can see X.X.X.RELEASE images for all services on DockerHub, you should:
-* Remove your locally built X.X.X.RELEASE images if any
-* Run the config/docker docker compose file to make sure it pulls the images from DockerHub and behaves as intended.
-People who want to experiment with OperatorFabric are pointed to this docker compose so it's important to make sure
-that it's working correctly.
-
-### Update supported versions
-
-Update supported version in security policy (SECURITY.md file) via a Pull Request on develop branch 
-
+An edition built on core (see [Editions and extension points](./04_editions.md)) has its own version, release
+notes and release process, managed in its own repository. In the app it shows its version, with the core version it
+is built on ("Based on Storylines 1.46.0"), and both release notes, sorted by date.

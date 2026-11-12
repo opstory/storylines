@@ -96,7 +96,12 @@
       </div>
     </ng-template>
     <ng-template rteDropdownMenuFooter>
-      <div class="app-version">{{ appName }} {{ appVersion }}</div>
+      <div class="app-version">
+        {{ appName }} {{ appVersion }}
+        <div *ngIf="coreVersion">
+          {{ 'edition.basedOnCore' | translate: { version: coreVersion } }}
+        </div>
+      </div>
     </ng-template>
   </rte-dropdown-menu>
 </div>

@@ -36,8 +36,8 @@ export class FeaturesDialogComponent implements OnInit {
     });
   }
 
-  isVersionNew(version: string): boolean {
-    return !this.featuresService.isVersionSeen(version);
+  isVersionNew(note: ReleaseNote): boolean {
+    return !this.featuresService.isVersionSeen(note.key);
   }
 
   closeDialog(): void {

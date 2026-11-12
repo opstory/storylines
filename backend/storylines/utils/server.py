@@ -25,7 +25,7 @@ from storylines.edition import CORE_EDITION, Edition
 
 
 NAME = CORE_EDITION.name
-VERSION = "1.45.0"
+VERSION = "1.46.0"
 
 
 def build_server(
@@ -43,9 +43,13 @@ def build_server(
     `edition` and `extra_routers` are the extension points used by other editions (e.g. storylines-rte):
     extra routers are mounted under the same `prefix` as the core routes, before the SPA catch-all.
     """
+    # The edition's own version when it has one, otherwise the core version
+    version = edition.version or VERSION
+    core_suffix = f" (core {VERSION})" if edition.version else ""
+
     # Display a welcome banner
     print("\033[1;34m" + "=" * 50 + "\033[0m")
-    print("\033[1;36m" + edition.name + " APP\033[0m \033[1;32mv" + VERSION + "\033[0m")
+    print("\033[1;36m" + edition.name + " APP\033[0m \033[1;32mv" + version + "\033[0m" + core_suffix)
     print("\033[1;34m" + "=" * 50 + "\033[0m")
 
     @asynccontextmanager
@@ -95,12 +99,18 @@ def build_server(
     app = FastAPI(lifespan=lifespan, openapi_url=openapi_url)
 
     # Set API version
-    app.version = VERSION
+    app.version = version
 
     # Health route
     @app.get(f"{prefix}/health", tags=["Health"])
     async def health():
-        return {"name": edition.name, "version": VERSION, "edition": edition.id, "status": "ok"}
+        return {
+            "name": edition.name,
+            "version": version,
+            "core_version": VERSION,
+            "edition": edition.id,
+            "status": "ok",
+        }
 
     # Add CORS middleware
     if is_dev:

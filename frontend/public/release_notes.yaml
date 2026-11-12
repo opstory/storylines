@@ -1,3 +1,12 @@
+1.46.0:
+  date: '2026-11-12'
+  features:
+    - title: 'Éditions de Storylines'
+      description: "L'application Storylines peut être complété par des éditions, sans modification de l'application, ce qui la rend plus modulaire"
+  improvements:
+    - title: "L'identicon de l'utilisateur apparait dans la navigation latérale"
+  bugFixes:
+    - title: "Le délai de génération du résumé d'une storyline ne s'arrète plus de manière prématuré"
 1.45.0:
   date: '2026-10-28'
   features:
@@ -9,7 +18,7 @@
     - title: 'Nouvelle navigation latérale'
     - title: "Affichage des tags existants lors de la création d'une carte"
     - title: 'Refonte du détail des cartes'
-      description: "Le détail des cartes est réorganisé en onglets Aperçu, Commentaires et Historique."
+      description: 'Le détail des cartes est réorganisé en onglets Aperçu, Commentaires et Historique.'
     - title: 'Refonte du visualiseur de pièces jointes'
     - title: "Recherche et pagination des utilisateurs dans le panneau d'administration"
     - title: 'Remplacement de MinIO par SeaweedFS pour le stockage des pièces jointes'

@@ -11,7 +11,13 @@ def test_health_returns_name_version_and_status():
     response = client.get("/api/health")
 
     assert response.status_code == 200
-    assert response.json() == {"name": NAME, "version": VERSION, "edition": "core", "status": "ok"}
+    assert response.json() == {
+        "name": NAME,
+        "version": VERSION,
+        "core_version": VERSION,
+        "edition": "core",
+        "status": "ok",
+    }
 
 
 def test_health_available_outside_api_prefix():

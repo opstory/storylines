@@ -12,12 +12,19 @@
     <div *ngFor="let note of releaseNotes" class="release-note-item">
       <div class="release-header">
         <div class="version-container">
-          <h3>{{ 'featuresDialog.version' | translate: { version: note.version } }}</h3>
-          <span *ngIf="isVersionNew(note.version)" class="new-badge">{{
+          <!-- With an edition's notes, the core and edition notes are told apart by product name -->
+          <h3 *ngIf="note.product; else versionOnly">{{ note.product }} {{ note.version }}</h3>
+          <ng-template #versionOnly>
+            <h3>{{ 'featuresDialog.version' | translate: { version: note.version } }}</h3>
+          </ng-template>
+          <span *ngIf="isVersionNew(note)" class="new-badge">{{
             'featuresDialog.new' | translate
           }}</span>
         </div>
         <span class="release-date">{{ note.date | date: 'dd/MM/yyyy' }}</span>
+      </div>
+      <div *ngIf="note.coreVersion" class="core-version">
+        {{ 'edition.basedOnCore' | translate: { version: note.coreVersion } }}
       </div>
 
       <!-- Features section -->

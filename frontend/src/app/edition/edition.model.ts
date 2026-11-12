@@ -27,6 +27,16 @@ export interface Edition {
   label: string;
   /** Optional logo URL (e.g. an asset of the edition), shown in the side nav above the profile item. */
   logo?: string;
+  /**
+   * The edition's own version, shown in place of the core version (which stays visible as "Based on Storylines
+   * <core version>"). Unset for the core edition.
+   */
+  version?: string;
+  /**
+   * Optional URL of the edition's release notes (same YAML format as release_notes.yaml). They are shown in the
+   * release notes dialog together with the core ones, sorted by date.
+   */
+  releaseNotes?: string;
   /** Extra routes, added next to the core routes (behind the same auth guard). */
   routes: Routes;
   workspaceActions: WorkspaceAction[];

@@ -15,9 +15,20 @@ def test_custom_edition_is_reported_by_health():
     assert response.json() == {
         "name": "Storylines Test",
         "version": VERSION,
+        "core_version": VERSION,
         "edition": "test",
         "status": "ok",
     }
+
+
+def test_edition_version_is_reported_with_core_version():
+    app = build_server(edition=Edition(id="test", name="Storylines Test", version="2.3.0"))
+    client = TestClient(app)
+
+    body = client.get("/api/health").json()
+
+    assert body["version"] == "2.3.0"
+    assert body["core_version"] == VERSION
 
 
 def test_extra_routers_are_mounted_under_prefix():

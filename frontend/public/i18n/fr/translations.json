@@ -812,5 +812,8 @@
   "nav": {
     "home": "Accueil",
     "profile": "Profil"
+  },
+  "edition": {
+    "basedOnCore": "Basé sur Storylines {{version}}"
   }
 }
