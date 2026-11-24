@@ -41,6 +41,25 @@
       opacity: 0.8;
     }
 
+    .type-icon.decoration-icon {
+      color: var(--card-decoration-color);
+      border-color: var(--card-decoration-color);
+      opacity: 1;
+    }
+
+    .card-subtitle {
+      display: flex;
+      align-items: baseline;
+      gap: 0.5rem;
+      min-width: 0;
+    }
+
+    .decoration-label {
+      color: var(--card-decoration-color);
+      font-weight: var(--heading-2XS-semibold-font-weight);
+      white-space: nowrap;
+    }
+
     .timestamp {
       color: var(--content-tertiary);
       font-weight: var(--heading-2XS-semibold-font-weight);
@@ -59,6 +78,24 @@
       }
       &.not-ongoing {
         color: green;
+      }
+    }
+  }
+
+  // Edition mark (see src/app/edition): a coloured bar along the top, positioned like the high priority one
+  &.decorated {
+    ::ng-deep .card {
+      position: relative;
+
+      &::after {
+        content: '';
+        border-radius: 4px 4px 0 0;
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 4px;
+        background: var(--card-decoration-color);
       }
     }
   }

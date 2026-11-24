@@ -1,5 +1,5 @@
 import { ParamMap, Params } from '@angular/router';
-import { CardStatus, CardSourceType, CardType } from './card';
+import { CardStatus, CardSourceFilterValue, CardType } from './card';
 
 export type BacklogSortBy = 'timestamp' | 'title' | 'deadline';
 
@@ -17,7 +17,7 @@ export interface BacklogFilter {
   user: string | null;
   status: CardStatus[];
   types: CardType[];
-  source: CardSourceType[];
+  source: CardSourceFilterValue[];
   sortBy: BacklogSortBy;
   sortDirection: 'asc' | 'desc';
 }
@@ -173,7 +173,7 @@ export function backlogFilterFromQueryParams(params: ParamMap): BacklogFilter {
     user: params.get('user') || null,
     status: listFromQueryParam(params.get('status')) as CardStatus[],
     types: listFromQueryParam(params.get('types')) as CardType[],
-    source: listFromQueryParam(params.get('source')) as CardSourceType[],
+    source: listFromQueryParam(params.get('source')) as CardSourceFilterValue[],
     sortBy: (params.get('sortBy') as BacklogSortBy | null) || defaultBacklogFilter.sortBy,
     sortDirection:
       (params.get('sortDirection') as 'asc' | 'desc' | null) || defaultBacklogFilter.sortDirection,
@@ -186,7 +186,7 @@ export interface DynamicCollectionFiltersFormValue {
   tags: string[];
   status: CardStatus[];
   types: CardType[];
-  source: CardSourceType[];
+  source: CardSourceFilterValue[];
   user: string | null;
   withReminder: boolean | null;
   isUnread: boolean | null;

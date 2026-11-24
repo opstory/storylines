@@ -5,6 +5,8 @@ export type CardStatus = 'ongoing' | 'done' | 'expired';
 export type CardType = 'info' | 'todo';
 
 export type CardSourceType = 'manual' | 'mockup' | 'data' | 'smart_pen';
+// A value of the source filter: a source type, or an edition's finer filter (see Edition.cardSourceFilters)
+export type CardSourceFilterValue = CardSourceType | `edition:${string}`;
 
 export interface CardSource {
   type: CardSourceType;

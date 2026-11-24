@@ -22,7 +22,9 @@
     "featuresDialogAriaLabel": "Dernières fonctionnalités",
     "reminders": "Rappels",
     "darkTheme": "Thème sombre",
-    "lightTheme": "Thème clair"
+    "lightTheme": "Thème clair",
+    "board": "Tableau",
+    "workspaceViews": "Vues de l'espace"
   },
   "audit": {
     "addComment": "Ajouter un commentaire",

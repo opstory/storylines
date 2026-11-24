@@ -9,10 +9,11 @@ The version lives in several files, listed in VERSION_FILES; they must always ag
     python3 scripts/version.py bump minor         X.Y.Z -> X.(Y+1).0   new features, compatible
     python3 scripts/version.py bump major         X.Y.Z -> (X+1).0.0   breaking changes
     python3 scripts/version.py set 2.0.0          explicit version (must be higher than the current one)
-    python3 scripts/version.py check              the files agree and the release notes have a filled-in
-                                                  entry for the version
+    python3 scripts/version.py check              the files agree, and the version's release notes entry, if
+                                                  any, is filled in
 
-A bump adds an empty entry for the new version at the top of the release notes, to fill in before releasing.
+A bump adds an empty entry for the new version at the top of the release notes, to fill in before releasing, or
+to remove when the release isn't worth a note (e.g. changes for editions only).
 """
 
 import argparse
@@ -143,7 +144,9 @@ def check():
     version = current_version()
     entry = release_note_entry(version)
     if entry is None:
-        fail(f"{RELEASE_NOTES.relative_to(ROOT)} has no entry for {version}")
+        # Release notes are optional: a release can have none
+        print(f"{version}: ok (no release notes entry)")
+        return
     if not re.search(r"^\s+- title:", entry, re.MULTILINE):
         fail(
             f"the {version} entry of {RELEASE_NOTES.relative_to(ROOT)} lists no change"

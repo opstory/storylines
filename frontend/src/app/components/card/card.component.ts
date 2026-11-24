@@ -38,6 +38,8 @@ import {
   CopyToWorkspaceDialogResult,
 } from '../copy-to-workspace-dialog/copy-to-workspace-dialog.component';
 import { Router } from '@angular/router';
+import { EDITION } from '@edition';
+import { CardDecoration } from '../../edition/edition.model';
 import { moveTriggerToCursor } from '../../utils/menu-trigger';
 import { StorylineBadgeComponent } from './storyline-badge/storyline-badge.component';
 import { TagBadgeComponent } from './tag-badge/tag-badge.component';
@@ -426,6 +428,16 @@ export class CardComponent implements OnInit, OnDestroy, OnChanges {
 
   getTypeIcon(card: Card): string {
     return CardsService.getTypeIcon(card);
+  }
+
+  /** The edition's mark on this card (see src/app/edition), if any. */
+  get decoration(): CardDecoration | null {
+    return CardComponent.decorationOf(this.card);
+  }
+
+  static decorationOf(card: Card | null | undefined): CardDecoration | null {
+    if (!card) return null;
+    return (EDITION.cardDecorations ?? []).find(decoration => decoration.applies(card)) ?? null;
   }
 
   getTypeTooltip(card: Card): string {

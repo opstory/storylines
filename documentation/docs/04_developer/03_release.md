@@ -27,7 +27,7 @@ python3 scripts/version.py bump patch      # 1.45.0 -> 1.45.1
 python3 scripts/version.py bump minor      # 1.45.0 -> 1.46.0
 python3 scripts/version.py bump major      # 1.45.0 -> 2.0.0
 python3 scripts/version.py set 1.50.0      # explicit version, higher than the current one
-python3 scripts/version.py check           # ready to release? (files agree, release notes filled in)
+python3 scripts/version.py check           # ready to release? (files agree, release notes entry filled in if any)
 ```
 
 The script only needs Python 3.10, without dependencies.
@@ -49,8 +49,9 @@ seen yet is deployed. They are written in `frontend/public/release_notes.yaml`, 
     - title: '...'
 ```
 
-`bump` and `set` add an empty entry for the new version, dated today. Fill it in, and set the date of the release.
-`check` fails as long as that entry lists no change.
+`bump` and `set` add an empty entry for the new version, dated today. Fill it in, and set the date of the release,
+or remove it when the release isn't worth a note for users (e.g. it only adds extension points for editions).
+`check` fails as long as the entry is there but lists no change.
 
 ## Releasing
 
@@ -59,7 +60,8 @@ no release tags.
 
 1. Bump the version, in the merge request of the release's last change or in one of its own:
    `python3 scripts/version.py bump minor` (or `patch`, `major`).
-2. Fill in its release notes entry with every change since the previous release, and set the release date.
+2. Fill in its release notes entry with every change users can see since the previous release, and set the release
+   date (or remove the entry when there is none).
 3. Check: `python3 scripts/version.py check`.
 4. Merge it into `dev`.
 

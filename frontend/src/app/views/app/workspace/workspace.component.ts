@@ -1,5 +1,5 @@
 import { Component, OnInit, OnDestroy, inject, HostListener } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, NgComponentOutlet } from '@angular/common';
 import { ActivatedRoute, Router, NavigationEnd } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import {
@@ -42,12 +42,15 @@ import { PastePreviewDialogComponent } from '../../../components/paste-preview-d
 import { StorylineImportService } from '../../../services/storyline-import.service';
 import { WebsocketService } from '../../../services/websocket.service';
 import { TranslateService } from '@ngx-translate/core';
+import { EDITION } from '@edition';
+import { WORKSPACE_VIEW_PARAM, WorkspaceView } from '../../../edition/edition.model';
 
 @Component({
   selector: 'app-workspace',
   standalone: true,
   imports: [
     CommonModule,
+    NgComponentOutlet,
     CollectionsComponent,
     StorylineComponent,
     BacklogComponent,
@@ -71,6 +74,12 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   readonly panelIds = ['backlog', 'collections', 'timeline', 'storyline'];
 
   newCardDialogData: NewCardDialogData | null = null;
+
+  // Another view of the workspace provided by the edition, shown instead of the board (`?view=<id>`)
+  activeView: WorkspaceView | null = null;
+  // Inputs of the active view, set once the workspace is loaded
+  viewInputs: { organizationId: string; workspaceId: string } | null = null;
+  private queryParamsSubscription: Subscription | undefined;
 
   private sidenavSubscription: Subscription | undefined;
   private cardsSubscription: Subscription | undefined;
@@ -164,6 +173,11 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.queryParamsSubscription = this.route.queryParamMap.subscribe(params => {
+      const viewId = params.get(WORKSPACE_VIEW_PARAM);
+      this.activeView = (EDITION.workspaceViews ?? []).find(view => view.id === viewId) ?? null;
+    });
+
     // Get the workspace id from the route parameters
     this.routeParamsSubscription = this.route.paramMap.subscribe(params => {
       const workspaceId = params.get('workspaceId');
@@ -216,6 +230,7 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     if (this.sidenavSubscription) this.sidenavSubscription.unsubscribe();
     if (this.cardsSubscription) this.cardsSubscription.unsubscribe();
     if (this.routeParamsSubscription) this.routeParamsSubscription.unsubscribe();
+    this.queryParamsSubscription?.unsubscribe();
     if (this.routerEventsSubscription) this.routerEventsSubscription.unsubscribe();
     if (this.openCardSubscription) this.openCardSubscription.unsubscribe();
 
@@ -267,6 +282,7 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
           next: (workspace: any) => {
             // Initialize both services with the combined workspace data
             this.CardsService.initializeFromWorkspace(workspace);
+            this.viewInputs = { organizationId: workspace.organization_id, workspaceId };
             this.storylineService.initializeFromWorkspace(workspace, this.CardsService);
 
             // The active organization is settled now, so the services that
@@ -484,7 +500,9 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
       data: {
         title: this.translate.instant('cards.menu.deleteCards'),
         message: this.translate.instant(
-          groupedCardIds.length > 1 ? 'cards.menu.deleteConfirmMany' : 'cards.menu.deleteConfirmOne',
+          groupedCardIds.length > 1
+            ? 'cards.menu.deleteConfirmMany'
+            : 'cards.menu.deleteConfirmOne',
           { count: groupedCardIds.length }
         ),
         confirmButtonText: this.translate.instant('common.delete'),
@@ -499,7 +517,9 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
           this.dragStateService.clearGroup();
           this.snackBar.open(
             this.translate.instant(
-              groupedCardIds.length > 1 ? 'cards.menu.deleteSuccessMany' : 'cards.menu.deleteSuccessOne',
+              groupedCardIds.length > 1
+                ? 'cards.menu.deleteSuccessMany'
+                : 'cards.menu.deleteSuccessOne',
               { count: groupedCardIds.length }
             ),
             this.translate.instant('common.close'),

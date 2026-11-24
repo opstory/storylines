@@ -1,3 +1,5 @@
+from typing import Optional
+
 from beanie import init_beanie
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
 from storylines.models.card import Card
@@ -23,7 +25,8 @@ class DatabaseManager:
 db_manager = DatabaseManager()
 
 
-async def connect_to_mongo():
+async def connect_to_mongo(extra_document_models: Optional[list[type]] = None):
+    """Connects to MongoDB and initializes Beanie with the core models and the edition's extra ones."""
     config = get_config()
     mongodb_url = config.get("mongodb", "URL")
     database_name = config.get("mongodb", "DATABASE")
@@ -47,6 +50,7 @@ async def connect_to_mongo():
             AuditLog,
             CompletedPassing,
             Page,
+            *(extra_document_models or []),
         ],
     )
 

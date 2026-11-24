@@ -17,9 +17,14 @@
   <mat-spinner diameter="48" strokeWidth="3" color="primary"></mat-spinner>
 </div>
 
+<!-- Another view of the workspace provided by the edition (see src/app/edition), instead of the board -->
+<div class="workspace-view fadeIn" *ngIf="activeView && viewInputs && !(loading$ | async)">
+  <ng-container *ngComponentOutlet="activeView.component; inputs: viewInputs" />
+</div>
+
 <!-- Workspace with angular-split panels -->
 <as-split
-  *ngIf="!(loading$ | async)"
+  *ngIf="!(loading$ | async) && !activeView"
   class="content fadeIn"
   unit="pixel"
   direction="horizontal"

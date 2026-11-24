@@ -4,7 +4,7 @@ import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { SharedMaterialModule } from '../../shared/shared-material.module';
 import { CardsService } from '../../services/cards.service';
-import { CardStatus, CardSourceType, CardType } from '../../models/card';
+import { CardStatus, CardSourceFilterValue, CardType } from '../../models/card';
 import { BacklogSortBy } from '../../models/backlog-filter';
 import {
   CARD_STATUS_OPTIONS,
@@ -36,7 +36,7 @@ export class DynamicCollectionFiltersFieldsComponent implements OnInit, OnDestro
   userOptions: FilterableSelectOption<string>[] = [];
   statusOptions: { value: CardStatus; labelKey: string }[] = CARD_STATUS_OPTIONS;
   typeOptions: { value: CardType; labelKey: string }[] = CARD_TYPE_OPTIONS;
-  sourceOptions: { value: CardSourceType; labelKey: string }[] = CARD_SOURCE_OPTIONS;
+  sourceOptions: { value: CardSourceFilterValue; labelKey: string }[] = CARD_SOURCE_OPTIONS;
   sortOptions: { value: BacklogSortBy; labelKey: string }[] = CARD_SORT_OPTIONS;
 
   private subscriptions = new Subscription();

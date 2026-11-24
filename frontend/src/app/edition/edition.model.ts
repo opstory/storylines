@@ -3,6 +3,7 @@ import { Routes } from '@angular/router';
 import { IconButtonComponent } from '@design-system-rte/angular';
 import { Observable } from 'rxjs';
 import { Card } from '../models/card';
+import { Workspace } from '../models/organizations';
 import { Storyline } from '../models/storyline';
 
 export type ActionIcon = ReturnType<IconButtonComponent['name']>;
@@ -18,6 +19,60 @@ export interface WorkspaceAction {
   labelKey: string;
   path?: string;
   unavailableUrl?: string;
+}
+
+/**
+ * An item of the menu of each row of the workspaces list (next to "Set as default workspace").
+ * `run` is called in an injection context, so it can `inject()` services (e.g. MatDialog to open a dialog).
+ */
+export interface WorkspaceMenuItem {
+  id: string;
+  labelKey: string;
+  /** Design system icon name, shown left of the label. */
+  icon?: string;
+  run: (workspace: Workspace) => void;
+}
+
+/**
+ * Another view of a workspace, shown instead of its board (backlog, storylines, timeline). The workspace toolbar
+ * then gets a toggle button per view, plus one to come back to the board. The active view is in the URL
+ * (`?view=<id>`).
+ */
+/** Query parameter holding the active workspace view (absent: the board). */
+export const WORKSPACE_VIEW_PARAM = 'view';
+
+export interface WorkspaceView {
+  id: string;
+  icon: ActionIcon;
+  /** Translation key of the toggle button's tooltip. */
+  labelKey: string;
+  /** Rendered instead of the board, with the inputs `organizationId` and `workspaceId`. */
+  component: Type<unknown>;
+}
+
+/**
+ * Marks some cards in the card lists: a coloured top border and, above the title, an icon and a label (e.g. the
+ * cards created from paper). The first decoration that applies to a card is used.
+ */
+export interface CardDecoration {
+  id: string;
+  applies: (card: Card) => boolean;
+  /** CSS colour of the top border and the label. */
+  color: string;
+  /** Design system icon name shown before the label. */
+  icon?: string;
+  /** Translation key of the label shown above the title. */
+  labelKey?: string;
+}
+
+/**
+ * An extra option of the cards' "source" filter, finer than the source type (e.g. "created from a shift
+ * schedule"). Stored in the filter as `edition:<id>`.
+ */
+export interface CardSourceFilter {
+  id: string;
+  labelKey: string;
+  matches: (card: Card) => boolean;
 }
 
 /**
@@ -105,4 +160,12 @@ export interface Edition {
   adminSections?: AdminSection[];
   /** Other renderings of a card's title and description in the card preview. The first available one is used. */
   cardTextViews?: CardTextView[];
+  /** Extra items of the menu of each row of the workspaces list. */
+  workspaceMenuItems?: WorkspaceMenuItem[];
+  /** Other views of a workspace, shown instead of its board. */
+  workspaceViews?: WorkspaceView[];
+  /** Marks on some cards in the card lists. */
+  cardDecorations?: CardDecoration[];
+  /** Extra options of the cards' source filter. */
+  cardSourceFilters?: CardSourceFilter[];
 }

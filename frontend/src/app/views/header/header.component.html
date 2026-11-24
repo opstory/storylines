@@ -23,6 +23,42 @@
 
     <!-- Right side controls -->
     <div class="toolbar-actions">
+      <!-- Board and the other views of the workspace provided by the edition (see src/app/edition) -->
+      @if (workspaceViews.length > 0) {
+        <div
+          class="workspace-views"
+          role="group"
+          [attr.aria-label]="'header.workspaceViews' | translate"
+        >
+          <rte-icon-button
+            name="dashboard"
+            class="workspace-view"
+            [class.active]="activeViewId === null"
+            [attr.aria-pressed]="activeViewId === null"
+            (click)="selectView(null)"
+            [matTooltip]="'header.board' | translate"
+            [ariaLabel]="'header.board' | translate"
+            appearance="outlined"
+            variant="secondary"
+            size="m"
+          />
+          @for (view of workspaceViews; track view.id) {
+            <rte-icon-button
+              [name]="view.icon"
+              class="workspace-view"
+              [class.active]="activeViewId === view.id"
+              [attr.aria-pressed]="activeViewId === view.id"
+              (click)="selectView(view.id)"
+              [matTooltip]="view.labelKey | translate"
+              [ariaLabel]="view.labelKey | translate"
+              appearance="outlined"
+              variant="secondary"
+              size="m"
+            />
+          }
+        </div>
+      }
+
       <!-- Search button -->
       <rte-icon-button
         name="search"

@@ -25,7 +25,7 @@ from storylines.edition import CORE_EDITION, Edition
 
 
 NAME = CORE_EDITION.name
-VERSION = "1.46.0"
+VERSION = "1.46.1"
 
 
 def build_server(
@@ -37,11 +37,13 @@ def build_server(
     edition: Edition = CORE_EDITION,
     extra_routers: Optional[list[APIRouter]] = None,
     dist_dir: str = "dist",
+    extra_document_models: Optional[list[type]] = None,
 ) -> FastAPI:
     """
     Build the Storylines FastAPI app.
-    `edition` and `extra_routers` are the extension points used by other editions (e.g. storylines-rte):
-    extra routers are mounted under the same `prefix` as the core routes, before the SPA catch-all.
+    `edition`, `extra_routers` and `extra_document_models` are the extension points used by other editions
+    (e.g. storylines-rte): extra routers are mounted under the same `prefix` as the core routes, before the
+    SPA catch-all, and extra Beanie document models are initialized with the core ones.
     """
     # The edition's own version when it has one, otherwise the core version
     version = edition.version or VERSION
@@ -66,7 +68,7 @@ def build_server(
 
         await setup_keycloak()
         connect_to_minio()
-        await connect_to_mongo()
+        await connect_to_mongo(extra_document_models)
 
         # Bring existing documents up to date with the current models
         await MigrationService.run_migrations()

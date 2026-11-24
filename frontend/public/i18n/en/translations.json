@@ -22,7 +22,9 @@
     "featuresDialogAriaLabel": "Latest features",
     "reminders": "Reminders",
     "darkTheme": "Dark theme",
-    "lightTheme": "Light theme"
+    "lightTheme": "Light theme",
+    "board": "Board",
+    "workspaceViews": "Workspace views"
   },
   "audit": {
     "addComment": "Add a comment",

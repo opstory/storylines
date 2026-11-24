@@ -9,9 +9,11 @@ repository, without forking it. The core stays fully standalone; it only exposes
 
 ## Backend
 
-- `build_server(edition=Edition(...), extra_routers=[...])` in `backend/storylines/utils/server.py`: the edition
-  name and id are reported by `/api/health`, extra routers are mounted under the API prefix. An edition with its
-  own `Edition(version=...)` reports it as `version`; the core version stays available as `core_version`.
+- `build_server(edition=Edition(...), extra_routers=[...], extra_document_models=[...])` in
+  `backend/storylines/utils/server.py`: the edition name and id are reported by `/api/health`, extra routers are
+  mounted under the API prefix, and extra Beanie documents (the edition's own MongoDB collections) are initialized
+  with the core ones. An edition with its own `Edition(version=...)` reports it as `version`; the core version stays
+  available as `core_version`.
 - `storylines.cli.main(server_factory=...)` reuses the command line with another app factory.
 - The backend is an installable package (`pip install -e backend`), imported as `storylines.*`.
 
@@ -38,7 +40,17 @@ Core code imports the active edition from the `@edition` path alias (`tsconfig.j
   rights itself (`Depends(verify_admin_access)`);
 - `cardTextViews`: other renderings of a card's title and description in the card preview (e.g. highlighted
   keywords), each with an on/off switch, on when the card opens unless `enabledByDefault` is false. The first view
-  turned on and `available` for a field renders it, with the inputs `card`, `field` and `text`.
+  turned on and `available` for a field renders it, with the inputs `card`, `field` and `text`;
+- `workspaceMenuItems`: extra items of the menu of each row of the workspaces list, after "Set as default". `run`
+  gets the workspace and is called in an injection context, so it can `inject()` services (e.g. to open a dialog);
+- `workspaceViews`: other views of a workspace, shown instead of its board. The workspace toolbar then shows a
+  toggle button per view, after a "Board" button. The active view is in the URL (`?view=<id>`) and its `component`
+  gets the inputs `organizationId` and `workspaceId`;
+- `cardDecorations`: marks on some cards in the card lists: a top border in `color` and, before the timestamp, an
+  `icon` and a label (`labelKey`). The first decoration whose `applies(card)` is true is used;
+- `cardSourceFilters`: extra options of the cards' source filter (backlog and dynamic collections), finer than the
+  source type, e.g. on `source.metadata`. They are stored in the filter as `edition:<id>`, and a card matches when
+  `matches(card)` is true.
 
 Editions often build on the free-form `content` of storylines and cards. `StorylineService.storylineEvents$` tells
 them when a storyline is updated by the server (with its previous content and whether cards were added or removed),

@@ -8,6 +8,7 @@ import {
   DynamicCollectionFilters,
   normalizeDynamicCollectionFilters,
 } from '../models/backlog-filter';
+import { matchesSourceFilter } from '../models/filter-options';
 
 @Injectable({
   providedIn: 'root',
@@ -106,7 +107,7 @@ export class BacklogFilterService {
 
     // Filter by source
     if (filter.source.length > 0)
-      filteredCards = filteredCards.filter(card => filter.source.includes(card.source.type));
+      filteredCards = filteredCards.filter(card => matchesSourceFilter(card, filter.source));
 
     // Sort the filtered cards
     filteredCards = this.sortCards(filteredCards, filter.sortBy, filter.sortDirection);

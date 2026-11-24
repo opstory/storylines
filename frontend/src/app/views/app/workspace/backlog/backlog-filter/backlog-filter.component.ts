@@ -21,7 +21,7 @@ import {
   defaultBacklogFilter,
   DynamicCollectionFilters,
 } from '../../../../../models/backlog-filter';
-import { Card, CardStatus, CardSourceType, CardType } from '../../../../../models/card';
+import { Card, CardStatus, CardSourceFilterValue, CardType } from '../../../../../models/card';
 import {
   CARD_STATUS_OPTIONS,
   CARD_SOURCE_OPTIONS,
@@ -77,7 +77,7 @@ export class BacklogFilterComponent implements OnInit, OnChanges, OnDestroy {
   typeOptions: { value: CardType; labelKey: string }[] = CARD_TYPE_OPTIONS;
 
   // Source filter options
-  sourceOptions: { value: CardSourceType; labelKey: string }[] = CARD_SOURCE_OPTIONS;
+  sourceOptions: { value: CardSourceFilterValue; labelKey: string }[] = CARD_SOURCE_OPTIONS;
 
   // Sort options
   sortOptions: { value: BacklogSortBy; labelKey: string }[] = CARD_SORT_OPTIONS;

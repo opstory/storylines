@@ -1,4 +1,13 @@
-import { AfterViewInit, Component, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
+import {
+  AfterViewInit,
+  Component,
+  EnvironmentInjector,
+  OnDestroy,
+  OnInit,
+  ViewChild,
+  inject,
+  runInInjectionContext,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -128,6 +137,8 @@ export class WorkspacesComponent implements OnInit, AfterViewInit, OnDestroy {
   private userInfo: UserInfo | null = null;
   private subscriptions: Subscription[] = [];
   private readonly modalStackService = inject(ModalStackService);
+  private readonly injector = inject(EnvironmentInjector);
+  private readonly editionMenuItems = EDITION.workspaceMenuItems ?? [];
 
   constructor(
     private apiService: ApiService,
@@ -233,12 +244,19 @@ export class WorkspacesComponent implements OnInit, AfterViewInit, OnDestroy {
       selected: sort.id === this.sort,
       ...(sort.id === this.sort ? { leftIcon: 'check' } : { hasIndent: true }),
     }));
+    // Menu items provided by the edition (see src/app/edition), after the core ones
+    const editionItems: DropdownItemConfig[] = this.editionMenuItems.map(item => ({
+      id: `edition:${item.id}`,
+      label: this.translate.instant(item.labelKey),
+      ...(item.icon ? { leftIcon: item.icon } : {}),
+    }));
     this.setDefaultMenuItems = [
       {
         id: 'setDefault',
         label: this.translate.instant('workspaces.setDefault'),
         leftIcon: 'star',
       },
+      ...editionItems,
     ];
     this.unsetDefaultMenuItems = [
       {
@@ -246,6 +264,7 @@ export class WorkspacesComponent implements OnInit, AfterViewInit, OnDestroy {
         label: this.translate.instant('workspaces.unsetDefault'),
         leftIcon: 'star',
       },
+      ...editionItems,
     ];
   }
 
@@ -386,6 +405,10 @@ export class WorkspacesComponent implements OnInit, AfterViewInit, OnDestroy {
   onWorkspaceMenuItem(workspace: Workspace, itemId: string) {
     if (itemId === 'setDefault') this.setPreferredWorkspace(workspace);
     else if (itemId === 'unsetDefault') this.setPreferredWorkspace(null);
+    else {
+      const item = this.editionMenuItems.find(menuItem => `edition:${menuItem.id}` === itemId);
+      if (item) runInInjectionContext(this.injector, () => item.run(workspace));
+    }
   }
 
   private setPreferredWorkspace(workspace: Workspace | null) {

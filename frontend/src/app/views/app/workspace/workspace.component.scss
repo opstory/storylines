@@ -6,6 +6,14 @@
   padding-left: 10px;
 }
 
+// A view of the workspace provided by the edition, in place of the panels
+.workspace-view {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 30px 20px 20px;
+}
+
 // Angular-split container styling
 .content {
   flex: 1;

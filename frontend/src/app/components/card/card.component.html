@@ -9,6 +9,8 @@
   [class.no-margin]="noMargin"
   [class.unread]="card.is_unread"
   [class.high-priority]="card.high_priority"
+  [class.decorated]="!!decoration"
+  [style.--card-decoration-color]="decoration?.color"
   (click)="onCardClick($event)"
   (contextmenu)="onRightClick($event)"
   (mouseenter)="onMouseEnter()"
@@ -26,17 +28,21 @@
       [matTooltip]="'cards.unreadIndicatorTooltip' | translate"
     ></span>
 
-    <!-- Type icon -->
+    <!-- Type icon, or the edition's (see src/app/edition) -->
     <rte-icon
       *ngIf="card"
-      [name]="getTypeIcon(card)"
+      [name]="decoration?.icon ?? getTypeIcon(card)"
       class="type-icon"
+      [class.decoration-icon]="!!decoration?.icon"
       [size]="16"
       [matTooltip]="getTypeTooltip(card)"
     ></rte-icon>
 
-    <!-- timestamp-->
+    <!-- Edition label (e.g. "Smartpen action"), then the timestamp -->
     <div class="card-subtitle">
+      <span *ngIf="decoration?.labelKey" class="decoration-label">{{
+        decoration!.labelKey! | translate
+      }}</span>
       <span *ngIf="card.user_id" class="timestamp">
         {{ card.timestamp | date: "HH'h'mm - dd/MM/YYYY" }}
       </span>
