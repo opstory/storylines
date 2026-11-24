@@ -3,6 +3,7 @@ import { Routes } from '@angular/router';
 import { IconButtonComponent } from '@design-system-rte/angular';
 import { Observable } from 'rxjs';
 import { Card } from '../models/card';
+import type { WorkspaceAdmin } from '../services/admin.service';
 import { Workspace } from '../models/organizations';
 import { Storyline } from '../models/storyline';
 
@@ -129,6 +130,24 @@ export interface AdminSection {
 }
 
 /**
+ * An icon button on each workspace row of Settings > Administration > Organizations, next to rename, move and
+ * delete. `run` is called in an injection context, so it can `inject()` services (e.g. MatDialog to open a dialog).
+ */
+export interface AdminWorkspaceAction {
+  id: string;
+  /** Material icon name, like the other buttons of the row. */
+  icon: string;
+  /** Translation key of the button's tooltip. */
+  labelKey: string;
+  run: (workspace: WorkspaceAdmin) => void;
+  /**
+   * Optional number shown on the button, by workspace id (e.g. how many things are turned on). A workspace missing
+   * or at 0 shows none. Called once when the page opens, in an injection context; emit again to update the numbers.
+   */
+  badges?: () => Observable<Readonly<Record<string, number>>>;
+}
+
+/**
  * Describes what a build of Storylines adds on top of the core app.
  * Core code imports the active edition through the `@edition` path alias (see tsconfig.json);
  * other editions (e.g. storylines-rte) remap that alias to their own file at build time.
@@ -160,6 +179,8 @@ export interface Edition {
   adminSections?: AdminSection[];
   /** Other renderings of a card's title and description in the card preview. The first available one is used. */
   cardTextViews?: CardTextView[];
+  /** Extra buttons on each workspace row of Settings > Administration > Organizations (admins only). */
+  adminWorkspaceActions?: AdminWorkspaceAction[];
   /** Extra items of the menu of each row of the workspaces list. */
   workspaceMenuItems?: WorkspaceMenuItem[];
   /** Other views of a workspace, shown instead of its board. */

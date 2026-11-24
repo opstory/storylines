@@ -5,7 +5,12 @@ from datetime import datetime
 from typing import List, Optional
 from pathlib import Path
 import pytz
-from storylines.utils.datetime_utils import convert_utc_to_paris, convert_utc_to_paris_iso, latest_dated, paris_now
+from storylines.utils.datetime_utils import (
+    convert_utc_to_paris,
+    convert_utc_to_paris_iso,
+    latest_dated,
+    paris_now,
+)
 from bson import ObjectId
 from fastapi import HTTPException
 from pydantic import ValidationError
@@ -36,11 +41,38 @@ from storylines.models.completed_passing import (
     CompletedPassingCreation,
 )
 from storylines.utils.hashing import hash_key, verify_hash
+from storylines.card_events import CardChange, emit_card_change
 from storylines.utils.websocket_manager import websocket_manager
 from storylines.utils.config import get_config
 from storylines.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
+
+# Fields of a new card reported as changed (when they have a value) to the card listeners
+_CARD_CREATION_FIELDS = (
+    "title",
+    "description",
+    "type",
+    "tags",
+    "collection_id",
+    "content",
+    "status",
+    "deadline",
+    "reminder_date",
+)
+
+
+def _created_change(card: Card, user_id: Optional[str]) -> CardChange:
+    return CardChange(
+        action="created",
+        card_id=str(card.id),
+        organization_id=card.organization_id,
+        workspace_id=card.workspace_id,
+        changed_fields=frozenset(
+            f for f in _CARD_CREATION_FIELDS if getattr(card, f, None) not in (None, "", [], {})
+        ),
+        user_id=user_id,
+    )
 
 
 class OrganizationService:
@@ -762,6 +794,17 @@ class CardService:
                     changed_fields=other_fields,
                 )
 
+        await emit_card_change(
+            CardChange(
+                action="updated",
+                card_id=card_id,
+                organization_id=card.organization_id,
+                workspace_id=card.workspace_id,
+                changed_fields=frozenset(changed_fields),
+                previous_values=original_values,
+                user_id=user_id,
+            )
+        )
         return card
 
     @staticmethod
@@ -820,6 +863,7 @@ class CardService:
         )
 
         await card.insert()
+        await emit_card_change(_created_change(card, user_info.id))
         return card
 
     @staticmethod
@@ -845,6 +889,16 @@ class CardService:
 
         # Drop the card from any storyline still referencing it
         await StorylineService.remove_card_from_storylines(card_id, card.workspace_id, card.organization_id)
+
+        await emit_card_change(
+            CardChange(
+                action="deleted",
+                card_id=card_id,
+                organization_id=card.organization_id,
+                workspace_id=card.workspace_id,
+                user_id=user_id,
+            )
+        )
         return True
 
     @staticmethod
@@ -886,6 +940,15 @@ class CardService:
         workspace.deleted_cards.pop(deleted_card_index)
         await workspace.save()
 
+        await emit_card_change(
+            CardChange(
+                action="restored",
+                card_id=str(deleted_card.id),
+                organization_id=deleted_card.organization_id,
+                workspace_id=deleted_card.workspace_id,
+                user_id=user_id,
+            )
+        )
         return deleted_card
 
     @staticmethod
@@ -1194,6 +1257,7 @@ class CardService:
             other_card_id=str(card.id),
         )
 
+        await emit_card_change(_created_change(new_card, user_id))
         return new_card
 
 

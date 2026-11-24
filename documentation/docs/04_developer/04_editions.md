@@ -14,6 +14,14 @@ repository, without forking it. The core stays fully standalone; it only exposes
   mounted under the API prefix, and extra Beanie documents (the edition's own MongoDB collections) are initialized
   with the core ones. An edition with its own `Edition(version=...)` reports it as `version`; the core version stays
   available as `core_version`.
+- `build_server(card_listeners=[...])`: async functions called with a `CardChange` (`storylines/card_events.py`)
+  each time `CardService` creates, updates, deletes, restores or copies a card. It carries the card, organization and
+  workspace ids, the user id, the `action` (`created`, `updated`, `deleted`, `restored`) and, for an update, the
+  `changed_fields` (among the ones the card history tracks, e.g. `title`, `description`, `tags`) with their
+  `previous_values`. During a request the listeners are called once the response has been sent, so they see the
+  card as the request left it. They must be quick: slow work goes in a task (`asyncio.create_task`) that re-reads
+  the card and writes only its own fields, directly in MongoDB (such writes don't trigger new events), then sends
+  the card's WebSocket update itself. A listener's exception is logged and ignored.
 - `storylines.cli.main(server_factory=...)` reuses the command line with another app factory.
 - The backend is an installable package (`pip install -e backend`), imported as `storylines.*`.
 
@@ -41,6 +49,9 @@ Core code imports the active edition from the `@edition` path alias (`tsconfig.j
 - `cardTextViews`: other renderings of a card's title and description in the card preview (e.g. highlighted
   keywords), each with an on/off switch, on when the card opens unless `enabledByDefault` is false. The first view
   turned on and `available` for a field renders it, with the inputs `card`, `field` and `text`;
+- `adminWorkspaceActions`: icon buttons on each workspace row of Settings > Administration > Organizations, after
+  "Move" (`id`, Material `icon`, tooltip `labelKey`). `run` gets the workspace and is called in an injection context.
+  `badges` (optional, called once in an injection context) emits numbers by workspace id, shown on the buttons;
 - `workspaceMenuItems`: extra items of the menu of each row of the workspaces list, after "Set as default". `run`
   gets the workspace and is called in an injection context, so it can `inject()` services (e.g. to open a dialog);
 - `workspaceViews`: other views of a workspace, shown instead of its board. The workspace toolbar then shows a

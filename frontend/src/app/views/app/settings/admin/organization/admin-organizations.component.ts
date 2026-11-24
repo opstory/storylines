@@ -1,4 +1,5 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, Injector, OnInit, Signal, inject, runInInjectionContext } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -11,9 +12,12 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatBadgeModule } from '@angular/material/badge';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute } from '@angular/router';
+import { EDITION } from '@edition';
+import { AdminWorkspaceAction } from '../../../../../edition/edition.model';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   AdminService,
@@ -49,6 +53,7 @@ import {
     MatProgressSpinnerModule,
     MatExpansionModule,
     MatTooltipModule,
+    MatBadgeModule,
     MoveWorkspaceDialogComponent,
     TranslatePipe,
   ],
@@ -141,6 +146,19 @@ import {
                     >
                       <mat-icon>drive_file_move</mat-icon>
                     </button>
+                    @for (action of editionWorkspaceActions; track action.id) {
+                      <button
+                        mat-icon-button
+                        (click)="runEditionAction(action, workspace)"
+                        [matTooltip]="action.labelKey | translate"
+                        [matBadge]="editionBadge(action, workspace)"
+                        [matBadgeHidden]="!editionBadge(action, workspace)"
+                        matBadgeSize="small"
+                        matBadgeColor="primary"
+                      >
+                        <mat-icon>{{ action.icon }}</mat-icon>
+                      </button>
+                    }
                     <button
                       mat-icon-button
                       (click)="deleteWorkspace(workspace)"
@@ -301,6 +319,17 @@ export class AdminOrganizationsComponent implements OnInit {
   private dialog = inject(MatDialog);
   private route = inject(ActivatedRoute);
   private translate = inject(TranslateService);
+  private injector = inject(Injector);
+
+  // Buttons the edition adds to each workspace row
+  readonly editionWorkspaceActions = EDITION.adminWorkspaceActions ?? [];
+  // Their numbers, by action id then workspace id (field initializers run in an injection context)
+  private readonly editionBadges: Record<string, Signal<Readonly<Record<string, number>>>> =
+    Object.fromEntries(
+      this.editionWorkspaceActions
+        .filter(action => action.badges)
+        .map(action => [action.id, toSignal(action.badges!(), { initialValue: {} })])
+    );
 
   organizations: Organization[] = [];
   editingOrganization: Organization | null = null;
@@ -602,6 +631,14 @@ export class AdminOrganizationsComponent implements OnInit {
     // can be left non-null after such a close, otherwise blocking reopening.
     this.movingWorkspace = null;
     setTimeout(() => (this.movingWorkspace = workspace));
+  }
+
+  editionBadge(action: AdminWorkspaceAction, workspace: WorkspaceAdmin): number {
+    return this.editionBadges[action.id]?.()[workspace._id] ?? 0;
+  }
+
+  runEditionAction(action: AdminWorkspaceAction, workspace: WorkspaceAdmin) {
+    runInInjectionContext(this.injector, () => action.run(workspace));
   }
 
   moveWorkspace(workspace: WorkspaceAdmin, targetOrganizationId: string) {
