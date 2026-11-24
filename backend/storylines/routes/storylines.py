@@ -1,5 +1,9 @@
 from fastapi import APIRouter, Depends
-from storylines.utils.dual_auth import verify_dual_auth, get_organization_id_for_user, verify_user_workspace_access
+from storylines.utils.dual_auth import (
+    verify_dual_auth,
+    get_organization_id_for_user,
+    verify_user_workspace_access,
+)
 from storylines.models.user import DualAuthUserInfo
 from storylines.services.database_service import StorylineService
 from storylines.models.storyline import (
@@ -26,7 +30,9 @@ async def create_storyline(
     """Create a new storyline in a workspace."""
     validated_org_id = await get_organization_id_for_user(user_info, organization_id)
     await verify_user_workspace_access(user_info, validated_org_id, workspace_id)
-    return await StorylineService.create_storyline(storyline_data, workspace_id, validated_org_id)
+    return await StorylineService.create_storyline(
+        storyline_data, workspace_id, validated_org_id, user_info.id
+    )
 
 
 @router.put(

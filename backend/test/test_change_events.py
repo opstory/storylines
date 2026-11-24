@@ -1,11 +1,18 @@
-# Tests for the card listeners extension point (storylines.card_events)
+# Tests for the card and storyline listeners extension point (storylines.change_events)
 import asyncio
 
 import pytest
 from fastapi import APIRouter
 from fastapi.testclient import TestClient
 
-from storylines.card_events import CardChange, emit_card_change, set_card_listeners
+from storylines.change_events import (
+    CardChange,
+    StorylineChange,
+    emit_card_change,
+    emit_storyline_change,
+    set_card_listeners,
+    set_storyline_listeners,
+)
 from storylines.utils.server import build_server
 
 
@@ -24,6 +31,7 @@ def change(card_id="card-1", action="updated") -> CardChange:
 def no_listeners_left():
     yield
     set_card_listeners([])
+    set_storyline_listeners([])
 
 
 def app_emitting(log: list, listeners) -> TestClient:
@@ -90,3 +98,62 @@ def test_building_a_server_without_listeners_clears_them():
     asyncio.run(emit_card_change(change()))
 
     assert received == []
+
+
+def test_card_and_storyline_changes_go_to_their_own_listeners_in_order():
+    log: list = []
+
+    async def card_listener(card_change: CardChange):
+        log.append(("card", card_change.card_id))
+
+    async def storyline_listener(storyline_change: StorylineChange):
+        log.append(("storyline", storyline_change.storyline_id, storyline_change.added_card_ids))
+
+    router = APIRouter()
+
+    @router.post("/emit")
+    async def emit():
+        await emit_card_change(change("card-1", action="created"))
+        await emit_storyline_change(
+            StorylineChange(
+                action="updated",
+                storyline_id="storyline-1",
+                organization_id="org",
+                workspace_id="ws",
+                changed_fields=frozenset({"card_ids"}),
+                previous_values={"card_ids": []},
+                added_card_ids=("card-1",),
+            )
+        )
+        log.append("route done")
+        return {"ok": True}
+
+    app = build_server(
+        extra_routers=[router], card_listeners=[card_listener], storyline_listeners=[storyline_listener]
+    )
+    TestClient(app).post("/api/emit")
+
+    assert log == ["route done", ("card", "card-1"), ("storyline", "storyline-1", ("card-1",))]
+
+
+def test_storyline_listeners_alone_also_defer_to_after_the_response():
+    log: list = []
+
+    async def storyline_listener(storyline_change: StorylineChange):
+        log.append(storyline_change.action)
+
+    router = APIRouter()
+
+    @router.post("/emit")
+    async def emit():
+        await emit_storyline_change(
+            StorylineChange(action="deleted", storyline_id="s", organization_id="org", workspace_id="ws")
+        )
+        log.append("route done")
+        return {"ok": True}
+
+    TestClient(build_server(extra_routers=[router], storyline_listeners=[storyline_listener])).post(
+        "/api/emit"
+    )
+
+    assert log == ["route done", "deleted"]

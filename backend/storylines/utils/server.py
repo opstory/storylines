@@ -22,7 +22,13 @@ from storylines.utils.minio_client import connect_to_minio
 from storylines.utils.logging_config import setup_logging, get_logger
 from storylines.utils.scheduler import scheduler_service
 from storylines.edition import CORE_EDITION, Edition
-from storylines.card_events import CardEventsMiddleware, CardListener, set_card_listeners
+from storylines.change_events import (
+    CardListener,
+    ChangeEventsMiddleware,
+    StorylineListener,
+    set_card_listeners,
+    set_storyline_listeners,
+)
 
 
 NAME = CORE_EDITION.name
@@ -40,13 +46,15 @@ def build_server(
     dist_dir: str = "dist",
     extra_document_models: Optional[list[type]] = None,
     card_listeners: Optional[list[CardListener]] = None,
+    storyline_listeners: Optional[list[StorylineListener]] = None,
 ) -> FastAPI:
     """
     Build the Storylines FastAPI app.
-    `edition`, `extra_routers`, `extra_document_models` and `card_listeners` are the extension points used
-    by other editions (e.g. storylines-rte): extra routers are mounted under the same `prefix` as the core
-    routes, before the SPA catch-all, extra Beanie document models are initialized with the core ones, and
-    card listeners are called on each card change (see storylines.card_events).
+    `edition`, `extra_routers`, `extra_document_models`, `card_listeners` and `storyline_listeners` are the
+    extension points used by other editions (e.g. storylines-rte): extra routers are mounted under the same
+    `prefix` as the core routes, before the SPA catch-all, extra Beanie document models are initialized with
+    the core ones, and the listeners are called on each card or storyline change (see
+    storylines.change_events).
     """
     # The edition's own version when it has one, otherwise the core version
     version = edition.version or VERSION
@@ -117,9 +125,10 @@ def build_server(
             "status": "ok",
         }
 
-    # Card listeners, called once each response has been sent
+    # Card and storyline listeners, called once each response has been sent
     set_card_listeners(card_listeners or [])
-    app.add_middleware(CardEventsMiddleware)
+    set_storyline_listeners(storyline_listeners or [])
+    app.add_middleware(ChangeEventsMiddleware)
 
     # Add CORS middleware
     if is_dev:

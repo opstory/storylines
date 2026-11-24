@@ -14,14 +14,20 @@ repository, without forking it. The core stays fully standalone; it only exposes
   mounted under the API prefix, and extra Beanie documents (the edition's own MongoDB collections) are initialized
   with the core ones. An edition with its own `Edition(version=...)` reports it as `version`; the core version stays
   available as `core_version`.
-- `build_server(card_listeners=[...])`: async functions called with a `CardChange` (`storylines/card_events.py`)
-  each time `CardService` creates, updates, deletes, restores or copies a card. It carries the card, organization and
-  workspace ids, the user id, the `action` (`created`, `updated`, `deleted`, `restored`) and, for an update, the
-  `changed_fields` (among the ones the card history tracks, e.g. `title`, `description`, `tags`) with their
-  `previous_values`. During a request the listeners are called once the response has been sent, so they see the
-  card as the request left it. They must be quick: slow work goes in a task (`asyncio.create_task`) that re-reads
-  the card and writes only its own fields, directly in MongoDB (such writes don't trigger new events), then sends
-  the card's WebSocket update itself. A listener's exception is logged and ignored.
+- `build_server(card_listeners=[...], storyline_listeners=[...])` (`storylines/change_events.py`): async functions
+  called on each change made through the services.
+  - Card listeners get a `CardChange` each time `CardService` creates, updates, deletes, restores or copies a card:
+    the card, organization and workspace ids, the user id, the `action` (`created`, `updated`, `deleted`,
+    `restored`) and, for an update, the `changed_fields` (among the ones the card history tracks, e.g. `title`,
+    `description`, `tags`) with their `previous_values`.
+  - Storyline listeners get a `StorylineChange` each time `StorylineService` creates, updates or deletes a
+    storyline, and when a deleted card leaves it: the same ids and `action` (`created`, `updated`, `deleted`), the
+    `changed_fields` among `name`, `card_ids`, `closed` and `content` with their `previous_values`, and the
+    `added_card_ids` / `removed_card_ids`.
+  - During a request the listeners are called once the response has been sent, so they see the objects as the
+    request left them. They must be quick: slow work goes in a task (`asyncio.create_task`) that re-reads the object
+    and writes only its own fields, directly in MongoDB (such writes don't trigger new events), then sends the
+    object's WebSocket update itself. A listener's exception is logged and ignored.
 - `storylines.cli.main(server_factory=...)` reuses the command line with another app factory.
 - The backend is an installable package (`pip install -e backend`), imported as `storylines.*`.
 

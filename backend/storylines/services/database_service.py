@@ -41,7 +41,7 @@ from storylines.models.completed_passing import (
     CompletedPassingCreation,
 )
 from storylines.utils.hashing import hash_key, verify_hash
-from storylines.card_events import CardChange, emit_card_change
+from storylines.change_events import CardChange, StorylineChange, emit_card_change, emit_storyline_change
 from storylines.utils.websocket_manager import websocket_manager
 from storylines.utils.config import get_config
 from storylines.utils.logging_config import get_logger
@@ -1466,6 +1466,17 @@ class StorylineService:
                 content=storyline.content,
             )
             await websocket_manager.send_update_storyline_event(storyline_response, organization_id)
+            await emit_storyline_change(
+                StorylineChange(
+                    action="updated",
+                    storyline_id=str(storyline.id),
+                    organization_id=storyline.organization_id,
+                    workspace_id=storyline.workspace_id,
+                    changed_fields=frozenset({"card_ids"}),
+                    previous_values={"card_ids": [*storyline.card_ids, card_id]},
+                    removed_card_ids=(card_id,),
+                )
+            )
 
     @staticmethod
     def get_max_storylines() -> int:
@@ -1494,6 +1505,7 @@ class StorylineService:
         storyline_data: StorylineCreation,
         workspace_id: str,
         organization_id: str,
+        user_id: Optional[str] = None,
     ) -> StorylineResponse:
         """Create a new storyline"""
         # Verify workspace exists
@@ -1563,6 +1575,16 @@ class StorylineService:
         )
 
         await websocket_manager.send_update_storyline_event(storyline_response, organization_id)
+        await emit_storyline_change(
+            StorylineChange(
+                action="created",
+                storyline_id=str(storyline.id),
+                organization_id=organization_id,
+                workspace_id=workspace_id,
+                changed_fields=frozenset({"name"}),
+                user_id=user_id,
+            )
+        )
 
         return storyline_response
 
@@ -1586,6 +1608,12 @@ class StorylineService:
             raise HTTPException(status_code=404, detail="Storyline not found")
 
         previous_card_ids = list(storyline.card_ids)
+        previous_values = {
+            "name": storyline.name,
+            "card_ids": previous_card_ids,
+            "closed": storyline.closed,
+            "content": storyline.content,
+        }
 
         # Reopening a closed storyline still has to respect the max number of
         # concurrently open storylines (closed storylines themselves don't count)
@@ -1717,6 +1745,22 @@ class StorylineService:
         if update_data:
             await websocket_manager.send_update_storyline_event(storyline_response, organization_id)
 
+        changed_fields = [f for f, previous in previous_values.items() if getattr(storyline, f) != previous]
+        if changed_fields:
+            await emit_storyline_change(
+                StorylineChange(
+                    action="updated",
+                    storyline_id=storyline_id,
+                    organization_id=organization_id,
+                    workspace_id=workspace_id,
+                    changed_fields=frozenset(changed_fields),
+                    previous_values={f: previous_values[f] for f in changed_fields},
+                    added_card_ids=tuple(cid for cid in storyline.card_ids if cid not in previous_card_ids),
+                    removed_card_ids=tuple(cid for cid in previous_card_ids if cid not in storyline.card_ids),
+                    user_id=user_id,
+                )
+            )
+
         return storyline_response
 
     @staticmethod
@@ -1751,6 +1795,16 @@ class StorylineService:
 
         await storyline.delete()
         await websocket_manager.send_delete_storyline_event(workspace_id, storyline_id, organization_id)
+        await emit_storyline_change(
+            StorylineChange(
+                action="deleted",
+                storyline_id=storyline_id,
+                organization_id=organization_id,
+                workspace_id=workspace_id,
+                removed_card_ids=tuple(storyline.card_ids),
+                user_id=user_id,
+            )
+        )
         return True
 
 
