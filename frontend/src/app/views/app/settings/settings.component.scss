@@ -74,6 +74,81 @@
         }
       }
 
+      .mcp-panel {
+        margin-top: 24px;
+
+        mat-panel-title {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        }
+
+        .mcp-headers {
+          margin: 0 0 12px 0;
+          border-collapse: collapse;
+
+          th,
+          td {
+            padding: 4px 16px 4px 0;
+            text-align: left;
+            vertical-align: middle;
+          }
+
+          th {
+            font-weight: 500;
+            border-bottom: 1px solid var(--mat-sys-outline-variant);
+          }
+
+          code {
+            font-family: monospace;
+            font-size: 13px;
+          }
+        }
+
+        h3 {
+          margin: 20px 0 8px 0;
+          font-size: 16px;
+          font-weight: 500;
+        }
+
+        p {
+          margin: 0 0 8px 0;
+          color: var(--mat-sys-on-surface-variant);
+        }
+
+        .mcp-snippet {
+          display: flex;
+          align-items: flex-start;
+          gap: 8px;
+          margin-bottom: 12px;
+          padding: 8px 8px 8px 12px;
+          border-radius: 8px;
+          background-color: var(--mat-sys-surface-container);
+
+          code,
+          pre {
+            flex: 1;
+            margin: 0;
+            padding-top: 10px;
+            font-family: monospace;
+            font-size: 13px;
+            white-space: pre-wrap;
+            word-break: break-all;
+          }
+        }
+
+        .mcp-note {
+          display: flex;
+          align-items: flex-start;
+          gap: 8px;
+          margin-top: 16px;
+
+          mat-icon {
+            flex-shrink: 0;
+          }
+        }
+      }
+
       .setting-row {
         display: flex;
         justify-content: space-between;

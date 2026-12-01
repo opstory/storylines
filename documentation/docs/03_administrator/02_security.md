@@ -111,6 +111,35 @@ curl -H "X-API-Key: your-secret-key" http://localhost:8080/api/v1/cards
 curl -H "Authorization: Bearer your-secret-key" http://localhost:8080/api/v1/cards
 ```
 
+### MCP Server
+
+Storylines serves an [MCP](https://modelcontextprotocol.io) (Model Context Protocol) server at `/api/mcp` (streamable HTTP transport). AI assistants such as Claude Code or Open WebUI use it to read and update organizations' workspaces: cards, collections and storylines.
+
+The MCP server authenticates every request like the REST API, with an API key or a Keycloak token. The MCP client sends the key with each request; the AI model never sees it. The assistant gets the rights of the key, so give it a workspace- or organization-level key to limit what it can reach. A missing key is refused with `401` and an invalid key with `403` when the client connects.
+
+The key is accepted in the `X-API-Key` header, or as a bearer token (`Authorization: Bearer sk_...`) for clients that can only send bearer tokens, such as Open WebUI.
+
+```bash
+# Claude Code
+claude mcp add --transport http storylines https://storylines.example.com/api/mcp --header "X-API-Key: sk_..."
+```
+
+Or in a project's `.mcp.json`, each user's key being read from the `STORYLINES_API_KEY` environment variable:
+
+```json
+{
+  "mcpServers": {
+    "storylines": {
+      "type": "http",
+      "url": "https://storylines.example.com/api/mcp",
+      "headers": { "X-API-Key": "${STORYLINES_API_KEY}" }
+    }
+  }
+}
+```
+
+Users find these instructions, with their server's URL, in Settings > API keys.
+
 ### External Authentication Proxy
 
 For production, you will be able to use an external authentication proxy (NOT_IMPLEMENTED_YET).

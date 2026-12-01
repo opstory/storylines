@@ -624,6 +624,22 @@
         "copied": "Clé API copiée dans le presse-papiers."
       }
     },
+    "mcp": {
+      "title": "Serveur MCP (assistants IA)",
+      "subtitle": "Permettre à un assistant IA de consulter et de modifier Storylines avec l'une de vos clés API",
+      "description": "Storylines dispose d'un serveur MCP (Model Context Protocol) : des assistants IA comme Claude Code ou Open WebUI peuvent lister et créer des cartes, les modifier, et gérer les collections et les storylines pour vous. Ils agissent avec les droits de la clé API que vous leur donnez : créez une clé limitée à un espace de travail ou à une organisation pour restreindre ce qu'ils peuvent atteindre.",
+      "urlTitle": "URL du serveur",
+      "clientsTitle": "Clients MCP",
+      "clients": "Tout client MCP compatible avec le transport HTTP streamable (Claude Code, Open WebUI...) fonctionne : donnez-lui l'URL du serveur et envoyez la clé API dans l'en-tête X-API-Key, ou comme jeton bearer (Authorization: Bearer sk_...) pour les clients qui ne gèrent que les jetons bearer, comme Open WebUI.",
+      "headersTitle": "En-têtes",
+      "headers": "Quand vous ajoutez le serveur dans les paramètres d'un client, renseignez l'URL du serveur ci-dessus, puis ajoutez cet en-tête, en général dans une section « Headers » :",
+      "headerName": "Nom",
+      "headerValue": "Valeur",
+      "headerKeyValue": "(votre clé API, telle qu'affichée à sa création)",
+      "headersBearer": "Si le client n'a pas de section d'en-têtes mais un champ de jeton bearer (par ex. Open WebUI : Auth > Bearer), collez-y plutôt la clé API.",
+      "copy": "Copier",
+      "copied": "Copié dans le presse-papiers."
+    },
     "notifications": {
       "title": "Notifications",
       "enabled": "Notifications push activées",

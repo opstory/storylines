@@ -730,6 +730,8 @@ class CardService:
             card.is_unread = False
         if "is_sticky" in update_fields and card_data.is_sticky is not None:
             card.is_sticky = card_data.is_sticky
+        if "source" in update_fields and card_data.source is not None:
+            card.source = card_data.source
         # No `is not None` guard: sending an explicit null clears the featured attachment
         if "featured_attachment_id" in update_fields:
             card.featured_attachment_id = card_data.featured_attachment_id

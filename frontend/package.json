@@ -1,6 +1,6 @@
 {
   "name": "storylines-app",
-  "version": "1.46.1",
+  "version": "1.47.0",
   "scripts": {
     "env": "node scripts/generate-env.mjs",
     "ng": "ng",

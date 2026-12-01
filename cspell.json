@@ -143,7 +143,10 @@
     "uvicorn",
     "venv",
     "virtualenv",
-    "wordprocessingml"
+    "wordprocessingml",
+    "docstrings",
+    "mcpserver",
+    "streamable"
   ],
   "ignoreWords": [],
   "import": [

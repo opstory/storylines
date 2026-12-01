@@ -624,6 +624,22 @@
         "copied": "API key copied to the clipboard."
       }
     },
+    "mcp": {
+      "title": "MCP server (AI assistants)",
+      "subtitle": "Let an AI assistant read and update Storylines with one of your API keys",
+      "description": "Storylines has an MCP (Model Context Protocol) server: AI assistants such as Claude Code or Open WebUI can list and create cards, update them, and manage collections and storylines on your behalf. They act with the rights of the API key you give them: create a key limited to a workspace or an organization to restrict what they can reach.",
+      "urlTitle": "Server URL",
+      "clientsTitle": "MCP clients",
+      "clients": "Any MCP client that supports the streamable HTTP transport (Claude Code, Open WebUI...) works: give it the server URL and send the API key in the X-API-Key header, or as a bearer token (Authorization: Bearer sk_...) for clients that only support bearer tokens, such as Open WebUI.",
+      "headersTitle": "Headers",
+      "headers": "When you add the server in a client's settings, fill in the server URL above, then add this header, usually in a \"Headers\" section:",
+      "headerName": "Name",
+      "headerValue": "Value",
+      "headerKeyValue": "(your API key, as shown when it was created)",
+      "headersBearer": "If the client has no headers section but a bearer token field (e.g. Open WebUI: Auth > Bearer), paste the API key there instead.",
+      "copy": "Copy",
+      "copied": "Copied to the clipboard."
+    },
     "notifications": {
       "title": "Notifications",
       "enabled": "Push notifications on",

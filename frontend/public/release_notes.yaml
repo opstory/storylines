@@ -1,3 +1,8 @@
+1.47.0:
+  date: '2026-12-01'
+  features:
+    - title: 'Serveur MCP pour les assistants IA'
+      description: 'Des assistants IA peuvent consulter et modifier les cartes, collections et storylines avec une clé API.'
 1.46.0:
   date: '2026-11-12'
   features:

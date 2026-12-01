@@ -41,6 +41,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AppLanguage, LanguageService } from '../../../services/language.service';
 import { Subscription } from 'rxjs';
 import { EDITION } from '@edition';
+import { environment } from '../../../../environments/environment';
 import { AdminSection } from '../../../edition/edition.model';
 
 @Component({
@@ -80,6 +81,9 @@ export class SettingsComponent implements OnInit, OnDestroy {
   isLoadingKeys: boolean = false;
   isCreatingKey: boolean = false;
   isDeletingKey: string | null = null;
+
+  // MCP server, used by AI assistants with an API key (shown with the API keys)
+  readonly mcpUrl = new URL(`${environment.apiBaseUrl}/mcp`, window.location.origin).toString();
 
   // Notifications
   notificationSettings: NotificationSettings = {
@@ -341,6 +345,15 @@ export class SettingsComponent implements OnInit, OnDestroy {
         this.openTranslatedSnackBar('settings.workspaces.highlightLinkedCardsError');
       },
     });
+  }
+
+  async copyMcpText(text: string): Promise<void> {
+    const success = await copyTextToClipboard(text);
+    this.snackBar.open(
+      this.translate.instant(success ? 'settings.mcp.copied' : 'common.copyError'),
+      this.translate.instant('common.close'),
+      { duration: success ? 2000 : 3000 }
+    );
   }
 
   openAddKeyModal(): void {

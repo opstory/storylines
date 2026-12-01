@@ -3,6 +3,7 @@ from typing import Optional
 from fastapi import APIRouter, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from starlette.routing import Route
 from contextlib import asynccontextmanager
 from storylines.routes.cards import router as cards_api_router
 from storylines.routes.organizations import router as organizations_api_router
@@ -22,6 +23,7 @@ from storylines.utils.minio_client import connect_to_minio
 from storylines.utils.logging_config import setup_logging, get_logger
 from storylines.utils.scheduler import scheduler_service
 from storylines.edition import CORE_EDITION, Edition
+from storylines.mcp import build_mcp_endpoint
 from storylines.change_events import (
     CardListener,
     ChangeEventsMiddleware,
@@ -32,7 +34,7 @@ from storylines.change_events import (
 
 
 NAME = CORE_EDITION.name
-VERSION = "1.46.1"
+VERSION = "1.47.0"
 
 
 def build_server(
@@ -55,6 +57,7 @@ def build_server(
     `prefix` as the core routes, before the SPA catch-all, extra Beanie document models are initialized with
     the core ones, and the listeners are called on each card or storyline change (see
     storylines.change_events).
+    The MCP server (storylines.mcp) is served at `<prefix>/mcp`.
     """
     # The edition's own version when it has one, otherwise the core version
     version = edition.version or VERSION
@@ -64,6 +67,8 @@ def build_server(
     print("\033[1;34m" + "=" * 50 + "\033[0m")
     print("\033[1;36m" + edition.name + " APP\033[0m \033[1;32mv" + version + "\033[0m" + core_suffix)
     print("\033[1;34m" + "=" * 50 + "\033[0m")
+
+    mcp_endpoint = build_mcp_endpoint(version=version)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -97,7 +102,8 @@ def build_server(
         logger.info("openapi_url: " + openapi_url)
         logger.info("Application prefix: " + (prefix if len(prefix) > 0 else "None"))
 
-        yield
+        async with mcp_endpoint.lifespan():
+            yield
 
         # Shutdown
         logger.info("Shutting down application...")
@@ -155,6 +161,9 @@ def build_server(
     app.include_router(websockets_api_router, prefix="/ws")
     for extra_router in extra_routers or []:
         app.include_router(extra_router, prefix=prefix)
+
+    # MCP server (streamable HTTP), before the SPA catch-all
+    app.router.routes.append(Route(f"{prefix}/mcp", endpoint=mcp_endpoint, methods=["GET", "POST", "DELETE"]))
 
     # Add tags description
     app.openapi_tags = [
