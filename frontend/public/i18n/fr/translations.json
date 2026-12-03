@@ -460,6 +460,8 @@
       "saved": "Modifications sauvegardées avec succès",
       "createdAt": "Créée le :",
       "source": "Source :",
+      "showSourceDetails": "Afficher les détails de la source",
+      "hideSourceDetails": "Masquer les détails de la source",
       "collection": "Collection :",
       "editCollection": "Modifier la collection",
       "addCollection": "Ajouter une collection",

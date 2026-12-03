@@ -142,6 +142,8 @@ export class CardDetailDialogComponent implements OnInit, OnDestroy {
   // Title & description editing properties: the card opens in preview, "Edit" switches
   // the title & description to text fields until saved or cancelled
   isEditing = false;
+  /** Whether the source details (its metadata) are unfolded: folded by default. */
+  sourceMetadataExpanded = false;
   editedTitle = '';
   titleChanged = false;
   editedDescription = '';

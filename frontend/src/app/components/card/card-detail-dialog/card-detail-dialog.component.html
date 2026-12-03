@@ -361,10 +361,34 @@
         {{ 'cards.detail.source' | translate }}
       </div>
       <span class="detail-value">{{ getSourceLabel(card.source.type) }}</span>
+      <rte-icon-button
+        *ngIf="hasSourceMetadata()"
+        class="source-toggle"
+        size="s"
+        variant="neutral"
+        [name]="sourceMetadataExpanded ? 'arrow-chevron-up' : 'arrow-chevron-down'"
+        [ariaLabel]="
+          (sourceMetadataExpanded
+            ? 'cards.detail.hideSourceDetails'
+            : 'cards.detail.showSourceDetails'
+          ) | translate
+        "
+        [ariaExpanded]="sourceMetadataExpanded"
+        [matTooltip]="
+          (sourceMetadataExpanded
+            ? 'cards.detail.hideSourceDetails'
+            : 'cards.detail.showSourceDetails'
+          ) | translate
+        "
+        (clickEvent)="sourceMetadataExpanded = !sourceMetadataExpanded"
+      ></rte-icon-button>
     </div>
 
-    <!-- Source -->
-    <div class="detail-row source-info" *ngIf="card.source && hasSourceMetadata()">
+    <!-- Source details, folded by default -->
+    <div
+      class="detail-row source-info"
+      *ngIf="card.source && hasSourceMetadata() && sourceMetadataExpanded"
+    >
       <div class="metadata-content">
         <div *ngFor="let item of getSourceMetadataEntries()" class="metadata-item">
           <b>{{ item.key }}:</b> {{ item.value }}
