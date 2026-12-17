@@ -29,6 +29,7 @@ class MigrationService:
         await MigrationService._migrate_api_key_type_to_level()
         await MigrationService._remove_deleted_cards_from_storylines()
         await MigrationService._backfill_storyline_closed_at()
+        await MigrationService._remove_bcrypt_api_keys()
         logger.info("Data migrations complete.")
 
     @staticmethod
@@ -184,6 +185,22 @@ class MigrationService:
 
         if result.modified_count:
             logger.info(f" - Backfilled closed_at on {result.modified_count} closed storyline(s).")
+
+    @staticmethod
+    async def _remove_bcrypt_api_keys() -> None:
+        """
+        API key secrets used to be hashed with bcrypt, which took about a second per request on
+        a small CPU. They are now hashed with SHA-256, and a bcrypt hash can't be converted (the
+        secret isn't stored), so those keys can no longer be used: remove them, their owners
+        create new ones. bcrypt hashes start with "$2" ("$2b$12$..."), SHA-256 ones are hex.
+        """
+        result = await User.get_motor_collection().update_many(
+            {"api_keys.hashed_key": {"$regex": r"^\$2"}},
+            {"$pull": {"api_keys": {"hashed_key": {"$regex": r"^\$2"}}}},
+        )
+
+        if result.modified_count:
+            logger.info(f" - Removed the bcrypt-hashed API keys of {result.modified_count} user(s).")
 
     @staticmethod
     async def _set_card_field(match: Dict[str, Optional[str]], field: str, value: Any) -> int:

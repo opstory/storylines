@@ -1396,7 +1396,7 @@ class UserService:
                 return None
 
             # The embedded user/key ids only locate the key in O(1); the
-            # secret against its bcrypt hash is what actually authenticates.
+            # secret against its hash is what actually authenticates.
             if not verify_hash(secret, api_key.hashed_key):
                 return None
 

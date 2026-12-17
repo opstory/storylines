@@ -23,7 +23,7 @@ class ApiKeyBase(BaseModel):
 class ApiKey(ApiKeyBase):
     id: str
     user_id: str
-    hashed_key: str
+    hashed_key: str  # SHA-256 of the secret (utils/hashing.py)
     key_preview: Optional[str] = None
     created_at: datetime = Field(default_factory=paris_now)
 

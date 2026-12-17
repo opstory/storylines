@@ -39,7 +39,7 @@ def generate_structured_token(user_id: str, api_key_id: str, secret: str) -> str
 
     The base64 part only carries what's needed for an O(1) lookup (which
     user, which key) - it is NOT what authenticates the request. The secret
-    is the actual credential: it's checked against a bcrypt hash server-side
+    is the actual credential: it's checked against a SHA-256 hash server-side
     and is never stored anywhere in recoverable form.
     """
     payload = {"user_id": user_id, "key_id": api_key_id}

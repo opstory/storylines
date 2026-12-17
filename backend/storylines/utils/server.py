@@ -34,7 +34,7 @@ from storylines.change_events import (
 
 
 NAME = CORE_EDITION.name
-VERSION = "1.47.0"
+VERSION = "1.47.1"
 
 
 def build_server(

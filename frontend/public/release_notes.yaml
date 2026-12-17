@@ -1,3 +1,8 @@
+1.47.1:
+  date: '2026-12-17'
+  improvements:
+    - title: 'Authentification par clé API beaucoup plus rapide'
+      description: "Chaque requête faite avec une clé API (compagnon, assistants IA) prenait plus d'une seconde et ralentissait les autres. Les clés existantes sont supprimées : il faut en créer de nouvelles dans Paramètres > Clés API."
 1.47.0:
   date: '2026-12-01'
   features:

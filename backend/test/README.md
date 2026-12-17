@@ -41,6 +41,7 @@ pytest --lf
 | File | Functions | Tests |
 |------|-----------|-------|
 | test_hashing.py | hash_key(), verify_hash() | 11 |
+| test_api_key_lookup.py | create_api_key_async(), UserService.get_user_by_api_key(), bcrypt key removal migration (in-memory MongoDB) | 4 |
 | test_api_keys.py | generate_structured_token(), parse_structured_token() | 20 |
 | test_datetime_utils.py | convert_utc_to_paris(), convert_utc_to_paris_iso(), convert_utc_to_paris_iso_not_none(), paris_now() | 25 |
 | **Total** | **8 functions** | **56 tests** |
@@ -49,8 +50,8 @@ pytest --lf
 
 | Module | Function | Signature | Status |
 |--------|----------|-----------|--------|
-| utils/hashing.py | hash_key() | (key: str) -> str | Ready |
-| utils/hashing.py | verify_hash() | (key: str, hashed_key: str) -> bool | Ready |
+| utils/hashing.py | hash_key() | (secret: str) -> str | Ready |
+| utils/hashing.py | verify_hash() | (secret: str, hashed_key: str) -> bool | Ready |
 | utils/api_keys.py | generate_structured_token() | (user_id: str, api_key_id: str) -> str | Ready |
 | utils/api_keys.py | parse_structured_token() | (token: str) -> tuple\[str, str\] \| None | Ready |
 | utils/datetime_utils.py | convert_utc_to_paris() | (dt: datetime \| None) -> datetime \| None | Ready |
@@ -217,8 +218,8 @@ pip install httpx  # Alternative async HTTP client
 ## Pure Functions (No External Dependencies)
 
 ### hashing.py
-- `hash_key(key: str) -> str` - Hash API key with bcrypt
-- `verify_hash(key: str, hashed_key: str) -> bool` - Verify key against hash
+- `hash_key(secret: str) -> str` - Hash an API key secret with SHA-256
+- `verify_hash(secret: str, hashed_key: str) -> bool` - Verify a secret against its hash, in constant time
 
 ### api_keys.py
 - `generate_structured_token(user_id: str, api_key_id: str) -> str` - Generate token with embedded data
@@ -232,8 +233,8 @@ pip install httpx  # Alternative async HTTP client
 
 ## Not Tested (Requires Database Mocking)
 
-Functions in api_keys.py that depend on database:
-- `create_api_key_async()` - Calls UserService
+Functions in api_keys.py that depend on database (`create_api_key_async()` is covered by
+test_api_key_lookup.py, with mongomock-motor):
 - `get_user_api_key_async()` - Calls UserService
 - `get_user_api_key()` - Async wrapper
 
@@ -257,5 +258,4 @@ test_datetime_utils.py::TestConvertUtcToParis::test_convert_naive_utc_datetime P
 
 - pytest 7.4.0
 - pytest-cov 4.1.0
-- bcrypt 5.0.0
 - pytz 2024.1

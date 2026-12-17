@@ -1,16 +1,16 @@
-import bcrypt
+import hashlib
+import hmac
 
 
-def hash_key(key: str) -> str:
-    # bcrypt only ever looks at the first 72 bytes of its input; recent
-    # versions raise instead of truncating silently, so truncate explicitly.
-    return bcrypt.hashpw(key.encode("utf-8")[:72], bcrypt.gensalt()).decode("utf-8")
+def hash_key(secret: str) -> str:
+    """SHA-256 of an API key secret, as stored in the database.
+
+    A slow hash such as bcrypt protects guessable passwords; an API key secret is 32 random bytes,
+    so SHA-256 is enough, and it costs microseconds on every request instead of about a second.
+    """
+    return hashlib.sha256(secret.encode("utf-8")).hexdigest()
 
 
-def verify_hash(key: str, hashed_key: str) -> bool:
-    if not hashed_key:
-        raise ValueError("hashed_key must not be empty")
-    try:
-        return bcrypt.checkpw(key.encode("utf-8")[:72], hashed_key.encode("utf-8"))
-    except ValueError:
-        return False
+def verify_hash(secret: str, hashed_key: str) -> bool:
+    """Check a secret against hash_key's digest, in constant time."""
+    return hmac.compare_digest(hash_key(secret), hashed_key)
