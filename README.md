@@ -5,7 +5,6 @@
 [![Online documentation](https://img.shields.io/static/v1?label=&message=Online documentation&color=0077de)](https://storylines.irt-systemx.fr/)
 </br>
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-![cd](https://github.com/opstory/storylines/actions/workflows/docker-push.yml/badge.svg)
 </br>
 ![Activity](https://img.shields.io/github/commit-activity/m/opstory/storylines)
 ![Last commit](https://img.shields.io/github/last-commit/opstory/storylines)
@@ -44,12 +43,6 @@ docker compose up - d
 ```
 
 3. Open `http://localhost:8080` in your browser to access the UI.
-
----
-
-## Documentation
-
-The full documentation is available on the [Storylines website](https://docs.storylines.irt-systemx.fr/).
 
 ---
 
